@@ -1,0 +1,30 @@
+{% extends "feature_page.html" %}
+{% macro token(action) %}<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="{{ action }}">{% endmacro %}
+{% block content %}
+<p><a href="/account-settings">Account settings</a></p>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if verified %}<p role="status">Your email address is verified.</p>{% endif %}
+<section class="card" id="verified-email">
+  <h2>{{ 'Change email address' if has_email else 'Add email address' }}</h2>
+  {% if current_email %}<p>Current verified email · <strong>{{ current_email }}</strong></p><p><a class="btn btn-surface" href="/account-settings?section=email">Hide email address</a></p>
+  {% elif has_email %}<p>Verified email on file.</p><p><a class="btn btn-surface" href="/two-factor?return=account-email">{% include "shared/security_icon.html" %} Show email with 2FA</a></p>
+  {% else %}<p>No verified email added.</p>{% endif %}
+  <p>Your address is private. We use it to contact you about your account and help verify recovery requests.</p>
+  {% if pending %}
+    <form method="post">
+      {{ token('confirm') }}
+      <p>Enter the code sent to the address you entered. It expires 10 minutes after sending.</p>
+      <label>Verification code<input name="code" maxlength="128" autocomplete="one-time-code" required></label>
+      <button class="btn btn-primary">Verify email address</button>
+    </form>
+    <details><summary>Send another code or use a different address</summary>
+  {% endif %}
+  <form method="post">
+    {{ token('email') }}
+    <label>{{ 'New email address' if has_email else 'Email address' }}<input type="email" name="email" maxlength="254" value="{{ request.form.get('email','') }}" autocomplete="email" required></label>
+    {% if has_email %}<small>Your current email stays active until you verify the new address.</small>{% endif %}
+    <button class="btn btn-{{ 'surface' if pending else 'primary' }}">Send verification code</button>
+  </form>
+  {% if pending %}</details>{% endif %}
+</section>
+{% endblock %}

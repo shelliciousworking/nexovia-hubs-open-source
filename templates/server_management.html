@@ -1,0 +1,143 @@
+{% extends "feature_page.html" %}
+{% block metadata %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<nav aria-label="Server controls"><a href="/schools/provision">School setup</a> · <a href="/sales/company-verification">Company verification</a> · <a href="#activity">Activity</a> · <a href="#traffic-watch">Traffic watch</a> · <a href="#security-counters">Security counters</a> · <a href="#discord-community">Discord community</a> · <a href="#vault-usage">Vault activity</a> · <a href="#traffic">Traffic limits</a> · <a href="#uploads">Uploads</a> · <a href="#storage">Storage &amp; accounts</a> · <a href="#sessions">Sessions</a> · <a href="#cleanup">Cleanup</a> &middot; <a href="#encryption">Encryption</a> &middot; <a href="#launch-security">Launch security</a> · <a href="/management/security">Security review</a></nav>
+<section class="card" id="launch-security" aria-labelledby="launch-security-title">
+<h2 id="launch-security-title">Launch security</h2>
+<ul>
+<li><strong class="badge badge-warn">Budget before launch</strong> <b>Automated recovery.</b> Keep encrypted database and media backups outside the live storage and rehearse restoring both. Owner backups can be exported from Personal storage. Railway native schedules require Pro.</li>
+<li><strong class="badge badge-warn">Budget before public document uploads</strong> <b>Malware scanning.</b> Run the private scanner, keep files quarantined until cleared, and block release if scanning is unavailable.</li>
+<li><strong class="badge">Before launch &middot; existing setup</strong> <b>Private access and recovery checks.</b> Run the owner Test Centre for private school downloads, simulated recovery alerts, and a synthetic encrypted backup restore.</li>
+<li><strong class="badge">Usage-based &middot; as needed</strong> <b>Point-in-time recovery and extra edge protection.</b> Decide based on acceptable data loss and observed traffic abuse.</li>
+</ul>
+</section>
+<section class="card" id="activity">
+<h2>Server activity</h2>
+<p>{{ message }}</p>
+{% if latest %}<p>{{ latest.incoming }} requests/sec · {{ latest.active }} in flight · {{ latest.rejected }} rejected/sec</p>{% endif %}
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if not recent %}<p><a href="/two-factor?return=server">Verify 2FA</a> before changing settings or resuming activity.</p>{% endif %}
+{% if actions %}
+<form method="post">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+{% if recent %}<label><input type="checkbox" name="confirmed" value="1" required> Confirm an activity change</label>{% endif %}
+<div class="finance-actions">
+{% for action,label in actions %}<button class="btn {{ 'btn-primary' if action in ('reopen','manual_pause') else 'btn-surface' }}" name="action" value="{{ action }}" {% if not recent %}disabled{% endif %}>{{ label }}</button>{% endfor %}
+</div></form>{% endif %}
+{% if open %}<p><a href="/">Return to Nexovia Hub</a></p>{% endif %}
+</section>
+<section class="card" id="discord-community" aria-labelledby="discord-community-title">
+<h2 id="discord-community-title">Discord community</h2>
+<p>This invite appears on the public About us page. Use Clear Discord link to remove the invite from About us.</p>
+{% if discord_saved %}<p role="status">Discord community setting saved.</p>{% endif %}
+<form method="post" action="/server-management#discord-community">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="section" value="discord-community">
+<label for="discord-invite">Discord invite URL</label>
+<input id="discord-invite" class="input" type="url" name="invite" value="{{ discord_invite }}" placeholder="https://discord.gg/your-invite" maxlength="130">
+<button class="btn btn-primary" {% if not recent %}disabled{% endif %}>Save Discord link</button>
+{% if discord_invite %}<button class="btn btn-surface" name="discord_action" value="clear" formnovalidate {% if not recent %}disabled{% endif %}>Clear Discord link</button>{% endif %}
+{% if not recent %}<p><a href="/two-factor?return=server">Verify 2FA</a> to save this setting.</p>{% endif %}
+</form>
+</section>
+<section class="card" id="security-counters" aria-labelledby="security-counters-title">
+<h2 id="security-counters-title">Security counters</h2>
+<p>Totals for the last 30 calendar days, including today. Refresh this page for the latest saved counts.</p>
+<p>A traffic spike can be legitimate, and a failed sign-in can be a typo. These counts describe what Nexovia detected. A single traffic incident can affect several counters.</p>
+<dl>
+{% for counter in counters %}
+<dt><strong>{{ counter.label }}</strong></dt>
+<dd>{{ counter.count }} · Last seen {{ counter.latest }}</dd>
+{% endfor %}
+</dl>
+</section>
+<section class="card" id="traffic-watch" aria-labelledby="traffic-watch-title" data-traffic-watch>
+<h2 id="traffic-watch-title">Traffic watch</h2>
+<p>During an automatic pause, blocked requests still count before the server turns them away. Status checks and static files are measured separately and do not extend the pause.</p>
+<p data-watch-state role="status">Loading traffic measurements…</p>
+<p data-watch-health></p>
+<p data-watch-trend></p>
+<dl class="traffic-watch-readings">
+<div><dt>Public requests</dt><dd data-watch-value="public_incoming">—</dd></div>
+<div><dt>Blocked by traffic protection</dt><dd data-watch-value="rejected">—</dd></div>
+<div><dt>Status checks</dt><dd data-watch-value="status_checks">—</dd></div>
+<div><dt>Static file requests</dt><dd data-watch-value="assets">—</dd></div>
+</dl>
+<div data-watch-episode hidden>
+<h3>Most recent automatic pause</h3>
+<p data-watch-times></p>
+<dl class="traffic-watch-readings">
+<div><dt>Public traffic as the pause began</dt><dd data-watch-value="initial_rate">—</dd></div>
+<div><dt>Latest traffic during the pause</dt><dd data-watch-value="pause_rate">—</dd></div>
+<div><dt>Total requests blocked during the pause</dt><dd data-watch-value="blocked">—</dd></div>
+</dl>
+<p data-watch-observation></p>
+</div>
+<p>Sustained requests are a signal for review. Compare with <a href="https://docs.railway.com/observability/metrics">Railway's edge and network metrics</a> to see traffic that may be filtered before it reaches Nexovia Hub. Measurements here cover the current server process.</p>
+<p><a class="btn btn-surface" href="/server-management#activity">Refresh activity controls</a></p>
+</section>
+<script defer src="/assets/traffic-watch.js"></script>
+<section class="card" id="encryption">
+<h2>Confidential vault</h2>
+<p>Store private source files and company records. You need a verified security email.</p>
+<a class="btn btn-surface" href="/confidential-vault">Open confidential vault</a>
+<section id="vault-usage" aria-labelledby="usage-heading">
+<h3 id="usage-heading">Vault activity</h3>
+<p data-vault-health role="status">Loading totals…</p>
+<dl class="traffic-watch-readings">
+<div><dt>Requests in the last minute</dt><dd data-vault="requests">—</dd></div>
+<div><dt>Encrypted records</dt><dd data-vault="records">—</dd></div>
+<div><dt>Stored now</dt><dd data-vault="stored">—</dd></div>
+<div><dt>Uploads today</dt><dd data-vault="uploads">—</dd></div>
+<div><dt>Downloads today</dt><dd data-vault="downloads">—</dd></div>
+<div><dt>Uploaded this month</dt><dd data-vault="in">—</dd></div>
+<div><dt>Served this month</dt><dd data-vault="out">—</dd></div>
+<div><dt>Storage estimate / month</dt><dd data-vault="storage">—</dd></div>
+<div><dt>Download estimate so far</dt><dd data-vault="transfer">—</dd></div>
+</dl>
+<p>Requests count authorized vault visits and actions on this web process. Transfer totals count successful uploads and download responses across all vaults since tracking began. Days and months use UTC.</p>
+<details><summary>How estimates work</summary>
+<p>Current encrypted records at $0.15 per GB per month and downloads at $0.05 per GB this month. Actual billing depends on stored volume and network use. Shared compute, database overhead, backups, email and other traffic are excluded. Check <a href="https://docs.railway.com/pricing" rel="noreferrer">Railway pricing</a> and your bill for details.</p></details>
+</section>
+<h3>Upload malware checks</h3>
+<p data-scanner-state>Checking configuration…</p>
+<p>Applies to portfolio uploads, school files, listing images, sales evidence, profession documents, spreadsheet previews and tour videos. Private vault text and encrypted backup inspections stay separate. Configuration does not confirm scanner health.</p>
+<h2>Private birthday encryption</h2>
+<p>A separate key can be provisioned for birthday records. Rotation moves at most 25 older records per batch. A completed migration waits until the configured key set changes.</p>
+{% if rotation.invalid %}<p role="alert">The configured birthday keys are invalid.</p>{% elif not rotation.configured %}<p>Separate key unavailable. Existing birthday encryption remains in use.</p>{% endif %}
+{% if rotation.progress %}<p>{{ rotation.progress.rotated }} migrated · {{ rotation.progress.unreadable }} could not be migrated · {{ 'Batch scan complete' if rotation.progress.complete else 'Batches pending' }}</p>{% endif %}
+<form method="post">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="section" value="birthday-rotation">
+<label>Hours between batches (0 pauses rotation)<input type="number" name="rotation_hours" min="0" max="720" required value="{{ rotation.hours }}" {% if not recent or not rotation.configured %}disabled{% endif %}></label>
+<button class="btn btn-primary" {% if not recent or not rotation.configured %}disabled{% endif %}>Save rotation interval</button>
+</form>
+</section>
+{% for section,title,values in groups %}
+<section class="card" id="{{ section }}"><h2>{{ title }}</h2>
+{% if section=='overload' %}<p>Automatic protection compares current traffic with recent healthy samples and checks for sustained server pressure. It pauses public requests, then reopens after traffic settles. Server diagnostics records each activation and recovery.</p>{% endif %}
+{% if section=='uploads' %}<p>These are the standard upload limits. A zero disables a file type across plans. Manage individual exceptions in the account’s moderation settings.</p>{% endif %}
+{% if section=='storage' %}<p>Total storage ceilings and allocation percentage are managed in <a href="/?management=Storage&amp;panel=storage-capacity">verified Storage allocation</a>. Database ceiling {{ database }}.</p>{% endif %}
+<form method="post">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="section" value="{{ section }}">
+<fieldset {% if not recent %}disabled{% endif %}>
+{% for key,label,minimum,maximum in fields[section] %}
+{% if section=='storage' and key=='media_mb' %}{% elif minimum is none %}<p><label><input type="checkbox" name="{{ key }}" value="1" {% if values[key] %}checked{% endif %}> {{ label }}</label></p>
+{% else %}<label>{{ label }}<input type="number" name="{{ key }}" min="{{ minimum }}" max="{{ maximum }}" value="{{ values[key] if values[key] is not none else '' }}" {% if key!='capacity' %}required{% endif %}></label>{% endif %}
+{% endfor %}
+</fieldset>
+<button class="btn btn-primary" {% if not recent %}disabled{% endif %}>Save {{ title|lower }}</button>
+</form>
+{% if section=='uploads' %}<hr><h3>Upload processing budget</h3>
+<p>{{ processing_active }} of {{ processing_slots }} processing slots in use on this web instance. The budget covers temporary working files. The final file save still checks the account and storage limits.</p>
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="section" value="upload-processing">
+<label>Temporary processing budget (MB per web instance)<input type="number" name="processing_mb" min="1000" max="{{ processing_max_mb }}" value="{{ processing_mb }}" required {% if not recent %}disabled{% endif %}></label>
+<button class="btn btn-primary" {% if not recent %}disabled{% endif %}>Save processing budget</button></form>
+<hr><h3>Owner login upload limit</h3>
+<p>Current Owner limits · {% for kind,cap in owner_upload.limits.items() %}{{ kind|capitalize }} {{ (cap|string ~ ' MB') if cap else 'disabled' }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="section" value="owner-upload">
+<label>Owner override (MB per file)<input type="number" name="owner_upload" min="0" max="{{ media_file_max }}" value="{{ owner_upload.override_mb if owner_upload.override_mb is not none else '' }}" placeholder="Use standard limits" {% if not recent %}disabled{% endif %}></label>
+<p>Clear the field to restore standard limits. A server-disabled file type stays disabled.</p><button class="btn btn-primary" {% if not recent %}disabled{% endif %}>Save Owner upload limit</button></form>{% endif %}
+</section>
+{% endfor %}
+{% endblock %}

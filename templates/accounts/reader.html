@@ -1,0 +1,44 @@
+{% extends "feature_page.html" %}
+{% macro fields(action) %}<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="{{ action }}">{% endmacro %}
+{% block content %}
+<div class="account-panel">
+{% if kid and session.pop("reader_welcome",False) %}{% include "shared/first_sign_in.html" %}{% endif %}
+{% if not kid %}{% with account_choice='reader' %}{% include "accounts/account_choices.html" %}{% endwith %}{% endif %}
+{% if not kid and not other_session %}
+<nav class="account-choices" aria-label="Public browsing options">
+  <a href="/public-account?mode=login"{% if mode=='login' %} aria-current="page"{% endif %}>Sign in</a>
+  {% set resume = pending and mode != 'signup' %}
+  <a href="/public-account?mode={{ 'activate' if resume else 'signup' }}"{% if mode in ('signup','activate') %} aria-current="page"{% endif %}>{{ 'Finish activation' if resume else 'Create account' }}</a>
+  <a href="/#hub-search-start">Browse as guest</a>
+</nav>
+{% endif %}
+{% if message %}<p class="card" role="{{ 'alert' if error else 'status' }}">{{ message }}</p>{% endif %}
+{% if kid %}
+<section class="card"><h2>My profile</h2><form method="post">{{ fields('profile') }}
+<label>Display name<input name="name" value="{{ profile[0] }}" required maxlength="32"></label><small>{{ 2-renames }} of 2 changes available in a rolling 14-day period. Choosing your initial display name does not use a change.</small>
+<label>Headline<input name="headline" value="{{ profile[1] }}" maxlength="120"></label>
+<label>Biography<textarea name="bio" maxlength="1500">{{ profile[2] }}</textarea></label>
+<label><input name="searchable" value="1" type="checkbox" {% if profile[3] %}checked{% endif %}> Show my name, headline, bio and professions in Find people</label>
+<button class="btn btn-primary">Save profile</button> <a class="btn btn-surface" href="/professions">My professions</a></form></section>
+<p><a class="btn btn-surface" href="/browsing-portfolio">My browsing portfolio</a></p>
+<p>Your browsing account remembers your interests. Featured portfolios follow your selections.</p>
+<form method="post" action="/public-account">{{ fields('preferences') }}{% with options=focus, chosen=selected %}{% include "accounts/interests.html" %}{% endwith %}<button class="btn btn-primary">Save and explore</button></form>
+<p><a href="/two-factor">Manage two-factor authentication</a> · <a href="/sales/inquiries">My buy requests &amp; sales chats</a> · <a href="/age-safety">Birthday &amp; verification</a></p><form method="post" action="/public-account">{{ fields('logout') }}<button class="btn btn-danger">Sign out</button></form>
+{% include "shared/sales_alert.html" %}{% include "shared/sales_review_prompt.html" %}
+{% elif other_session %}
+<p>Sign out of your current account before signing in as a public reader.</p>
+{% elif mode=='rotate' %}<form class="card" method="post">{{ fields('rotate') }}<h2>Replace sign-in credential</h2><label>Replacement code<input name="code" required maxlength="43" autocomplete="one-time-code"></label><label>New password<input type="password" name="password" minlength="12" maxlength="128" required autocomplete="new-password"></label><button class="btn btn-primary">Save new password</button></form>
+{% elif mode=='activate' and pending %}
+<p>Enter the key within 15 minutes using the same browser. Check your spam folder if the email hasn't arrived.</p>
+<form method="post" action="/public-account" class="card">{{ fields('activate') }}<h2>Activate your account</h2><label>Key from your email<input name="key" autocomplete="one-time-code" maxlength="32" required></label><label>Choose a password<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required></label><label><input type="checkbox" name="terms" value="{{ terms }}" required> I accept the <a href="/platform-policy" target="_blank" rel="noopener">platform terms and privacy notice</a>.</label>{% include "accounts/remember_signin.html" %}{% include "accounts/age_declaration.html" %}<button class="btn btn-primary">Activate</button></form>
+<p><a href="/public-account?mode=signup">Request a fresh key</a></p>
+{% elif mode in ('signup','activate') %}
+<p>The public preview has room for up to {{ public_account_limit }} browsing accounts. A browsing account includes one text portfolio. Uploads and full creator workspaces require a creator invitation.</p>
+<form method="post" action="/public-account" class="card">{{ fields('signup') }}<h2>Request an activation key</h2><label>Email<input type="email" autocomplete="email" name="email" maxlength="254" value="{{ email }}" required></label><button class="btn btn-primary">Email my key</button></form>
+{% else %}
+<p><a href="/public-account?mode=rotate">Use replacement code</a></p>
+{% if not error %}<p>{{ 'Have an email key? Choose Finish activation to set your password.' if pending else 'New here? Choose Create account to get an email key and set your password.' }}</p>{% endif %}
+<form method="post" action="/public-account" class="card">{{ fields('login') }}<h2>Public sign-in</h2><label>Email<input type="email" name="email" autocomplete="username" maxlength="254" value="{{ email }}" required></label><label>Password<input type="password" name="password" autocomplete="current-password" maxlength="128" required></label>{% include "accounts/remember_signin.html" %}<button class="btn btn-primary">Sign in</button></form>
+{% endif %}
+</div>
+{% endblock %}

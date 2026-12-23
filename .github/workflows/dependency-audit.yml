@@ -1,0 +1,24 @@
+name: Check Python dependencies
+on:
+  schedule:
+    - cron: '27 6 * * 2'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'requirements.txt'
+      - 'ops/postgres/requirements.txt'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/audit"
+          "$RUNNER_TEMP/audit/bin/python" -m pip install pip-audit==2.10.1
+          "$RUNNER_TEMP/audit/bin/python" -m pip_audit --no-deps --disable-pip -r requirements.txt
+          "$RUNNER_TEMP/audit/bin/python" -m pip_audit --no-deps --disable-pip -r ops/postgres/requirements.txt

@@ -1,0 +1,26 @@
+{% extends "schools/base.html" %}
+{% from "schools/forms.html" import form, quota_input with context %}
+{% block school %}
+<p>Set the pooled allowance agreed with the school. Quote for storage, setup and any data transfer separately. Share the <a href="/schools/setup">staff activation page</a> with the verified administrator.</p>
+{% if owner %}<a class="btn btn-surface" href="{{ url_for('schools.manage') }}">Manage schools</a>{% endif %}
+<p><a href="/two-factor?return=school-approval">Verify two-factor authentication</a> before approving an application. Verification lasts five minutes.</p>
+{% for a in applications %}
+<details class="card">
+    <summary>Institution request · {{ a.id }}</summary>
+    <p class="school-text">{{ a.body }}</p>
+    {% call form() %}
+    <input type="hidden" name="application" value="{{ a.id }}">
+    <label>School name<input name="name" required maxlength="120"></label>
+    <label>Administrator’s verified institutional email<input type="email" name="email" required></label>
+    {{ quota_input('Agreed pooled storage') }}
+    <label><input type="checkbox" name="confirmed" value="1" required> I verified the institution independently and agreed its service, privacy, retention and storage terms.</label>
+    <button>Approve school and create workspace</button>
+    {% endcall %}
+</details>
+{% else %}<p>No school applications awaiting setup.</p>{% endfor %}
+{% if owner %}
+<h2>School moderation lookup</h2>
+<form method="get"><label>Student moderation ID<input name="student" maxlength="32" required></label><button>Find student</button></form>
+{% if lookup %}<p>{{ (record.name ~ ' · ' ~ record.school ~ ' · ' ~ ('Active' if record.active else 'Suspended')) if record else 'No matching student.' }}</p>{% endif %}
+{% endif %}
+{% endblock %}

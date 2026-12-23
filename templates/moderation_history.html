@@ -1,0 +1,27 @@
+{% extends "feature_page.html" %}
+{% block content %}
+<form class="card account-form" method="get">
+  <label for="moderation-query">Account name, username, ID, or report reference</label>
+  <input id="moderation-query" name="q" type="search" value="{{ query }}" maxlength="100" required>
+  <button class="btn btn-primary">Search records</button>
+</form>
+{% if query %}
+<ul>{% for id,name,username in matches %}
+  <li><a href="?{{ {'q':query,'account':id}|urlencode }}">{{ name }}{% if username %} · {{ username }}{% endif %}</a> <small>{{ id }}</small></li>
+{% else %}<li>No matching accounts.</li>{% endfor %}</ul>
+{% endif %}
+{% if account %}
+<p>Records linked to <code>{{ account }}</code></p>
+{% elif query %}<p>Records matching your search.</p>
+{% endif %}
+{% if account or query %}
+{% for label,rows,more in groups %}
+<section class="card"><h2>{{ label }}</h2>
+{% if label in ('Sale listings','Offer publication reviews') %}<a href="/management/offer-reviews?{{ {'account':account}|urlencode }}">Open offer publication reviews</a>{% endif %}
+<ul>{% for ref,status in rows %}<li>{{ ref }} · {{ status }}</li>{% endfor %}</ul>
+{% if more %}<p>Showing up to 50 records. See the review queue for more.</p>{% endif %}
+</section>
+{% else %}<p>No matching records found.</p>{% endfor %}
+{% endif %}
+<p><a href="/?management=Accounts">Back to account moderation</a></p>
+{% endblock %}

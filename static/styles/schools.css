@@ -1,0 +1,15 @@
+.school-nav {display:flex; align-items:center; flex-wrap:wrap; gap:.6rem 1rem; margin-block:1rem}
+.school-nav span {margin-inline-start:auto}
+.feature-page:has(.school-nav) h1 {font-size:clamp(1.9rem,6vw,3rem); line-height:1.12}
+.feature-page:has(.school-nav) button {justify-self:start; background:var(--surface-alt); color:inherit; border:1px solid var(--border); border-radius:.6rem; padding:.55rem .9rem; font:inherit; cursor:pointer}
+.feature-page:has(.school-nav) button:focus-visible {outline:2px solid currentColor}
+.feature-page:has(.school-nav) form {margin-block:.7rem; max-width:100%}
+.feature-page:has(.school-nav) form + form {padding-block-start:1rem; border-top:1px solid var(--border)}
+.feature-page:has(.school-nav) summary {font-weight:650}
+.feature-page:has(.school-nav) textarea {min-height:5rem; resize:vertical}
+.feature-page:has(.school-nav) dialog {max-width:min(30rem,92vw); margin:auto; padding:1.5rem; color:inherit; background:var(--surface); border:1px solid var(--border); border-radius:1rem}
+.feature-page:has(.school-nav) dialog::backdrop {background:#17192088}
+.school-text {white-space:pre-wrap}
+[data-school-chat] {max-height:24rem; overflow:auto; padding-inline-start:1.25rem}
+[data-school-chat] li {padding-block:.4rem}
+@media(max-width:520px){.school-nav span{margin-inline-start:0}.school-nav form{margin:0}.feature-page:has(.school-nav) input,.feature-page:has(.school-nav) select {width:100%}.feature-page:has(.school-nav) input[type=checkbox]{width:auto}}

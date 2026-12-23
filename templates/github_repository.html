@@ -1,0 +1,8 @@
+{% extends "feature_page.html" %}{% block content %}
+<section class="card"><h2>{{repo.slug}}</h2>{% if repo.description %}<p>{{repo.description}}</p>{% endif %}{% if repo.language %}<p>{{repo.language}}</p>{% endif %}<a href="{{repo.url}}" rel="noreferrer">Review files on GitHub</a></section>
+<form method="post" class="card">
+<h2>Download source ZIP</h2><p>GitHub provides this archive. Nexovia Hub has not scanned it or verified that it is safe. Review the source and scan the archive before opening files. Run code only from a source you trust.</p>
+<input type="hidden" name="csrf" value="{{csrf}}">
+<label><input name="agree" value="1" type="checkbox" required> I understand and want to download the GitHub archive.</label>
+<button class="btn btn-primary">Agree and download</button></form>
+<p><a href="/?support=download">Report a harmful file or link</a></p>{% endblock %}

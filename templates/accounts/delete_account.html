@@ -1,0 +1,41 @@
+{% extends "feature_page.html" %}
+{% block content %}
+{% if scheduled %}
+<p role="status">Deletion is scheduled for {{ scheduled }}. You can cancel during the 24-hour recovery window. We send the final email after deleting the account.</p>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<form method="post" class="card">
+<input type="hidden" name="csrf" value="{{ token }}">
+<label>Current password<input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
+<button name="action" value="cancel" class="btn btn-primary">Cancel account deletion</button>
+</form>
+{% else %}
+<p>We email a code to verify your identity. After you confirm, you have 24 hours to cancel before we delete your account. Shared team work may stay with your team.</p>
+<p>Some records may be kept where required by law. Files queued for removal and backups are cleared separately.</p>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if sent %}<p role="status">We sent a code to your verified email.</p>{% endif %}
+{% if not verified_email %}
+<p><a href="/account-settings?section=email">Verify your email address</a> to delete your account. If you cannot verify it, <a href="/privacy-request">submit a privacy request</a>.</p>
+{% elif not has_password %}
+<p>Set a password under Account &amp; security, or <a href="/privacy-request">submit a privacy request</a> if you cannot finish verification.</p>
+{% elif code_pending %}
+<form class="card" method="post">
+<input type="hidden" name="csrf" value="{{ token }}">
+<label>Deletion code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" maxlength="8" required></label>
+{% for team in teams %}
+<label>New owner for {{ team.name }}<select name="transfer_{{ team.id }}">
+<option value="">Automatic · choose an admin or another active member</option>
+{% for member in team.members %}<option value="{{ member.id }}">{{ member.name }} · {{ member.role }}</option>{% endfor %}
+</select></label>
+{% endfor %}
+<label><input name="understand" value="1" type="checkbox" required> Yes, schedule permanent deletion of my account in 24 hours.</label>
+<button name="action" value="confirm" class="btn btn-danger">Schedule account deletion</button>
+</form>
+{% else %}
+<form class="card" method="post">
+<input type="hidden" name="csrf" value="{{ token }}">
+<label>Current password<input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
+<button name="action" value="send" class="btn btn-danger">Email me a deletion code</button>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

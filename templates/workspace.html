@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Online Portfolios for Creators, Students and Teams | Nexovia Hub</title>
+    <meta name="description" content="Create an online portfolio for your art, design, engineering or school projects. Work privately, collaborate with a team, and publish when you’re ready.">
+    {% if home and not request.query_string %}<link rel="canonical" href="{{ home }}">{% endif %}
+    
+    <link rel="stylesheet" href="/assets/site.css">
+    <link rel="stylesheet" href="/assets/landing.css">
+    <link rel="stylesheet" href="/assets/creation.css">
+    {% include "shared/theme_assets.html" %}
+    <script defer src="/assets/interests.js"></script>
+    <script defer src="/assets/discovery.js"></script>
+    <script defer src="/assets/sponsors.js"></script>
+    <script defer src="/assets/jobs.js"></script>
+    <script defer src="/assets/courses.js"></script>
+    <script defer src="/assets/revisions.js"></script>
+    <link rel="stylesheet" href="/assets/section-layout.css">
+    <script defer src="/assets/layout-geometry.js"></script>
+    <script defer src="/assets/section-layout.js"></script>
+    <script defer src="/assets/photo-gallery.js"></script>
+    <script defer src="/assets/workspace_tools.js"></script>
+    <script defer src="/assets/integrations.js"></script>
+    <script defer src="/assets/linkedin-profile.js"></script>
+    <script defer src="/assets/helpdesk.js"></script>
+    <script defer src="/assets/creative-library.js"></script>
+    <script defer src="/assets/creation.js"></script>
+    <script defer src="/assets/password-visibility.js"></script>
+    {% if signed_in %}<script defer src="/assets/walkthrough.js"></script>{% endif %}
+    <script defer src="/assets/app.js"></script>
+</head>
+<body data-private-preview="{{ '1' if private_preview else '0' }}" data-youtube-enabled="{{ '1' if youtube_enabled else '0' }}" data-google-signin-available="{{ '1' if google_signin_available else '0' }}" data-blocked-search-words="{{ blocked_search_words|default(())|join(' ') }}" class="visitor-mode locked-export">
+<div id="online-bar" class="hidden"><button type="button" class="btn btn-surface hidden" id="hub-chats">Chats</button><button type="button" class="btn btn-surface" id="online-menu-toggle" aria-label="Open management menu" aria-expanded="false" aria-controls="online-drawer">☰</button></div>
+<div id="online-drawer-backdrop" aria-hidden="true"></div>
+<aside id="online-drawer" aria-label="Website management" inert aria-hidden="true"><div class="online-drawer-heading"><div class="drawer-heading-copy"><strong>Nexovia Hub</strong><small>{{ "Workspace" if signed_in else "Explore" }}</small></div><div class="drawer-heading-actions"><button type="button" class="btn btn-ghost theme-control" id="btn-hub-theme" aria-label="Switch theme"></button><button type="button" class="btn btn-surface" id="online-menu-close" aria-label="Close management menu"><span class="ui-icon" data-ui-icon="close" aria-hidden="true"></span></button></div></div><div class="drawer-account-summary">
+        <span class="badge"><span id="online-status">Loading…</span>
+            <span id="drawer-profile-visibility" class="drawer-profile-visibility" hidden></span>
+        </span>
+        <button type="button" class="btn btn-surface drawer-profile-edit hidden" id="drawer-edit" aria-label="Edit sidebar order" title="Edit sidebar order"><span class="ui-icon" data-ui-icon="edit" aria-hidden="true"></span></button>
+    </div>
+    {% if not private_preview %}<a class="btn btn-surface hidden" id="finance-workspace" href="/finance"><span class="ui-icon" data-ui-icon="stats" aria-hidden="true"></span>Finance</a>{% endif %}
+    <button class="btn btn-primary hidden" id="personal-workspace">My profile &amp; library</button>
+    <button type="button" class="btn btn-surface hidden" id="manage-external-apps"><span class="ui-icon" data-ui-icon="attach" aria-hidden="true"></span>Manage External Apps</button>
+    <button class="btn btn-surface hidden" id="online-requests">Requests</button><button class="btn btn-surface" id="access-login">Account login</button>{% if not private_preview and session.get('reader_session') %}<a class="btn btn-surface" href="/public-account">My browsing account</a>{% endif %}<button class="btn btn-surface hidden" id="draft-recovery">Download unsaved draft</button><button class="btn btn-primary hidden" id="management-dashboard">Management dashboard</button><a class="btn btn-surface hidden" id="owner-verify" href="/two-factor?return=dashboard"><span class="ui-icon" data-ui-icon="shield" aria-hidden="true"></span>Verify owner 2FA</a><button type="button" class="btn btn-surface hidden" id="platform-inbox">Moderation inbox</button><button class="btn btn-surface hidden" id="moderation-portfolios">Show hidden portfolios</button><button class="btn btn-surface hidden" id="access-manage">Manage access keys</button><button class="btn btn-surface hidden" id="planned-deletions">Planned deletions</button><button class="btn btn-surface hidden" id="online-storage">Global storage — loading…</button><button class="btn btn-surface hidden" id="team-notifications">Team notifications</button><button class="btn btn-surface hidden" id="team-limits">Team limits</button><button class="btn btn-surface hidden" id="creator-insights">Creator analytics</button><button class="btn btn-surface hidden" id="security-policy">Server management</button><button type="button" class="btn btn-surface hidden quick-search-button" id="drawer-quick-search"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span>Quick Search</span></button><div class="contact-quick hidden" id="drawer-contact-quick"><button type="button" class="btn btn-surface" id="drawer-friend-add">Friends &amp; preferences</button></div><button class="btn btn-surface hidden" id="account-security">Account &amp; security</button><button class="btn btn-surface hidden" id="online-publish">My publication manager</button><button class="btn btn-surface hidden" id="online-backup">Database backup</button><button type="button" class="btn btn-surface" id="sidebar-supporter"{% if private_preview %} disabled{% endif %}><span class="ui-icon" data-ui-icon="heart" aria-hidden="true"></span>Support Nexovia Hub{% if private_preview %} · unavailable{% endif %}</button>
+    <button class="btn btn-surface hidden" id="account-quotas" type="button"><span id="account-quota-label">Personal storage — loading…</span></button>
+    <nav class="drawer-policy-links" aria-label="Help and policies">
+        <a href="/guide">How to use Nexovia Hub</a>
+        {% if signed_in %}<button type="button" data-suggest-idea><span class="ui-icon" data-ui-icon="chat" aria-hidden="true"></span>Suggest an idea</button>{% endif %}
+        <a href="#contact" id="public-support">Contact us or report</a>
+        <a id="age-safety-link" href="{{ '/age-safety' if signed_in else '/parent' }}">{{ 'Age & guardian settings' if signed_in else 'Parent and guardian sign-in' }}</a>
+        <a id="drawer-policy-overview" href="/policies">Policy overview</a>
+        <details class="drawer-resources">
+            <summary>More resources</summary>
+            <div>
+        <a href="/intro">Getting started</a>
+        <a href="/about">About Nexovia Hub</a>
+        <a id="public-update-log" href="/updates">Update log</a>
+        {% if signed_in %}<a id="review-website" href="/reviews/write">Review Nexovia Hub</a>{% endif %}
+        {% if signed_in and not reader_csrf %}<a id="showcase-link" href="/showcase" hidden>Featured showcase requests</a>{% endif %}
+            </div>
+        </details>
+    </nav><button class="btn btn-surface hidden" id="online-logout">Logout</button>
+    {% if reader_csrf and not private_preview %}<form id="reader-logout" method="post" action="/public-account">
+        <input type="hidden" name="csrf" value="{{ reader_csrf }}">
+        <button class="btn btn-danger" name="action" value="logout"><span class="ui-icon" data-ui-icon="logout" aria-hidden="true"></span>Sign out</button>
+    </form>{% endif %}</aside>
+    <dialog class="platform-policy-dialog" id="owner-verification-dialog" aria-labelledby="owner-verification-heading"><h2 id="owner-verification-heading">Verify owner 2FA?</h2><p>Continue to your authenticator and return to the management dashboard after verification.</p><div class="platform-policy-actions"><form method="dialog"><button class="btn btn-surface" autofocus>Cancel</button></form><a class="btn btn-primary" href="/two-factor?return=dashboard">Continue to 2FA</a></div></dialog>
+    <dialog class="platform-policy-dialog" id="portfolio-exit-dialog" aria-labelledby="portfolio-exit-heading" aria-describedby="portfolio-exit-description">
+        <h2 id="portfolio-exit-heading">Publish before leaving?</h2>
+        <p id="portfolio-exit-description">Your draft is saved. Review which projects to share and who can see them before publishing.</p>
+        <form method="dialog" class="platform-policy-actions">
+            <button class="btn btn-surface" value="stay" autofocus>Keep editing</button>
+            <button class="btn btn-surface" value="leave">Leave as draft</button>
+            <button class="btn btn-primary" value="review">Publish globally</button>
+        </form>
+    </dialog>
+    <aside class="card world-growth-note" id="world-growth-note" hidden role="status"><strong>More storage for everyone!</strong><p>The first confirmed World purchase raised every plan’s storage allowance and helps fund future server upgrades.</p><button class="btn btn-surface" type="button">Dismiss</button></aside>
+    <aside id="storage-attention" class="storage-attention hidden" role="status"><strong>Storage needs attention</strong><span></span><a href="{{ '/account-settings' if private_preview else '/membership' }}">Review storage</a></aside>
+    <!-- ================= MAIN MENU (NEXOVIA HUB) ================= -->
+    <div id="hub-view" class="hub-view">
+        <div class="hub-inner">
+            <header class="hub-header">
+                <div class="hub-title-area">
+                    <h1>
+                        <span class="hub-brand-orbit" aria-hidden="true"><i></i><i></i><i></i></span><span id="hub-main-title">Nexovia Hub<sup class="brand-copyright">&copy;</sup></span>
+                    <button type="button" class="btn btn-ghost theme-control" id="home-theme" aria-label="Switch theme"></button>
+                    </h1>
+                    {% if review_count is defined %}
+                    <a class="hub-review-rating" href="/reviews">
+                        <span class="hub-review-star" aria-hidden="true">☆</span>
+                        <small>{{ review_count }} {{ 'review' if review_count == 1 else 'reviews' }}</small>
+                    </a>
+                    {% endif %}
+                    {% with home_hero=true %}{% include "shared/hero_copy.html" %}{% endwith %}
+                    <p class="hub-summary" title="Create an online portfolio and discover work from creators, students and teams."><span class="hub-copy-wide">Create an online portfolio and discover work from creators, students and teams.</span><span class="hub-copy-compact">Build a portfolio. Discover work by others.</span></p>
+                    <div class="hub-values"><strong><span>0%</span> sales commission</strong><strong><span>100%</span> ad-free<sup>*</sup></strong><strong>Privacy &amp; security</strong></div>
+                    <p class="hub-sponsor-note"><small class="hub-copy-wide">* We acknowledge sponsors who help improve Nexovia Hub for you.</small><small class="hub-copy-compact">* Sponsors help improve Nexovia Hub for you.</small></p>
+                    <nav class="hub-hero-actions" aria-label="Get started with Nexovia Hub">
+                        {% if not signed_in %}<a class="btn btn-primary" href="/create-account">Create account</a>{% endif %}
+                        {% if new_member %}<a class="btn btn-surface btn-sm hub-onboarding-link" href="/guide">New here? Read what you can do</a>{% endif %}
+                        <a class="btn btn-surface hub-about-link" href="/about">About us</a>
+                        <a class="btn btn-surface" href="/intro">Watch the tour</a>
+                        <a class="btn btn-surface btn-sm" href="/policies">Policies</a>
+                        <select id="home-verified-directory" class="btn btn-surface btn-sm" aria-label="People shown in Discover">
+                            <option value="">Everyone</option>
+                            <option value="profession">Verified or certified professionals</option>
+                        </select>
+                    </nav>
+                    {% include 'shared/release_stamp.html' %}
+                </div>
+                <div class="hub-controls">
+                    
+
+                    <button type="button" class="btn btn-surface hidden" id="hub-moderation-open">{% include "shared/security_icon.html" %} Moderation dashboard</button>
+                    <button type="button" class="btn btn-primary btn-sm edit-only" id="btn-hub-new-creation"><span class="ui-icon" data-ui-icon="plus" aria-hidden="true"></span> New Creation</button>
+                    <div class="hub-personal-shortcuts hidden" id="hub-personal-shortcuts">
+                        <button type="button" class="btn btn-surface" id="hub-workspace" data-hub-shortcut="workspace" aria-pressed="false"><span class="ui-icon" data-ui-icon="folder" aria-hidden="true"></span>My workspace</button>
+                        <button type="button" class="btn btn-surface" id="hub-creations" data-hub-shortcut="mine" aria-pressed="false"><span class="ui-icon" data-ui-icon="art" aria-hidden="true"></span>My creations</button>
+                    </div>
+                    {% if signed_in %}<button type="button" class="btn btn-surface btn-sm" data-suggest-idea><span class="ui-icon" data-ui-icon="chat" aria-hidden="true"></span>Suggest an idea</button>{% endif %}
+                </div>
+            </header>
+
+            {% if first_sign_in %}{% include "shared/first_sign_in.html" %}{% endif %}
+            {% if session.get("access_sid") %}<div id="hub-parental-notice" class="card" hidden><p>Some features are restricted by <a href="/age-safety">parental controls</a>.</p></div>{% endif %}
+            <section id="home-moderation" class="card" hidden aria-labelledby="home-moderation-title"></section>
+            {% if session.get("sales_login_at") or session.get("reader_session") or session.get("access_sid") or session.get("sid") %}{% include "shared/sales_alert.html" %}{% endif %}
+            <div class="hub-discover-controls"><div class="hub-search-wrap" id="hub-search-start" role="search" aria-label="Discover projects and portfolios">
+                <input type="search" id="hub-search" aria-label="Search creative, educational, media content" placeholder="Search creative, educational, media content…" autocomplete="off">
+                <button type="button" class="btn btn-ghost" id="hub-filter-open" aria-label="Search filters" aria-expanded="false" aria-controls="hub-filter-panel">
+                    <span class="ui-icon" data-ui-icon="filters" aria-hidden="true"></span><span id="hub-filter-number" aria-hidden="true"></span>
+                </button>
+            </div>
+            <span id="hub-search-count" role="status" aria-live="polite"></span>
+            <section id="hub-filter-panel" class="card hidden" aria-labelledby="hub-filter-heading">
+                <header class="hub-filter-header">
+                    <div class="hub-filter-heading"><span class="ui-icon" data-ui-icon="filters" aria-hidden="true"></span><h2 id="hub-filter-heading">Search filters</h2></div>
+                    <button type="button" class="btn btn-ghost hub-filter-close" id="hub-filter-close" aria-label="Close filters"><span class="ui-icon" data-ui-icon="close" aria-hidden="true"></span></button>
+                </header>
+                <div class="hub-filter-scroll">
+                <label class="hub-preference-scope" id="hub-preference-scope" hidden><input type="checkbox" id="hub-ignore-preferences" data-session-only> Ignore preferences for this search</label>
+                <div class="hub-filter-view">
+                    <fieldset><legend>Search in</legend><div class="pill-tabs" id="hub-filter-tabs"><button type="button" class="pill-tab active" data-hub-filter="global">Discover</button><button type="button" class="pill-tab" data-hub-filter="featured">Featured Showcase</button><button type="button" class="pill-tab" data-hub-filter="individual">Portfolios</button><button type="button" class="pill-tab" data-hub-filter="group">Teams</button><button type="button" class="pill-tab" data-hub-filter="people">People</button><button type="button" class="pill-tab hidden" data-hub-filter="favourites">Favourites</button></div></fieldset>
+                    <details>
+                        <summary>Results view</summary>
+                        <div class="pill-tabs" id="hub-layout-tabs"><button type="button" class="pill-tab" data-hub-layout="slider">Slider</button>
+                        <button type="button" class="pill-tab active" data-hub-layout="grid">Grid</button></div>
+                        <button type="button" class="btn btn-surface" id="manual-refresh">Refresh results</button>
+                    </details>
+                </div>
+                <div id="hub-portfolio-filters">
+                    <label class="hub-sort-row" for="hub-sort"><span><span class="ui-icon" data-ui-icon="sort" aria-hidden="true"></span> Sort by</span>
+                        <select class="input" id="hub-sort"><option value="default">Default / most viewed</option><option value="new">Newest first</option><option value="old">Oldest first</option><option value="name">Alphabetical</option></select>
+                    </label>
+                    <div class="hub-filter-groups">
+                        <fieldset>
+                            <legend>Categories</legend>
+                            <div class="hub-filter-options" id="discover-interest-groups">
+                                {% with filter_picker=true, chosen=() %}{% include "shared/interest_groups.html" %}{% endwith %}
+                            </div>
+                        </fieldset>
+                        <fieldset>
+                            <legend>Status</legend>
+                            <div class="hub-filter-options">
+                                <label><input type="checkbox" data-search-special="open"><span class="ui-icon" data-ui-icon="case" aria-hidden="true"></span><span>Open commissions</span></label>
+                                <label><input type="checkbox" data-search-special="active"><span class="ui-icon" data-ui-icon="gantt" aria-hidden="true"></span><span>Active projects</span></label>
+                                <label><input type="checkbox" data-search-special="completed"><span class="ui-icon" data-ui-icon="check" aria-hidden="true"></span><span>Completed projects</span></label>
+                                <label><input type="checkbox" data-search-special="hiring"><span class="ui-icon" data-ui-icon="case" aria-hidden="true"></span><span>Open positions</span></label>
+                                <label><input type="checkbox" data-search-special="seeking"><span class="ui-icon" data-ui-icon="search" aria-hidden="true"></span><span>Seeking work</span></label>
+                                {% for key,icon,label in [('books','book','Writing & manga'),('pages','file','Has book pages'),('research','book','Research portfolios'),('featured','star','Featured work'),('verified','shield','Verified or certified only')] %}
+                                <label><input type="checkbox" data-search-special="{{ key }}"><span class="ui-icon" data-ui-icon="{{ icon }}" aria-hidden="true"></span><span>{{ label }}</span></label>{% endfor %}
+                                <label><input type="checkbox" data-search-special="donor"><span>Donors</span></label>
+                                <label><input type="checkbox" data-search-special="supporter"><span>Paid supporters</span></label>
+                            </div>
+                        </fieldset>
+                    </div>
+                </div>
+                <div id="hub-people-filters" class="hub-filter-options hidden">
+                    <label><input type="checkbox" id="hub-people-friends"><span class="ui-icon" data-ui-icon="users" aria-hidden="true"></span><span>Friends only</span></label>
+                </div>
+                </div>
+                <footer class="hub-filter-footer">
+                    <button type="button" class="btn btn-surface" id="hub-filter-reset"><span class="ui-icon" data-ui-icon="reset" aria-hidden="true"></span> Clear filters</button>
+                    <button type="button" class="btn btn-primary" id="hub-filter-done"><span class="ui-icon" data-ui-icon="check" aria-hidden="true"></span> Done</button>
+                </footer>
+            </section></div>
+            <section id="discover-sponsors" class="sponsor-strip" aria-labelledby="sponsor-heading" hidden>
+                <h2 id="sponsor-heading">Sponsors</h2>
+                <div class="sponsor-controls"><button type="button" class="btn btn-surface" data-sponsor-step="-1" aria-label="Previous sponsors">‹</button><button type="button" class="btn btn-surface" id="sponsor-pause" aria-pressed="false">Pause</button><button type="button" class="btn btn-surface" data-sponsor-step="1" aria-label="Next sponsors">›</button></div>
+                <div class="sponsor-rail" id="sponsor-rail" tabindex="0" aria-label="Confirmed sponsors"></div>
+            </section>
+            <div class="hub-slider-wrap">
+                <nav class="hub-result-paging" aria-label="Result pages"><button type="button" class="btn btn-surface btn-sm hidden" id="btn-hub-slide-left" aria-label="Previous results">◀</button>
+<button type="button" class="btn btn-surface btn-sm hidden" id="btn-hub-slide-right" aria-label="Next results">▶</button></nav>
+                <section id="startup-loading" class="startup-loading card" role="status" aria-live="polite"><strong>Loading creativity and opportunity…</strong><progress class="startup-progress" aria-label="Loading creativity and opportunity"></progress><p data-slow-loading hidden>Traffic may be higher than this server can handle right now. We’re still trying to load the portfolios.</p><p data-startup-retry hidden><a href="/">Try again</a> · <a href="/status">Check service status</a></p><noscript>Enable JavaScript to browse portfolios.</noscript></section>
+                <div id="pilot-link" hidden><a class="btn btn-surface" href="/ftc-pilot">FTC pilot · Supervision &amp; approvals</a></div>
+                <div id="ftc-focus" hidden></div>
+                <div id="hub-cards" class="hub-cards"></div>
+            </div>
+            <footer class="hub-site-credit"><small>Official website</small> <a href="https://nexovia.example/">nexovia.example</a> · <a href="/privacy-policy">Privacy policy</a> · <a href="/terms-of-service">Terms of service</a> · <a href="/updates">Update log</a></footer>
+        </div>
+    </div>
+
+    <!-- ================= EDITOR / VIEWER SHELL ================= -->
+    <div id="app-shell" class="app-shell hidden"><div id="editing-storage" class="hidden" style="position:fixed;right:16px;bottom:16px;z-index:25;padding:8px 12px;border-radius:10px;background:var(--surface);border:1px solid var(--border);font-size:12px;pointer-events:none"></div>
+        <div class="floating-topbar">
+            <button type="button" class="btn btn-sm floating-btn" id="btn-open-sidebar">☰ Menu</button>
+            <button type="button" class="btn btn-sm floating-btn" id="btn-float-hub">← Main Menu</button>
+            <button type="button" class="btn btn-sm btn-primary preview-only hidden" id="btn-float-edit"><span class="ui-icon" data-ui-icon="edit" aria-hidden="true"></span><span>Back to editing</span></button>
+        </div>
+
+        <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+        <!-- LEFT INDEPENDENTLY SCROLLABLE SIDEBAR -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-top">
+                <button type="button" class="btn btn-surface btn-sm" id="btn-back-hub" style="flex:1; justify-content:flex-start;">
+                    ← Main Menu <span class="badge" id="hub-count-badge">1</span>
+                </button>
+                <button type="button" class="btn btn-surface btn-icon" id="btn-collapse-sidebar" title="Collapse sidebar">«</button>
+            </div>
+
+            <button type="button" class="btn btn-surface hidden quick-search-button" id="sidebar-quick-search"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span>Quick Search</span></button>
+            <div class="mode-switch preview-only" id="mode-switch">
+                <button type="button" id="btn-mode-edit" class="active"><span class="ui-icon" data-ui-icon="edit" aria-hidden="true"></span><span>Edit</span></button>
+                <button type="button" id="btn-mode-visitor"><span class="ui-icon" data-ui-icon="eye" aria-hidden="true"></span><span>Preview</span></button>
+            </div>
+
+            <div class="publish-actions">
+                <button type="button" class="btn btn-primary btn-sm hidden" id="editor-publish">Publish</button>
+                <button type="button" class="btn btn-surface btn-sm hidden" id="editor-publishing-settings" title="Publishing and visibility">Visibility</button>
+            </div>
+            <button type="button" class="btn btn-surface btn-sm edit-only" id="editor-guide-button" hidden><span class="ui-icon" data-ui-icon="book" aria-hidden="true"></span>Portfolio walkthrough</button>
+            <button type="button" class="btn btn-surface btn-sm hidden" id="btn-pin-unlock" style="margin-bottom:10px;"><span class="ui-icon" data-ui-icon="unlock" aria-hidden="true"></span><span>Unlock with PIN</span></button>
+
+            <div class="side-block">
+                <div class="side-block-title">
+                    <span id="lbl-nav-title">Workspace</span><button type="button" class="btn btn-surface btn-sm edit-only" id="nav-edit" aria-pressed="false">Edit</button>
+                </div>
+
+                <p class="muted" id="workspace-layout-lock" role="status" hidden>Layout locked while a project is being edited.</p>
+<label class="workspace-order-mode edit-only" id="workspace-order-mode" hidden>Reorder modules
+                    <select class="select" id="workspace-order-select"><option value="manual">Manual</option><option value="drag">Drag &amp; drop</option></select>
+                </label>
+                <button type="button" class="btn btn-primary edit-only" id="add-module-main" style="width:100%;margin:8px 0">+ Add module</button><div class="nav-list" id="nav-list"></div>
+            </div>
+
+            <div class="side-block edit-only" style="display:none!important">
+                <div class="side-block-title"><span>Modules</span></div>
+                <label class="toggle-row">
+                    <span>Certificates & Studies</span>
+                    <input type="checkbox" id="chk-mod-certs">
+                </label>
+                <label class="toggle-row">
+                    <span>Art & Timelapses</span>
+                    <input type="checkbox" id="chk-mod-art">
+                </label>
+                <label class="toggle-row">
+                    <span>Music & Audio</span>
+                    <input type="checkbox" id="chk-mod-music">
+                </label>
+                <label class="toggle-row">
+                    <span>Commissions</span>
+                    <input type="checkbox" id="chk-mod-comm">
+                </label>
+                <label class="toggle-row">
+                    <span>To-do List</span>
+                    <input type="checkbox" id="chk-mod-todo">
+                </label>
+                <label class="toggle-row" id="row-todo-private" style="padding-left:16px; font-size:12px; color:var(--text-muted);">
+                    <span>Private only</span>
+                    <input type="checkbox" id="chk-todo-private">
+                </label>
+                <label class="toggle-row"><span>Finance & Charts</span><input type="checkbox" id="chk-mod-finance"></label>
+                <label class="toggle-row" id="row-finance-private" style="padding-left:16px;font-size:12px;color:var(--text-muted)"><span>Private only</span><input type="checkbox" id="chk-finance-private"></label>
+                <label class="toggle-row"><span>Team Resources</span><input type="checkbox" id="chk-mod-resources"></label>
+                <label class="toggle-row" id="row-resources-private" style="padding-left:16px;font-size:12px;color:var(--text-muted)"><span>Private only</span><input type="checkbox" id="chk-resources-private"></label>
+            </div>
+
+            <a class="btn btn-surface hidden" id="classroom-link">Class assignments</a><button type="button" class="btn btn-surface hidden" id="sidebar-team-management"><span class="ui-icon" data-ui-icon="users" aria-hidden="true"></span>Team management</button><button type="button" class="btn btn-surface btn-sm hidden" id="sidebar-chats" style="margin-bottom:10px">Inbox</button>
+            <details class="editor-options" id="editor-appearance">
+                <summary><span id="lbl-settings-title">Settings & Theme</span></summary>
+                <div class="side-block">
+                <div class="mode-switch cols-3" id="theme-mode-switch" title="Choose 2-color Auto-Blend, Light or Dark">
+                    <button type="button" data-theme-mode="blend" class="active">Blend</button>
+                    <button type="button" data-theme-mode="light">Light</button>
+                    <button type="button" data-theme-mode="dark">Dark</button>
+                </div>
+                <label class="toggle-row edit-only">
+                    <span id="lbl-compact">Compact view</span>
+                    <input type="checkbox" id="chk-compact">
+                </label>
+                <div class="edit-only" style="display:flex; flex-direction:column; gap:8px; margin-top:4px;">
+                    <label>Portfolio font<select class="select" id="portfolio-font">
+                        <option value="default">Template default</option><option value="sans">Sans serif</option>
+                        <option value="serif">Serif</option><option value="mono">Monospace</option>
+                    </select></label>
+                    <label class="upload-btn">Portfolio background<input type="file" id="portfolio-background-file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+                    <button class="btn btn-surface" type="button" id="portfolio-background-clear" hidden>Restore template background</button>
+                    <div class="color-row" id="accent-swatches"></div>
+                    <div class="color-row" style="justify-content:space-between;">
+                        <label class="color-picker-wrap">Color 1 <input type="color" id="inp-color-1"></label>
+                        <label class="color-picker-wrap">Color 2 <input type="color" id="inp-color-2"></label>
+                    </div>
+                </div>
+            </div>
+
+            </details>
+            <details class="editor-options edit-only" id="editor-advanced">
+                <summary>Advanced options</summary>
+                <div class="side-block">
+                <div id="section-layout-mode" class="layout-mode" hidden></div>
+                <div class="side-block hidden" id="editor-danger-zone"><div class="side-block-title">Danger zone</div><button type="button" class="btn btn-surface" id="editor-delete">Delete portfolio</button></div>
+                </div>
+            </details>
+        </aside>
+
+        <!-- RIGHT INDEPENDENTLY SCROLLABLE MAIN PANE -->
+        <main class="main-pane" id="main-pane">
+            <div class="device-preview-controls" role="group" aria-label="Preview width" id="device-preview-controls" hidden>
+                <button type="button" class="btn btn-surface btn-sm experimental-control" data-preview-device="desktop" aria-pressed="false">Desktop</button>
+                <button type="button" class="btn btn-surface btn-sm experimental-control" data-preview-device="tablet" aria-pressed="false">Tablet</button>
+                <button type="button" class="btn btn-surface btn-sm experimental-control" data-preview-device="phone" aria-pressed="false">Phone</button>
+                <button type="button" class="btn btn-surface btn-sm experimental-control" data-preview-device="" aria-pressed="true">This screen</button>
+            </div>
+            <div class="main-inner">
+                <button type="button" class="btn btn-surface hidden edit-only" id="editor-inbox-menu" aria-label="Open inbox and chats" style="position:fixed;top:12px;right:12px;z-index:40;width:40px;height:40px;padding:8px"><span class="ui-icon" data-ui-icon="inbox" aria-hidden="true"></span></button><section id="portfolio-walkthrough" class="edit-only" aria-label="Portfolio walkthrough" hidden{% if signed_in %} data-examples="{{ walkthroughs|tojson|forceescape }}"{% endif %}></section>
+                <div id="banner-slot"></div><div id="editor-created-date"></div>
+                <div id="sections-root"></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- ================= MODAL, LIGHTBOX, TOAST ================= -->
+    <div id="modal-overlay" class="modal-overlay hidden">
+        <div id="modal-card" class="modal-card">
+            <div class="modal-head">
+                <h3 id="modal-title"></h3>
+                <button type="button" class="btn btn-ghost btn-icon" id="modal-close-btn">✕</button>
+            </div>
+            <div class="modal-body" id="modal-body"></div>
+            <div class="modal-foot" id="modal-foot"></div>
+        </div>
+    </div>
+
+    <div id="lightbox" class="lightbox hidden">
+        <img id="lightbox-img" src="" alt="">
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+
+    
+    {% include "shared/sales_review_prompt.html" %}
+</body>
+</html>

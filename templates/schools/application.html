@@ -1,0 +1,56 @@
+{% extends "feature_page.html" %}
+{% block metadata %}
+<meta name="description" content="Explore Nexovia Hub’s private school workspaces, including class invitations, assignments, private grades, shared documents, class chat, events and school administration.">
+{% endblock %}
+{% block content %}
+<div class="school-workspace-guide">
+{% if sent %}
+<section class="card">
+  <h2>Application received</h2>
+  <p role="status">Your application is in the private review queue. We’ll use your work email if we need more information or want to discuss setup.</p>
+  <div class="tour-choices">
+    <a class="btn btn-surface" href="/school-application">Read the school workspace guide</a>
+    <a class="btn btn-surface" href="/">Return to Nexovia Hub</a>
+  </div>
+</section>
+{% else %}
+<p class="school-guide-intro">Give your school a private place to run classes, collect assignments and share learning materials. Teachers can check who handed in work and give private grades. Students can find their deadlines, results and school notices in one place.</p>
+<div class="tour-choices">
+  <a class="btn btn-primary" href="#school-application-form">{% include "shared/school_icon.html" %} Start your school application</a>
+  <a class="btn btn-surface" href="/schools/login">School sign-in</a>
+</div>
+{% if error %}<p role="alert" class="error">{{ error }} <a href="#school-application-form">Return to the form</a></p>{% endif %}
+<nav class="school-guide-nav" aria-label="School workspace guide">
+  <a href="#school-roles">Staff and students</a>
+  <a href="#school-enrolment">Enrolment</a>
+  <a href="#school-coursework">Assignments and grades</a>
+  <a href="#school-storage">Documents and storage</a>
+  <a href="#school-communication">Notices, chat and activities</a>
+  <a href="#school-admissions">Admissions</a>
+  <a href="#school-privacy">Privacy and sign-in</a>
+  <a href="#school-setup">Setup and costs</a>
+</nav>
+{% include "schools/workspace_guide.html" %}
+<section id="school-application-form" class="card school-guide-section">
+  <h2>Apply on behalf of your school</h2>
+  {% if accepted %}
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Official school or institution name<input name="school_name" maxlength="120" autocomplete="organization" value="{{ request.form.get('school_name','') }}" required></label>
+    <label>Official HTTPS website<input type="url" name="school_site" maxlength="250" autocomplete="url" value="{{ request.form.get('school_site','') }}" required></label>
+    <label>Your role<input name="role" maxlength="80" autocomplete="organization-title" value="{{ request.form.get('role','') }}" required></label>
+    <label>Work email<input type="email" name="email" maxlength="254" autocomplete="email" value="{{ request.form.get('email','') }}" required></label>
+    <small>Your email is used privately to review and follow up on the application.</small>
+    <label>What would your school like to use Nexovia Hub for? (optional)<textarea name="note" rows="5" maxlength="1500" placeholder="Estimated class sizes, storage needs and any help you need moving existing material">{{ request.form.get('note','') }}</textarea></label>
+    <p>Keep student names, coursework, grades and other student records out of this form.</p>
+    <label><input type="checkbox" name="represent" value="1" {% if request.form.get('represent') == '1' %}checked{% endif %} required> I am authorized to apply on behalf of this institution.</label>
+    <button class="btn btn-primary">Send application</button>
+  </form>
+  {% else %}
+  <p>Review the terms before applying. You’ll come back here to enter your contact email.</p>
+  <a class="btn btn-primary" href="/platform-policy">Review platform terms</a>
+  {% endif %}
+</section>
+{% endif %}
+</div>
+{% endblock %}

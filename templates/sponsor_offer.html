@@ -1,0 +1,28 @@
+{% extends "feature_page.html" %}
+{% block content %}
+<article class="card">
+<h2>{{ team.banner.title }}</h2>
+{% if done %}
+<p role="status">Your email was verified and one notice was sent to the team’s admin chat. They can reply by email. No account was created.</p>
+{% else %}
+<p>No account or payment needed. Only team admins receive your organisation, email and topic after verification. They can reply by email. Check the team independently before making commitments.</p>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<form method="post">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+{% if token %}
+<input type="hidden" name="token" value="{{ token }}">
+<label>Eight-digit code from your email<input class="input" name="code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code" required></label>
+<p>Enter the code here within ten minutes. Do not share it.</p>
+<button class="btn btn-primary">Verify and notify team</button>
+{% else %}
+<label>Organisation<input class="input" name="organisation" autocomplete="organization" minlength="2" maxlength="80" required></label>
+<label>Work email<input class="input" type="email" name="email" autocomplete="email" maxlength="254" required></label>
+<label>Offer type<select class="input" name="topic">{% for name in ['Equipment','Mentoring','Funding','Other'] %}<option>{{ name }}</option>{% endfor %}</select></label>
+<label><input required name="consent" type="checkbox" value="1"> I represent this organisation and agree to share these details with team admins for follow-up.</label>
+<p>One verified enquiry per email per hour across all teams. Notices are available for up to 30 days. <a href="/privacy-policy">Privacy policy</a></p>
+<button class="btn btn-primary">Email me a code</button>
+{% endif %}
+</form>
+{% endif %}
+</article>
+{% endblock %}

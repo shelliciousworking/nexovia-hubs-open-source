@@ -1,0 +1,83 @@
+{% extends "feature_page.html" %}
+{% block metadata %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+{% if manage %}<a class="btn btn-surface" href="/?portfolio={{ pid|urlencode }}&amp;view=editor">Back to editor</a>{% endif %}
+{% include "shared/seller_status.html" %}<p>Listed by {{ seller }}. Listings and messages help you contact the seller. Payment, shipping, tracking, returns and delivery arrangements take place outside Nexovia Hub.</p>
+<p><a href="/content-terms#sales">Product and listing rules</a> · <a href="/?support=sales">Report a listing or ask for help</a>{% if actor %} · <a href="/sales/inquiries">{{ 'My buy requests' if reader else 'Sales requests & enquiries' }}</a>{% endif %}</p>
+{% if actor and not terms_ok %}<p><a href="/platform-policy">Review the current platform terms to continue</a></p>{% endif %}
+{% if manage and terms_ok %}<p>Business listings require <a href="/?support=company">company verification</a>. Include your company’s legal name and registration details in the private request.</p>
+<section class="card"><h2>{{ 'Edit listing' if editing else ('List a book or book bundle' if bookshop else 'Add an item or bundle') }}</h2>
+<p>List an item or bundle at a stated price. Barter, swaps and chains of trades are prohibited. Changes to visible listings can appear immediately on your published Sales portfolio.</p>
+<form method="post" enctype="multipart/form-data">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="save">
+{% if editing %}<input type="hidden" name="listing" value="{{ editing.id }}"><input type="hidden" name="kind" value="{{ editing.kind }}">{% else %}
+<label>Listing type<select name="kind"><option value="item">{{ 'Book' if bookshop else 'Individual item' }}</option><option value="bundle">Bundle</option></select></label>{% endif %}
+<label>Title<input name="title" value="{{ editing.title if editing else '' }}" maxlength="80" required></label>
+<label>{{ 'Describe the book, edition and format' if bookshop else 'Describe the item and its condition' }}<textarea name="description" rows="4" maxlength="1500" required>{{ editing.description if editing else '' }}</textarea></label>
+<label>Product photo (optional)<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
+<p>JPEG, PNG or WebP, up to 4 MB. Use a photo of the product with no sensitive content or personal information. New and replacement photos need approval before visitors can see them.</p>
+{% if editing and editing.photo %}
+<img class="sale-product-photo" src="{{ editing.photo }}" alt="Current photo of {{ editing.title }}">
+<label><input type="checkbox" name="remove_photo" value="1"> Remove this photo</label>
+{% endif %}
+<label>Payment link (optional)<input type="url" name="payment_link" data-payment-field maxlength="512" value="{{ editing_link[0] if editing_link else '' }}" placeholder="https://"></label>
+<input type="hidden" name="payment_version" value="{{ editing_link[2] if editing_link else '' }}">
+<p>Staff review new and changed links before buyers can use them. Use a hosted Stripe, PayPal, Square or SumUp payment link. Leave it empty to take private enquiries only.{% if editing_link %} Review status · {{ editing_link[1] }}{% endif %}</p>
+{% if editing_link %}<label><input type="checkbox" name="withdraw" value="1"> Take down the live link immediately</label>
+<p>Otherwise the previous link can stay live during link review for the same approved item and price. Offer edits may need separate approval. Clearing the address removes both links.</p>{% endif %}
+<label>Advertised price in EUR<input name="price" inputmode="decimal" maxlength="10" value="{{ '%.2f'|format(editing.cents/100) if editing else '' }}" required></label>
+<label>Seller type<select name="seller_type"><option value="individual" {% if editing and editing.seller_type=='individual' %}selected{% endif %}>Private seller</option><option value="business" {% if editing and editing.seller_type=='business' %}selected{% endif %}>Business seller</option></select></label>
+{% if items and (not editing or editing.kind=='bundle') %}<fieldset><legend>Items for a bundle</legend>{% for item in items %}
+<label><input name="items" type="checkbox" value="{{ item.id }}" {% if editing and item.id in editing.items %}checked{% endif %}> {{ item.title }}{% if not item.active %} · Hidden{% endif %}</label>
+{% endfor %}</fieldset>{% endif %}
+<label><input type="checkbox" name="active" value="1" {% if editing and editing.active %}checked{% endif %}> Request publication in the catalogue</label>
+<p>When review is required, your listing stays hidden until a moderator approves this version.</p>
+<label><input type="checkbox" name="show_sold" value="1" {% if editing and editing.show_sold %}checked{% endif %}> Show confirmed sales count to visitors</label>
+<label><input type="checkbox" name="publish_ack" value="{{ sales_terms }}" required> I agree to the <a href="/content-terms#sales" target="_blank" rel="noopener">Terms of Sale</a>. I have permission to list this product and its photo, and the listing contains no sensitive or prohibited content.</label>
+<button class="btn btn-primary">Save listing</button>
+</form>
+</section>
+{% endif %}
+{% if manage and request.args.get('sales_claim')=='sent' %}<p role="status">Sales proof sent. Only approved counts are added to the listing.</p>{% endif %}
+{% for item in listings %}
+<article class="card" id="listing-{{ item.id }}"><h2>{{ item.title }}</h2><p><strong>€{{ '%.2f'|format(item.cents/100) }}</strong> · {{ item.kind|capitalize }} · {{ ('Verified company · ' ~ item.company) if item.company else 'Company verification required' if item.seller_type=='business' else 'Private seller' }}{% if manage and item.active and item.publication_review=='pending' %} · <strong role="status">Pending publication review</strong>{% elif manage and item.active and item.publication_review=='declined' %} · Publication declined{% elif manage and not item.available %} · Hidden{% endif %}</p><p>{{ item.description }}</p>
+<p><a class="btn btn-surface" href="{{ url_for('offer_payment',pid=pid,kind='listing',item=item.id) }}">Payment details</a></p>
+{% if item.photo %}<img class="sale-product-photo" src="{{ item.photo }}" alt="Photo of {{ item.title }}" loading="lazy">{% endif %}
+{% if manage and item.photo_status in ('pending','rejected') %}<p role="status">{{ 'Photo awaiting moderation' if item.photo_status=='pending' else 'Photo rejected. Choose a different photo.' }}</p>{% endif %}
+<p><a href="{{ url_for('sales_catalogue',pid=pid,reviews=item.id) }}">★ {{ ('%.1f'|format(item.rating)) if item.reviews else '0' }} / 5 · {{ item.reviews }} {{ 'review' if item.reviews==1 else 'reviews' }}</a>
+{% if item.sold is not none %} · {{ item.sold }} {{ 'verified' if item.external_sold else 'confirmed' }} {{ 'sale' if item.sold==1 else 'sales' }}{% if item.external_sold %} · {{ item.external_sold }} verified offsite{% endif %}{% if manage and not item.show_sold %} (only you can see this count){% endif %}{% endif %}</p>
+{% if item.sales_badge %}<p><span class="badge badge-success">{{ item.sales_badge }}</span></p>{% endif %}
+{% if manage and terms_ok and item.kind=='item' %}
+<details class="card"><summary>Submit existing sales</summary>
+<p>Show the same product and sales count. Remove customer names, addresses and payment details from the screenshot. We delete the image after review and keep a text record of the decision.</p>
+<form method="post" class="account-form" enctype="multipart/form-data">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="external-sales"><input type="hidden" name="listing" value="{{ item.id }}">
+<label>Product page<input type="url" name="source" placeholder="https://" maxlength="500" required></label>
+<label>Completed offsite sales<input type="number" name="count" min="1" max="10000000" required></label>
+<label>Proof image<input type="file" name="screenshot" accept="image/jpeg,image/png,image/webp" required></label>
+<button class="btn btn-primary">Send for review</button>
+</form>
+</details>
+{% endif %}
+{% if item.item_names %}<ul>{% for name in item.item_names %}<li>{{ name }}</li>{% endfor %}</ul>{% endif %}
+{% if manage and terms_ok %}<a class="btn btn-primary" href="/?portfolio={{ pid }}&amp;add_listing={{ item.id }}">Add to portfolio</a> <a href="{{ url_for('sales_catalogue',pid=pid,edit=item.id) }}">Edit listing</a>
+{% elif not manage and actor and terms_ok %}
+<details><summary>Request to buy</summary>
+{% include "shared/sales_safety.html" %}
+<form method="post">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="buy-request"><input type="hidden" name="listing" value="{{ item.id }}">
+<label><input type="checkbox" name="notice" value="{{ notice }}" required> I understand that this sends a request. Any purchase is arranged outside Nexovia Hub.</label>
+<button class="btn btn-primary">Send buy request</button>
+</form></details>
+{% if not reader %}<details><summary>Ask the seller a question</summary>
+<p>Check the seller, item condition, total cost and returns before sending money. Use a buyer-protected payment method and arrange any shipping with the seller and an independent carrier. Never send passwords, card details, or a home address in this form.</p>
+<form method="post">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="contact"><input type="hidden" name="listing" value="{{ item.id }}">
+<label>Your question<textarea name="body" rows="3" maxlength="1000" required></textarea></label>
+<label><input type="checkbox" name="notice" value="{{ notice }}" required> I understand that this is a private enquiry and any purchase is arranged offsite.</label>
+<button class="btn btn-primary">Send enquiry</button>
+</form></details>{% endif %}
+{% elif not actor and not private_preview %}<a href="/public-account">Sign in to request to buy</a>{% endif %}
+</article>
+{% else %}<p>No listings are available.</p>{% endfor %}
+{% endblock %}

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Platform terms &amp; privacy | Nexovia Hub</title>
+    <link rel="stylesheet" href="/assets/landing.css">
+    {% include "shared/theme_assets.html" %}
+</head>
+<body class="welcome-page {{ request.cookies.get('ph_theme') if request.cookies.get('ph_theme') in ('light', 'dark') else 'auto' }}">
+<main class="policy-welcome">
+    <header class="hub-header">
+        <div class="hub-title-area">
+            <h1 class="policy-product-name"><span class="hub-brand-orbit" aria-hidden="true"><i></i><i></i><i></i></span>Nexovia Hub</h1>
+            {% include "shared/hero_copy.html" %}
+        </div>
+        <section class="welcome-agreement" aria-label="Platform agreement">
+            <details class="policy-review">
+                <summary>Full terms and privacy notice</summary>
+                <div class="policy-review-copy">
+                    <small>Version {{ version }} · <a href="/policies#content">Read all content rules together</a> · <a href="/policies">Policy overview</a></small>
+                    {% for title, body in sections %}
+                    <h2>{{ title }}</h2>
+                    <p>{{ body }}</p>
+                    {% endfor %}
+                </div>
+            </details>
+            {% if accepted %}
+            <a class="policy-cta" href="/#hub-search-start">Explore creativity</a>
+            {% else %}
+            <form method="post">
+                <input type="hidden" name="csrf" value="{{ token }}">
+                <input type="hidden" name="version" value="{{ version }}">
+                <button class="policy-cta" type="submit" aria-describedby="welcome-agreement-note">Agree and explore</button>
+            </form>
+            <small id="welcome-agreement-note">Agree to the terms and User Safety rules, and acknowledge the privacy notice.</small>
+            {% endif %}
+        </section>
+    </header>
+    <nav class="policy-welcome-links" aria-label="Other options">
+        <a href="/sign-in">Account sign in</a>
+        <a href="/policies">Policy overview</a>
+        <a href="/privacy-policy">Privacy policy</a>
+        {% include "shared/theme_button.html" %}
+    </nav>
+</main>
+</body>
+</html>

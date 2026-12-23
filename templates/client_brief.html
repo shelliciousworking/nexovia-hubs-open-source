@@ -1,0 +1,47 @@
+{% extends "feature_page.html" %}
+{% block content %}
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if prompt %}<p class="creative-copy">{{ prompt }}</p>{% endif %}
+{% if manages %}
+<h2>Client enquiries</h2>
+{% for item in received %}
+<article class="card">
+<h3>{{ item.data.project or 'Withdrawn enquiry' }}</h3>
+<p>{{ item.name }} · {{ titles[item.state] }}</p>
+{% if item.state != 'withdrawn' %}
+<p class="creative-copy">{{ item.data.details }}</p>
+{% if item.data.timeline %}<p>Timeline · {{ item.data.timeline }}</p>{% endif %}
+{% if item.data.budget %}<p>Budget · {{ item.data.budget }}</p>{% endif %}
+<form method="post">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ item.id }}"><input type="hidden" name="revision" value="{{ item.revision }}">
+<label>Status<select class="input" name="status">{% for state in options %}<option value="{{ state }}"{% if item.state == state %} selected{% endif %}>{{ titles[state] }}</option>{% endfor %}</select></label>
+<label>Reply to the client<textarea class="input" name="response" maxlength="1500" rows="4">{{ item.data.response or '' }}</textarea></label>
+<button class="btn btn-primary" name="action" value="update">Save follow-up</button>
+</form>
+{% endif %}
+</article>
+{% else %}<p>No enquiries yet.</p>{% endfor %}
+{% elif sent %}
+<section class="card">
+<h2>{{ titles[sent.state] }}</h2>
+{% if sent.state != 'withdrawn' %}
+<p>{{ sent.data.project }}</p><p class="creative-copy">{{ sent.data.details }}</p>
+{% if sent.data.response %}<h3>Creator’s reply</h3><p class="creative-copy">{{ sent.data.response }}</p>{% endif %}
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ sent.revision }}">
+<button class="btn btn-surface" name="action" value="withdraw">Withdraw my enquiry</button></form>
+{% endif %}
+</section>
+{% elif can_send %}
+<form method="post" class="card">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label>Project name<input class="input" name="project" maxlength="120" required></label>
+<label>What do you need?<textarea class="input" name="details" maxlength="1500" rows="5" required></textarea></label>
+<label>Expected timeline <small>Optional</small><input class="input" name="timeline" maxlength="100"></label>
+<label>Budget range <small>Optional</small><input class="input" name="budget" maxlength="100"></label>
+<label><input type="checkbox" name="consent" value="1" required> Share this brief and my display name privately with the portfolio owner. Leave out passwords, payment information and private documents.</label>
+<button class="btn btn-primary" name="action" value="send">Send enquiry</button>
+</form>
+{% elif not actor %}<p><a class="btn btn-primary" href="/sign-in">Sign in to send an enquiry</a></p>
+{% else %}<p>Enquiries are unavailable with your current account settings. Review the <a href="/platform-policy">platform policies</a> and contact settings.</p>{% endif %}
+<p><a href="/?portfolio={{ request.view_args.pid|urlencode }}">Return to portfolio</a></p>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "feature_page.html" %}{% block content %}
+<p>Status <strong>{{ 'Armed' if armed else 'Disarmed' }}</strong></p>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<p>Use a dummy code kept separately from genuine recovery codes. If someone submits it after the Owner password step, Nexovia Hub records the attempt, sends an email to your verified security address, ends that owner session, and holds its sign-in source for one hour. Public browsing stays available.</p>
+{% if notify %}<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Dummy code<input name="code" type="password" minlength="20" maxlength="64" pattern="{{ pattern }}" aria-describedby="decoy-format" autocomplete="off" required></label><small id="decoy-format">Use 20 to 64 letters and digits. Capitalization matters.</small><button name="action" value="arm" class="btn btn-primary">{{ 'Replace dummy code' if armed else 'Arm decoy' }}</button></form>
+{% else %}<p>Set up and verify the security email in the Owner workspace first.</p>{% endif %}
+{% if armed %}<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-surface" name="action" value="disable">Disarm decoy</button></form>{% endif %}
+<p>Changing this setting requires recent Owner two-factor verification.</p>
+{% endblock %}

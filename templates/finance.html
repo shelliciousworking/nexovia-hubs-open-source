@@ -1,0 +1,34 @@
+{% extends "feature_page.html" %}
+{% macro euros(cents) %}€{{ '%.2f'|format(cents/100) }}{% endmacro %}
+{% macro token(action) %}<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="{{ action }}">{% endmacro %}
+{% block metadata %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<p>{% if published %}Payments published{% else %}Payments paused or unpublished · Earliest launch {{ launch }}{% endif %}</p>
+{% if owner %}<div class="finance-actions">
+<a class="btn btn-primary" href="/?finance=checkout">Manage payment links</a>
+{% if not private_preview %}<a class="btn btn-surface" href="/membership#payment-record">Record payment</a>{% endif %}
+<a class="btn btn-surface" href="{{ '/account-settings' if private_preview else '/membership' }}#refund-requests">Refund requests ({{ refunds }})</a>
+<a class="btn btn-surface" href="/?finance=costs">Edit hosting costs</a>
+</div>{% else %}<p>Finance viewer · Read-only access</p>{% endif %}
+<div class="finance-metrics">
+<section class="card"><small>Available funds · Manual</small><h2>{{ euros(balance[0]) if balance else 'Unrecorded' }}</h2></section>
+<section class="card"><small>Active plans · Monthly value</small><h2>{{ euros(gross) }}</h2><p>{{ euros(net) }} after estimated 3.5% fees, before taxes and refunds.</p></section>
+<section class="card"><small>Estimated monthly costs</small><h2>{{ euros(forecast[0]) if forecast else 'Unrecorded' }}</h2>{% if forecast %}<p>{{ euros(net-forecast[0]) }} projected margin.</p>{% endif %}</section>
+<section class="card"><small>Railway usage · {{ month }}</small><h2>{% if hosting %}US${{ '%.2f'|format(hosting[0]/100) }}{% else %}Unrecorded{% endif %}</h2></section>
+</div>
+<section class="card finance-table"><h2>Paid plans</h2><table><thead><tr><th>Plan</th><th>Active</th><th>Monthly</th><th>Checkout</th></tr></thead><tbody>
+{% for name,count,cents,enabled in plans %}<tr><th scope="row">{{ name }}</th><td>{{ count }}</td><td>{{ euros(cents) }}</td><td>{{ 'Enabled' if enabled and published else 'Unavailable' }}</td></tr>{% endfor %}
+</tbody></table><p>Active-plan values are estimates. One-time payments do not renew automatically.</p></section>
+<section class="card"><h2>Confirmed Stripe receipts</h2><p>All-time EUR charges before fees and refunds.</p>
+{% for kind,cents,count in receipts %}<p>{{ kind|capitalize }} · {{ euros(cents) }} · {{ count }} payment{{ '' if count==1 else 's' }}</p>{% else %}<p>No EUR receipts yet.</p>{% endfor %}</section>
+{% if owner %}
+<section class="card"><h2>Update available funds</h2>
+{% if recent %}<form method="post">{{ token('balance') }}<label>Available funds in EUR<input name="balance" inputmode="decimal" maxlength="12" value="{{ '%.2f'|format(balance[0]/100) if balance else '' }}" required></label><button class="btn btn-primary">Save funds</button></form>
+{% else %}<p><a href="/two-factor">Verify 2FA</a> to edit funds or finance access, then return to this page.</p>{% endif %}
+</section>
+<section class="card"><h2>Finance access</h2><p>Finance staff can view this page with 2FA and see plan counts, receipts and costs.</p>
+{% if recent %}<form method="post">{{ token('grant') }}<label>Activated account ID<input name="kid" maxlength="100" required></label><button class="btn btn-primary">Grant finance access</button></form>{% endif %}
+{% for kid,name in role_rows %}<p>{{ name or 'Account unavailable' }} · <small>{{ kid }}</small></p>{% if recent %}<form method="post">{{ token('revoke') }}<input type="hidden" name="kid" value="{{ kid }}"><button class="btn btn-surface">Revoke access</button></form>{% endif %}{% else %}<p>No finance staff assigned.</p>{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

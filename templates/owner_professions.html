@@ -1,0 +1,32 @@
+{% extends "feature_page.html" %}
+{% from 'shared/profession_picker.html' import profession_picker %}
+{% block content %}
+<p><a class="btn btn-surface" href="/?management=Accounts">Back to account management</a></p>
+<p>Professions for <strong>{{ person }}</strong>. Verification takes effect immediately. The account holder controls which labels are public.</p>
+{% if saved %}<p role="status">Profession verified.</p>{% endif %}
+{% if not recent %}<p><a class="btn btn-surface" href="/two-factor?return=profession&amp;account={{ kid|urlencode }}">Verify owner 2FA</a> to make changes.</p>{% endif %}
+{% for key,status,shared in rows %}
+<section class="card">
+<h2>{{ label(key) }}</h2><p>{{ status|capitalize }} · {{ 'Shared publicly' if shared else 'Private' }}</p>
+{% if status!='verified' %}
+<form method="post">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="existing" value="{{ key }}">
+<label>What did you check?<select name="method"><option value="work">Work samples</option><option value="certificate">Certificate checked with the issuer</option></select></label><label><input name="confirmed" value="1" type="checkbox" required {% if not recent %}disabled{% endif %}> I reviewed evidence for this profession.</label>
+<button name="action" value="verify_existing" class="btn btn-primary" {% if not recent %}disabled{% endif %}>Verify profession</button>
+</form>
+{% endif %}
+</section>
+{% endfor %}
+{% if rows|length < 6 %}
+<form class="card" method="post">
+<h2>Add a verified profession</h2>
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<fieldset {% if not recent %}disabled{% endif %}>
+{{ profession_picker('owner-profession',groups,options,rows) }}
+<label>Name if you chose Other<input name="other_name" maxlength="48"></label>
+<label>What did you check?<select name="method"><option value="work">Work samples</option><option value="certificate">Certificate checked with the issuer</option></select></label><label><input name="confirmed" value="1" type="checkbox" required> I reviewed evidence for this profession.</label>
+<button name="action" value="add_verified" class="btn btn-primary">Add verified profession</button>
+</fieldset>
+</form>
+{% endif %}
+{% endblock %}

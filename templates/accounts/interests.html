@@ -1,0 +1,9 @@
+<fieldset class="interest-picker">
+  <legend>What do you want to see?</legend>
+  <p>Pick your interests or explore everything. You can change these in your profile anytime.</p>
+  <div class="interest-options">
+    {% include "shared/interest_groups.html" %}
+    <label><input type="checkbox" data-all-interests{% if not chosen %} checked{% endif %}> No preference</label>
+  </div>
+</fieldset>
+<script defer src="/assets/interests.js"></script>

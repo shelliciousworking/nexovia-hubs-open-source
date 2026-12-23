@@ -1,0 +1,15 @@
+{% extends "feature_page.html" %}
+{% block content %}
+<p>Allow Nexovia Hub to remember your sign-in name on this browser for 30 days. Choose necessary cookies only on a shared device.</p>
+<p>Either choice keeps account security and sign-in working. Sign-in still requires your password or a linked sign-in provider, plus any required Nexovia verification.</p>
+<form method="post">
+<input type="hidden" name="csrf" value="{{ token }}">
+{% if session.get('owner') and session.get('mfa_verified') %}
+<label><input type="checkbox" name="remember_owner" value="1"> Also recognize this owner device for 30 days. Requires recent two-factor verification.</label>
+{% endif %}
+<div class="tour-actions">
+<button class="btn btn-primary" name="choice" value="allow">Allow sign-in autofill</button>
+<button class="btn btn-surface" name="choice" value="decline">Necessary cookies only</button>
+</div>
+</form>
+{% endblock %}

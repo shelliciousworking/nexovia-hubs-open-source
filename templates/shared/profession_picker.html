@@ -1,0 +1,20 @@
+{% macro profession_picker(id,groups,options,rows) %}
+{% set existing=rows|map(attribute=0)|list %}
+<div class="profession-picker">
+    <label for="{{ id }}-search">Search professions</label>
+    <input id="{{ id }}-search" type="search" data-profession-search autocomplete="off" maxlength="80" aria-controls="{{ id }}">
+    <label for="{{ id }}">Profession</label>
+    <select id="{{ id }}" name="profession" size="5" required>
+        {% for group,keys in groups.items() %}
+        {% set available=keys|reject('in',existing)|list %}
+        {% if available %}
+        <optgroup label="{{ group }}">
+            {% for key in available %}<option value="{{ key }}">{{ options[key] }}</option>{% endfor %}
+        </optgroup>
+        {% endif %}
+        {% endfor %}
+        <option value="other">Other (enter your profession)</option>
+    </select>
+    <small data-profession-status role="status"></small>
+</div>
+{% endmacro %}

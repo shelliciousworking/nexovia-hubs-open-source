@@ -1,0 +1,18 @@
+{% extends "feature_page.html" %}
+{% set title = "Protect your account" %}
+{% block metadata %}<meta name="robots" content="noindex,nofollow">{% endblock %}
+{% block content %}
+<div class="account-panel">
+  <section class="card">
+    <h2>You're signed in</h2>
+    <p>Open <strong>Account &amp; security</strong> in the sidebar whenever you want to set up or manage these options.</p>
+    <p><strong>Passkey</strong><br>Use your device PIN, fingerprint or face to sign in. Only set this up on a device you control.</p>
+    <p><strong>Two-factor authentication (2FA)</strong><br>Add a second check after your password. If you use 2FA, your passkey can complete that second step.</p>
+    <form method="post" class="account-form">
+      <input type="hidden" name="csrf" value="{{ token }}">
+      <button class="btn btn-primary" type="submit">Continue</button>
+    </form>
+    <small>Continue takes you back to your account. It does not change your security settings.</small>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends "feature_page.html" %}
+{% block metadata %}
+<meta name="description" content="How long Nexovia Hub keeps account, security, moderation, billing and backup records, and how to ask us to delete your data.">
+{% if home %}<link rel="canonical" href="{{ home }}data-retention">{% endif %}
+{% endblock %}
+{% block content %}
+<article class="security-article">
+<section class="card"><h2>FTC sponsorship and review chats</h2>
+<p>Sponsor verification codes last ten minutes. We use short-lived checks on email and network activity to limit spam. The email provider processes the address to send the code. Confirmed contact notices are available to team admins for up to 30 days or until the team switches offers off. A team may keep its own email correspondence outside Nexovia Hub.</p>
+<p>Moderation conversations are separate for each participant and close when the case is resolved. Routine cleanup removes closed conversations and messages older than 30 days. Each thread holds the most recent 100 messages. Report records follow the separate moderation rules.</p></section>
+<p>This guide covers the information Nexovia Hub keeps during the preview. Some records follow a fixed time limit. Others depend on an open case, a service provider’s backup schedule or a legal requirement.</p>
+<section class="card">
+<h2>Accounts and work</h2>
+<p>Individual creators with a password, verified email and authenticator can select Download my data in Account &amp; security. The link becomes eligible to send after eight hours and expires 24 hours after that point. Sign in, open the email link in the same browser and request the separate code. Enter the code, confirm that you made the request and download the ZIP. Keep your copy private. The ZIP is built during download. Expired requests are cleared during routine cleanup.</p>
+<p>For a more complete access request, business or school records, or help without signing in, use the <a href="/privacy-request">privacy request form</a>. A school closure requires official email and phone confirmation.</p>
+<dl>
+<dt><strong>Profile, sign-in details, preferences and connected accounts</strong></dt>
+<dd>We keep these while your account is open. Disconnect a service to remove its saved connection from Nexovia Hub. Text you previously added to your work stays there until you edit or remove it.</dd>
+<dt><strong>Portfolios, messages and uploaded files</strong></dt>
+<dd>When you remove a project, we schedule its unused files for cleanup. A file can stay in use through a published version, another project or a recoverable copy. Portfolios in the regular recycle bin have a seven-day recovery period. The separate deadlines shown for dropped work still apply.</dd>
+<dd>We keep these while they are part of your workspace or a conversation. Closing your account removes access to your personal work. Shared team work may transfer to another member. Files still needed by shared work can remain available. Unreferenced files scheduled for removal are cleared by background cleanup. Copies made by visitors, search engines or another service follow their own retention rules.</dd>
+<dt><strong>Student work, grades and school records</strong></dt>
+<dd>The school manages the records in its private workspace. Retention and deletion depend on the school’s agreement and obligations. Contact your school to request access or a change.</dd>
+</dl>
+</section>
+<section class="card">
+<h2>Deleting an account</h2>
+<p>When you confirm a creator deletion by email, you have 24 hours to cancel. Once the account is closed, a delivery queue can keep your email address for up to seven days to retry the final notice. Administrative closures can have a separate cleanup or review period.</p>
+<p>Eligible creator accounts with a verified email are scheduled for deletion after three years without signing in. We send a reminder at least 30 days before closing the account and a second reminder at least seven days before closure. Signing in stops the deletion. Accounts that need manual review follow a separate process.</p>
+<p>We keep a limited erasure record with an internal account reference, account type and deletion date. It lets us apply the deletion again if we restore an older backup. The record stays while it is needed for restore protection. Older backups can still contain personal information until they expire. Independently downloaded copies need separate deletion.</p>
+<p><a href="/account-deletion">Request account deletion</a> · <a href="/privacy-request">Ask about your personal data</a></p>
+</section>
+<section class="card">
+<h2>Security, support and payment records</h2>
+<dl>
+<dt><strong>Authentication and network events</strong></dt>
+<dd>Two-factor event history is routinely cleared after 30 days. Sign-in audits and open incident records are handled separately. Recognizing a device is optional and can last up to 30 days. We use network information to protect sign-in and limit abuse. Records needed for an investigation may be kept while the case is open. Hosting providers handle their own logs.</dd>
+<dt><strong>Support, reports and verification evidence</strong></dt>
+<dd>We remove routine support and bug reports when closed unless you ask us to keep them. Some safety decisions, appeals or legal cases need a record for review. We remove submitted certificate evidence after review. External sales proof is removed after review or expiry. We may keep the decision and verification result.</dd>
+<dt><strong>Payments, refunds and accounting</strong></dt>
+<dd>If payments apply to you, necessary transaction and accounting records may be kept after account closure. Dutch basic business records generally must be kept for seven years. Some records require longer retention. Payment providers hold their own records and handle their own deletion requests.</dd>
+</dl>
+</section>
+<section class="card">
+<h2>What happens after a data breach</h2>
+<p>We assess the impact, limit access where possible and keep a record of the incident. When the GDPR requires notice to the supervisory authority, we report without undue delay and, where feasible, within 72 hours after becoming aware of the breach. If the breach is likely to put people at high risk, we notify affected people without undue delay as required. <a href="https://eur-lex.europa.eu/legal-content/EN/ALL/?uri=celex%3A32016R0679">Read GDPR Articles 33 and 34</a>.</p>
+<p><a href="/security">How Nexovia Hub protects accounts and reviews reports</a> · <a href="/privacy-policy">Privacy Policy</a></p>
+</section>
+</article>
+{% endblock %}

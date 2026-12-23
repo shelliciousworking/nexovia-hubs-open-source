@@ -1,0 +1,14 @@
+{% extends "feature_page.html" %}
+{% block content %}
+<p>Open a brief to see its messages and status.</p>
+{% for label,entries in groups.items() %}
+<section><h2>{{ label }}</h2>
+{% for entry in entries.values() %}
+<article class="card">
+<h3><a href="{{ url_for('client_brief',pid=entry.pid,key=entry.key) }}">{{ entry.name }}</a></h3>
+<p>{{ entry.title }} · {% if label == 'Sent' %}{{ titles[entry.state] }}{% else %}{{ entry.count }} new{% endif %}</p>
+</article>
+{% else %}<p>No {{ label|lower }} enquiries yet.</p>{% endfor %}
+</section>
+{% endfor %}
+{% endblock %}

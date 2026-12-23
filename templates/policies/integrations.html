@@ -1,0 +1,9 @@
+{% extends "feature_page.html" %}
+{% set title = "Multiplatform policies" %}
+{% block content %}
+<p>Each external integration has its own rules and permissions. You can use Nexovia Hub without connecting an external service.</p><p>Nexovia Hub supports issues within its own service. External providers handle their own accounts, payments, content and service issues. Your statutory rights still apply.</p>
+    {% include "policies/google_signin_notice.html" %}
+    {% for item in items %}<section id="{{item.key}}"><h2>{{item.name}}</h2><p>{{item.description}}</p>
+    <p><a href="{{item.terms}}" rel="noreferrer">Service terms</a> · <a href="{{item.privacy}}" rel="noreferrer">Privacy policy</a></p></section>{% endfor %}
+    <p><a href="/terms-of-service">Terms of service</a> · <a href="/privacy-policy">Privacy Policy</a></p>
+{% endblock %}

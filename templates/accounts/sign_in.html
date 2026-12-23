@@ -1,0 +1,109 @@
+{% extends "feature_page.html" %}
+{% block content %}
+<div class="account-panel">
+  {% if not owner_mode %}
+    {% include "accounts/account_choices.html" %}
+  {% endif %}
+  {% if inactive %}<div role="status" style="background:#F4EFE6;border:1px solid #ded7cc;border-radius:12px;padding:14px;margin:16px 0"><strong>Session ended due to inactivity</strong><p style="margin:6px 0 0">Sorry, you were logged out due to inactivity. This is a security measure to protect your account. Please sign in again to continue.</p></div>{% endif %}
+  {% if error and not key_mode %}<p role="alert" class="error">{{ error }}</p>{% endif %}
+  {% if key_mode %}
+  <section class="creator-activation">
+    {% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}
+    {% if not invitation_page %}
+    {% with creator_tab='activate' %}{% include 'accounts/creator_tabs.html' %}{% endwith %}
+    <p>Use the activation key sent to your email or provided by your inviter. Keep it private.</p>
+    {% endif %}
+    <form method="post" class="card account-form" action="{{ url_for('creator_invitation' if invitation_page else 'create_account', portfolio=request.args.get('portfolio')) }}">
+      <input type="hidden" name="csrf" value="{{ token }}">
+      <div id="activation-key-entry"{% if invitation_page %} hidden{% endif %}><label for="access-key">Invitation key</label>
+      <input id="access-key" name="key" type="password" {% if not invitation_page %}required{% endif %} autocomplete="off" maxlength="43"></div>
+      {% if invitation_page %}<p id="creator-invitation-status" role="status">Open the invitation you were sent, or <a href="/create-account">enter your invitation key</a>.</p>{% endif %}
+      <label for="display">Display name</label>
+      <input id="display" name="display" maxlength="32" autocomplete="nickname">
+      <small>Only required for a new account. Existing display names are preserved.</small>
+      <label for="new-user">Username</label>
+      <input id="new-user" name="username" required minlength="3" maxlength="40" autocomplete="username">
+      <label for="new-pass">New password</label>
+      <div class="activation-password-field"><input id="new-pass" name="new_password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" aria-describedby="password-strength-label"></div>
+      <div class="activation-password-tools" id="activation-password-tools" hidden>
+        <div class="activation-password-meter">
+          <meter id="password-strength" min="0" max="4" value="0" aria-label="Estimated password strength"></meter>
+          <small id="password-strength-label" role="status">Enter a password</small>
+        </div>
+        <button type="button" class="btn btn-surface btn-sm" id="generate-password">Generate password</button>
+      </div>
+      <label for="confirm-pass">Confirm password</label>
+      <input id="confirm-pass" name="confirm_password" type="password" required minlength="12" maxlength="128" autocomplete="new-password">
+      {% include "accounts/age_declaration.html" %}
+      <label>Parent or guardian email (optional if you are under 18)
+        <input type="email" name="guardian_email" maxlength="254">
+      </label>
+      <small>This allows your parent or guardian to access controls for this account after confirming their email.</small>
+      {% with options=focus_options, chosen=selected_focus %}{% include "accounts/interests.html" %}{% endwith %}
+      <label><input type="checkbox" name="policy_version" value="{{ policy_version }}" required> I agree to the <a href="/platform-policy" target="_blank" rel="noopener">Platform Terms</a> and acknowledge the privacy notice.</label>
+      {% include "accounts/remember_signin.html" %}
+      {% if google_signin_enabled %}<label><input type="checkbox" name="setup_google" value="1"> Set up Google sign-in after creating my account</label><small>Your Nexovia username and password will work even if you leave Google setup.</small>{% endif %}
+      <button class="btn btn-primary"{% if invitation_page %} id="activate-from-invitation" disabled{% endif %}>Create account</button>
+    </form>
+  </section>
+  {% endif %}
+  {% if owner_mode or account_choice=="creator" %}<div class="creator-signin">
+    <p>{{ 'Manage your portfolios and website.' if owner_mode else 'Enter your username, then choose your passkey or password.' }}</p>
+    <form method="post" class="card account-form"{% if not owner_mode %} data-passkey="primary" action="{{ url_for('access_login', portfolio=request.args.get('portfolio')) }}"{% endif %}>
+      <input type="hidden" name="csrf" value="{{ token }}">
+      {% if owner_mode %}
+        <input type="hidden" name="entry">
+        <label for="credential">Password</label>
+        <input id="credential" name="password" type="password" required autocomplete="current-password" maxlength="1024">
+        <label><input type="checkbox" name="remember" value="1"{% if remember_allowed and request.cookies.get('nx_owner_device') %} checked{% endif %}> Allow optional cookies and recognize this private device for 30 days</label>
+        <small>You can sign in with necessary cookies only. Device recognition takes effect after password and two-factor verification. <a href="/schools/cookie-preferences">Cookie preferences</a></small>
+      {% else %}
+        <label for="username">Username or email</label>
+        <input id="username" name="username" autocomplete="username" value="{{ remembered }}" required maxlength="254">
+        <small data-email-hint hidden>Email confirmation is for eligible accounts only. Otherwise use your username.</small>
+        <div data-password-fields style="display:contents">
+        <button type="button" class="btn btn-surface" data-key-button disabled>Sign in with a passkey</button>
+        <small data-passkey-status role="status">If you have two-factor authentication, enter your password first and use your passkey at the next step.</small>
+        <script defer src="/assets/passkeys.js"></script>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128">
+        <label><input type="checkbox" name="replace_session" value="1"> Replace previous session (if another tab or device is still registered)</label>
+        {% include "accounts/remember_signin.html" %}
+        </div>
+      {% endif %}
+      <button class="btn btn-primary" data-password-submit>Sign in</button>
+      {% if not owner_mode %}<p><small>Use a unique password and keep verification codes private. <a href="/privacy-request">Get help with a privacy concern</a>.</small></p>{% endif %}
+    </form>
+  </div>
+  {% endif %}
+  {% if account_choice=="sso" %}
+  <section class="signin-providers">
+    <p>Sign in with a provider you already connected to your Nexovia account.</p>
+    <div class="signin-provider-grid">
+    {% if google_signin_enabled %}
+      <form method="post" class="card account-form" action="/sign-in/google">
+        <h2>Google</h2>
+        <input type="hidden" name="csrf" value="{{ token }}">
+        <p>Sign in using the Google account linked to your creator account.</p>
+        <label><input type="checkbox" name="replace_session" value="1"> Replace previous session</label>
+        <button class="btn btn-surface">Continue with Google</button>
+      </form>
+    {% endif %}
+      <form method="post" class="card account-form" action="/sign-in/sso">
+        <h2>GitHub</h2>
+        <input type="hidden" name="csrf" value="{{ token }}">
+        <label>Username<input name="username" required maxlength="40" autocomplete="username"></label>
+        <label>Sign-on key<input name="key" type="password" maxlength="43" required></label>
+        <small>GitHub checks your linked account. Any required two-factor verification follows on Nexovia Hub. Set up your sign-on key under Account &amp; security.</small>
+        <button class="btn btn-surface">Continue with GitHub</button>
+      </form>
+    </div>
+  </section>
+  {% endif %}
+  {% if owner_mode %}<details class="signin-restore"><summary>Restore sign-in</summary><form method="post" class="card account-form"><input type="hidden" name="csrf" value="{{token}}"><input type="hidden" name="entry"><input type="hidden" name="action" value="unlock"><label>Email restoration code<input name="unlock" autocomplete="one-time-code" maxlength="32" required></label><button class="btn btn-primary">Restore sign-in</button></form></details>{% endif %}{% if not owner_mode %}<p><a href="/account-recovery">Recover an account after a security incident</a></p>{% if request.args.get("reason")=="recovered" %}<p role="status">Password changed. Sign in again to continue.</p>{% endif %}{% endif %}<p><a href="/ban-appeal">Appeal an account restriction</a></p><p>Official website · <a href="https://nexovia.example/">nexovia.example</a></p>
+
+</div>
+<script defer src="/assets/password-visibility.js"></script>
+{% if not owner_mode %}<script defer src="/assets/password-strength.js"></script>{% endif %}
+{% if invitation_page %}<script defer src="/assets/creator-invitation.js"></script>{% endif %}
+{% endblock %}

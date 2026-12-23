@@ -1,0 +1,11 @@
+{% if session.get('sales_login_at') %}
+<dialog class="platform-policy-dialog" id="sales-review-prompt" aria-labelledby="sales-review-heading">
+    <h2 id="sales-review-heading">How was your purchase?</h2>
+    <p data-review-title></p>
+    <form method="dialog" class="platform-policy-actions">
+        <button class="btn btn-surface">Later</button>
+        <a class="btn btn-primary" data-review-link href="/sales/inquiries">Write a review</a>
+    </form>
+</dialog>
+<script defer src="/assets/sales-review.js"></script>
+{% endif %}

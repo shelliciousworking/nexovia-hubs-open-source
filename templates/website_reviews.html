@@ -1,0 +1,33 @@
+{% extends "feature_page.html" %}
+{% block metadata %}
+<meta name="description" content="Read positive and critical reviews from people who use Nexovia Hub.">
+{% if home %}<link rel="canonical" href="{{ home }}reviews{% if page > 1 %}?page={{ page }}{% endif %}">{% endif %}
+{% endblock %}
+{% block content %}
+<p>We want to be honest about how Nexovia Hub works for people. This page includes praise, mixed experiences and criticism from members who chose to publish their reviews. Staff review submissions against the same rules regardless of the score.</p>
+{% if count %}<p>{{ count }} published {{ 'review' if count == 1 else 'reviews' }}</p>
+{% else %}<p>No public reviews yet.</p>{% endif %}
+<p><a class="btn btn-primary" href="{{ url_for('write_website_review') }}">Write or manage your review</a></p>
+<div class="website-review-columns">
+{% for group in groups %}
+<section aria-labelledby="review-group-{{ loop.index }}">
+<h2 id="review-group-{{ loop.index }}">{{ group.name }}</h2>
+<p>{{ 'Ratings from 4 to 5 stars.' if loop.first else 'Ratings below 4 stars.' }}</p>
+{% for item in group.reviews %}
+<article class="card website-review-entry">
+<header>
+    <strong><span aria-hidden="true">★</span> {{ item.score }} / 5</strong>
+    <span>{{ item.author or 'Anonymous member' }}</span>
+    {% for badge in item.badges %}<span class="badge">{{ badge }}</span>{% endfor %}
+</header>
+{% include 'shared/review_breakdown.html' %}
+</article>
+{% else %}<p>There are no reviews in this group on this page.</p>{% endfor %}
+</section>
+{% endfor %}
+</div>
+<nav class="tour-choices" aria-label="Review pages">
+{% if page > 1 %}<a class="btn btn-surface" href="{{ url_for('website_review_page', page=page-1) if page > 2 else url_for('website_review_page') }}" rel="prev">Previous page</a>{% endif %}
+{% if groups|selectattr('more')|list %}<a class="btn btn-surface" href="{{ url_for('website_review_page', page=page+1) }}" rel="next">Next page</a>{% endif %}
+</nav>
+{% endblock %}

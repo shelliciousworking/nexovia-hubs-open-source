@@ -1,0 +1,55 @@
+.theme-control,
+button.theme-control.btn {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    margin: 0;
+    border: 1px solid transparent;
+    border-radius: .65rem;
+    color: var(--text, currentColor);
+    background: transparent;
+    cursor: pointer;
+    vertical-align: middle;
+}
+.theme-control svg {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    stroke-width: 2;
+    filter: drop-shadow(0 0 1px var(--surface));
+}
+.theme-control:is(:hover, :focus-visible) {
+    outline: 1px solid currentColor;
+    outline-offset: -3px;
+}
+
+/* Keep the dots' layout boxes fixed so the name never moves. */
+.hub-brand-orbit i, .feature-wordmark i {
+    transition: scale 180ms ease-out, border-radius 180ms ease-out;
+}
+.hub-brand-orbit:hover i,
+.hub-brand-orbit:has(+ #hub-main-title:hover) i,
+.feature-wordmark:hover i,
+:is(a, button):focus-visible .feature-wordmark i {
+    translate: none !important; /* Override the idle orbit without resetting its colors. */
+    scale: 1.14 .32;
+    border-radius: 14% / 50%;
+}
+@media (prefers-reduced-motion: reduce) {
+    .hub-brand-orbit i, .feature-wordmark i { transition: none; }
+}
+
+/* Avoid stray selections while tapping controls or swiping portfolio cards. */
+:where(button, .btn, [role="button"], [role="tab"], summary, .nav-item,
+       .feature-wordmark, .hub-header, .hub-card, .hub-search-wrap > label) {
+    -webkit-user-select: none;
+    user-select: none;
+}
+:where(input, textarea, [contenteditable]:not([contenteditable="false"])) {
+    -webkit-user-select: text;
+    user-select: text;
+}

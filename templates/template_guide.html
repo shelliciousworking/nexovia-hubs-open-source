@@ -1,0 +1,130 @@
+{% extends "feature_page.html" %}
+{% block content %}
+<section class="practice" aria-labelledby="practice-title">
+  <h2 id="practice-title">Try a short walkthrough</h2>
+  <p>These are fictional examples. Nothing here is saved, published or sent to a class.</p>
+  {% for role, name, title, description, steps in [
+    ('Creator', 'Publish a portfolio', 'Blue hour', 'A photo series about the last light on the river. Keep the contact sheet private and share the finished photo.', [
+      ('New Creation', 'Choose Photography. Add the photo you want visitors to see and keep your contact sheet in a separate private draft.', 'One finished photo in the draft. The contact sheet is separate.'),
+      ('Preview', 'Read the title and caption as a visitor. Check that the contact sheet and private notes are missing.', 'Visitor preview · Blue hour · A ferry crossing the river at dusk.'),
+      ('Publish globally', 'Choose Publish, check your audience and select Publish globally only if anyone may see the work. Check its status after publishing.', 'Example complete. The finished photo is public. The contact sheet remains private.')
+    ]),
+    ('Team', 'Edit a shared project', 'Solar rover', 'Your task is to update the wheel test. A teammate is editing the battery report in the same team portfolio.', [
+      ('Open project', 'Open your assigned Wheel test project in the team editor. If someone else is editing it, wait for them to finish.', 'You are editing Wheel test. Your teammate can keep editing Battery report.'),
+      ('Edit description', 'In Edit project, update the description. Explain which test passed and what is still missing.', 'Wheel test · Flat track passed. Next test the ramp.'),
+      ('Save project', 'Save the project and wait for confirmation before leaving the editor. Reopen the shared draft to check both changes.', 'Example complete. Wheel test has a new description and the battery report still contains your teammate’s changes.')
+    ]),
+    ('Teacher', 'Assign classwork', 'Build a paper bridge', 'A science class will compare two bridge designs. Students should explain which design carried more weight.', [
+      ('New assignment', 'Open your class, then Assignments and New assignment. Enter the title and ask students to describe both designs and record the results.', 'Draft · Build a paper bridge · Compare the two designs and explain the result.'),
+      ('Choose class', 'Under Assign to, choose the entire class. Check the deadline in UTC. Leave video off for a written response.', 'Science 2B · Friday at 14:00 UTC · Written answers.'),
+      ('Assign', 'Select Assign. Students can now hand in their answers. Open the private gradebook to review submissions and leave individual feedback.', 'Example complete. Only the assigned class sees this task. Grades and feedback stay private.')
+    ])
+  ] %}
+  <details class="practice-card" name="practice-example">
+    <summary><span>{{ role }}</span> {{ name }}</summary>
+    <div class="practice-body">
+      <h3>{{ title }}</h3>
+      <p>{{ description }}</p>
+      <ol>{% for action, instruction, result in steps %}
+        <li data-result="{{ result }}" data-action="{{ action }}"><strong>{{ action }}</strong><p>{{ instruction }}</p></li>
+      {% endfor %}</ol>
+      <div class="practice-controls" hidden>
+        <p role="status"></p>
+        <div><button type="button" class="btn btn-primary" data-next></button>
+        <button type="button" class="btn btn-surface" data-reset>Start over</button></div>
+      </div>
+    </div>
+  </details>
+  {% endfor %}
+</section>
+<script defer src="/assets/guide.js"></script>
+<h2>Build your own example</h2>
+<p>Choose <strong>New Creation</strong>, select a template and tick <strong>Guide me through this template</strong>. Choose Quick for four steps or Detailed for eight steps with examples. Try editing your title, adding work and previewing the result. You can reopen it from the editor sidebar. Nothing is published automatically. Walkthrough progress resets if you reload the page.</p><p>Search by template name or abbreviation, such as FTC. In a team portfolio, start with the season and summary. Expand notes, events or PDF options only when you need them.</p><p>In custom layout, choose Arrange section. Drag the handles or use the arrow keys. Watch the coordinates and centre lines. Undo and Redo cover recent moves and resizes while arranging this section. Save layout returns to the draft.</p>
+<details><summary>Style text and combine modules · Experimental</summary>
+<p>Choose + Shape for a blank box or + Text box to start writing. Press Edit, select words and choose Bold, Italic or Underline. Pick horizontal and vertical alignment. Text only hides the background. The same content rules apply to styled text.</p>
+<p>Choose Import module and click or drag a visible custom module into the frame. Turn on Combine to add a second one. Leave a frame empty to fill it later with Insert. Empty frames stay in the editor. Private modules stay out of public views. Preview the layout on smaller screens before sharing.</p></details><p>To simplify your layout, choose Edit in the sidebar, open a section’s options and select Remove module. Add module restores built-in sections with their contents. Removing a custom module deletes its contents. About can be renamed and moved, but always stays in the portfolio.</p>
+<h2>Explore the templates</h2>
+<p>Pick a template that fits the work you want to share. Open its guide to see how to get started and three examples. You can rename sections, remove the ones you do not need, and keep a draft private until you choose to share it.</p>
+<ol>
+  <li>Sign in and choose <strong>New Creation</strong>.</li>
+  <li>Pick a template and add your first project, sample or resource.</li>
+  <li>Use <strong>Add module</strong> to restore a built-in section or add a book library, showreel, case study, client brief or separate set of commission packages.</li>
+  <li>Open <strong>Preview</strong> to check what visitors will see. Set who can see the work before you publish.</li>
+</ol>
+<nav class="tour-choices" aria-label="Guide categories">
+{% for section,templates in groups %}<a class="btn btn-surface" href="#guide-{{ loop.index }}">{{ section }}</a>{% endfor %}
+</nav>
+{% for section,templates in groups %}
+<section aria-labelledby="guide-{{ loop.index }}">
+  <h2 id="guide-{{ loop.index }}">{{ section }}</h2>
+  {% for name,description,examples in templates %}
+  {% set program={'FIRST Tech Challenge':'FTC','FIRST Robotics Competition':'FRC','FIRST LEGO League':'FLL'}.get(name) %}
+  <details class="card template-guide-entry"{% if program %} id="guide-{{ program }}"{% endif %}>
+    <summary>{{ name }}{% if program in ('FRC','FLL') %} (experimental){% endif %}</summary>
+    {% set supervised=config.FTC_PILOT and (program=='FTC' or name=='FTC season archive') %}
+    {% if supervised %}
+    <p>The existing FTC team is testing privately. We are not accepting new teams. The maker can submit a short robot summary for coach approval. Only approved FTC teams and verified sponsors and scouts can see it by default after approval. Public sharing requires a separate maker request and coach approval. Anyone can copy a public summary. To share without listing publicly, request a read-only link in FTC pilot. After separate coach approval, anyone with the link can read the summary. Disable it there at any time. FTC archives stay private. Ordinary portfolios use their own visibility settings. Group messages are available to the designated adult after they accept. Avoid sharing names, locations or personal contact information.</p>
+    <p>The maker can submit the team title, number, season and summary. Only a coach-approved summary with public visibility can appear online. A changed summary needs another review. Report concerns to a trusted adult and <a href="/?support=general">contact support</a>.</p>
+    {% else %}
+    {% if program %}
+    <ol>
+      <li>Choose <strong>New Creation &rarr; Challenges &rarr; {{ name }}</strong>. Check your team name and number before saving. The program and number stay fixed. If another portfolio uses your number in this program, ask the team admin for an invitation or contact support.</li>
+      <li>Open <strong>Edit {{ program }} team details</strong>. Enter your season and expand the prompts you want. Blank answers stay hidden.
+        {% if program=='FTC' %}Describe one design trade-off.  Show the test, results and next revision. Explain how your controls and outreach changed. Check cover, page and submission requirements in the <a href="https://ftc-resources.firstinspires.org/ftc/game">current FTC materials</a>.
+        {% elif program=='FRC' %}Start with your alliance strategy. Show a mechanism, code or pit improvement and its results. Separate measurable community outcomes from future goals. Check the <a href="https://www.firstinspires.org/resources/library/frc/submitted-awards">FRC award instructions</a> for required forms and deadlines.
+        {% else %}Name your edition and event. Explain the problem you researched, a solution you tested and how feedback changed it. Add robot work where relevant and an example of Core Values. Follow your local partner and the <a href="https://www.firstinspires.org/programs/fll/">FLL program guide</a>.
+        {% endif %}
+      </li>
+      <li>Use <strong>Invite team members</strong> to add collaborators. Give admin rights only to trusted editors. The owner can designate a captain from existing admins. Use projects for build milestones and record results under recent matches or events.</li>
+      <li>Attach a PDF if needed. Check it for personal details, decide whether to offer a download and preview the page. A viewable PDF can still be copied. Use <strong>Team captain &amp; award reviews</strong> for an award name, cumulative win count and public evidence link.</li>
+    </ol>
+    {% endif %}
+    {% if program %}
+    <details class="guide-requirements"><summary>Manage a {{ program }} team</summary>
+      <p>In team management, the original maker can submit an official team page for review. Approval gives the maker a shared 2 GB pool on the free plan, including personal work. It does not stack across teams. The maker and current members get separate badges. These show a Nexovia Hub team connection, not official FIRST certification or age verification.</p>
+      <p>Open Team members and invitations. Invite an existing account or copy a private collaborator activation link for a new teammate. New member accounts can publish up to three personal portfolios globally, using text and links without file storage. Existing accounts keep their limits. Discover shows your program first. Choose Use normal order to switch back.</p>
+      <p>Choose Team position to show a job like Builder. Choose Edit assigned projects to give editing access. Only give Team Admin to someone you trust to manage the team.</p>
+      <p>For an adult mentor, choose a known account, select Mentor, tick their projects and create the link. It lasts one hour and requires that specific verified adult account. Never share it with a minor or use it to bypass permissions.</p>
+    </details>
+    {% endif %}
+    {% if program=='FTC' %}
+    <details class="guide-requirements"><summary>FTC numbers and team verification</summary>
+    <p>One current team per maker. If a number is taken, ask the team to invite you or choose Is this wrong? Contact us. You can save drafts and publish before approval. Only staff approval reserves a number on Nexovia Hub. This helps visitors recognise the real team.</p>
+    <p>Choose FTC team management &amp; verification, then Verified FTC Team Maker. Prepare an official team page and a team email. A team Discord username is optional. Keep these details out of public notes.</p>
+    <p>Use FTC season archive for past seasons. For outreach, add a FIRST Tech Challenge team module to a personal portfolio and select Link my verified FTC team. The link needs a matching public team and current membership. A number alone proves no affiliation.</p>
+    </details>
+    <details class="guide-requirements"><summary>Meet other FTC teams</summary>
+    <p>Accept a team invitation to see FTC teams first in Discover. Member badges appear after team verification. Your tag reflects membership on Nexovia Hub. It does not certify your identity. Use normal order to browse all topics.</p>
+    <p>Team creators can open Captain, sponsors &amp; awards and request verification with an official team contact page. Staff check team registration and authority separately. Both teams need approval. Only public teams appear as destinations. Withdraw in the same menu to stop sharing through Nexovia Hub.</p>
+    <p>To invite sponsors, choose Captain, sponsors &amp; awards and enable the sponsor button. It is off by default. Visitors can confirm their email without an account. Team admins receive a read-only notice under Chats. Check the organisation with a coach before following up by email.</p>
+    <p>Contact opens another website. Keep personal details private and involve your coach. If your number is taken, use Report this claim and add your official team link.</p>
+    </details>{% endif %}
+    <p>{{ description }}</p>
+    <details class="guide-requirements"><summary>Before you publish</summary>
+      <p>Save your draft, check the audience and choose Publish. Only public work eligible for Discover can appear there. If a review is required, wait for a decision.</p>
+      {% if name in ('Sales Catalogue','Writer','Manga Artist','Education','Art & Creative','Music & Audio','Animator') %}
+      <p>For sales, accept the sales terms and activate your listing. Listings, commissions and photos can need separate approval. Staff check hosted payment links for suspicious destinations before buyers can use them. A replacement can wait for review while the approved link stays live for the same offer. Select “Take down the live link immediately” to withdraw it. A review cannot guarantee a safe transaction.</p>
+      {% endif %}
+      {% if name in ('Writer','Manga Artist') %}<p>Choose who can read the full book and mark any sample pages you want visitors to see.</p>
+      {% elif name=='Résumé' %}<p>Choose public or invitation-only access. Check contact details and file download permissions first.</p>
+      {% elif program %}<p>Get permission to share team work and keep minors' identities and contact details private. Publishing here is independent of FIRST registration, judging and official submissions. Award counts appear after Nexovia review.</p>
+      {% elif name=='Education' %}<p>Check course and resource visibility separately. Publishing a portfolio does not open private school workspaces.</p>
+      {% elif name=='Job Application' %}<p>Choose whether you are seeking work or hiring. Check the position and contact details before publishing.</p>
+      {% endif %}
+    </details>
+    {% endif %}
+    {% if can_create and not supervised %}
+    <form class="guide-start" method="get" action="/">
+      <input type="hidden" name="build" value="{{ name }}">
+      <label>Example to follow<select class="select" name="example">{% for example in examples %}<option value="{{ loop.index0 }}">{{ example }}</option>{% endfor %}</select></label>
+      <label>Walkthrough<select class="select" name="tutorial"><option value="quick">Quick · 4 steps</option><option value="detailed">Detailed · 8 steps</option><option value="off">No tutorial</option></select></label>
+      <button class="btn btn-primary" type="submit">Create now</button>
+    </form>
+    {% else %}<strong>Example uses</strong>
+    <ul>{% for example in examples %}<li>{{ example }}</li>{% endfor %}</ul>{% endif %}
+  </details>
+  {% endfor %}
+</section>
+{% endfor %}
+<p><a class="btn btn-primary" href="/">Return to Nexovia Hub</a> <a class="btn btn-surface" href="/intro">Watch the tour</a></p>
+{% endblock %}

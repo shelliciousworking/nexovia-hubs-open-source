@@ -1,0 +1,17 @@
+{% extends "feature_page.html" %}
+{% block metadata %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<section class="card">
+    <h2>Sign in as a parent or guardian</h2>
+    <p>Open the private Nexovia Hub link from your invitation email, or paste it here. We’ll send a fresh code to the guardian email before opening parental controls.</p>
+    {% if message %}<p role="alert">{{ message }}</p>{% endif %}
+    <form method="post" action="/parent" class="account-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label for="guardian-invitation">Private invitation link</label>
+        <input class="input" type="url" id="guardian-invitation" name="invitation" maxlength="400" autocomplete="off" spellcheck="false" required>
+        <button class="btn btn-primary" type="submit">Continue to parent sign-in</button>
+    </form>
+    <p>Keep this link and your codes private. If you can’t find your invitation, check your spam folder and ask the account holder to check whether they sent it.</p>
+    <a class="btn btn-surface" href="/">Back to Nexovia Hub</a>
+</section>
+{% endblock %}

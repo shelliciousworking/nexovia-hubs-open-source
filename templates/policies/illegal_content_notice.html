@@ -1,0 +1,38 @@
+{% extends "feature_page.html" %}
+{% block metadata %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+{% if privacy %}<p><a href="/privacy-policy">Read the privacy policy</a></p>{% else %}<p><a href="/policies#content">Read the content rules</a></p>{% endif %}
+{% if privacy and not reference %}
+<p>Individual creators can also choose Download my data in Account &amp; security. Use this form for business and school records or if you need additional information.</p>
+<p>Only an authorised school representative can request closure of a school workspace. Write from the registered school email. We also call the school on an independently verified number. Submitting this form cannot close the workspace.</p>
+{% endif %}
+{% if reference %}
+<section class="card" role="status"><h2>{{ "Privacy request received" if privacy else "Report received" }}</h2><p>Keep this reference if you contact us about your report.</p><code>{{ reference }}</code></section>
+{% else %}
+{% if privacy %}<p>Ask to see, correct, export or delete your personal data, or describe another privacy concern. You can apply without an account. If you can sign in to a creator account, <a href="/account-deletion">issue an account deletion</a> to close it directly with an email code. For other requests, we may check your identity before acting. Leave out passwords, recovery codes and copies of ID documents.</p>{% else %}<p>If someone is in immediate danger, contact local emergency services first. For suspected child sexual abuse material, send the exact URL or message reference. Do not download, screenshot or attach the material.</p><p>You can report content without an account. For copyright reports, identify the original work and explain why you can act for the rights holder. Send links and a description. Leave out passwords, identity documents and copies of harmful material.</p>
+<nav aria-label="Copyright procedures"><a href="?procedure=dmca">US DMCA removal notice</a> · <a href="?procedure=counter">US DMCA counter-notice</a> · <a href="/report-illegal-content">General or local-law report</a></nav>
+{% endif %}{% if mode %}<h2>{{ 'US DMCA removal notice' if mode == 'dmca' else 'US DMCA counter-notice' }}</h2>{% endif %}
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<form method="post" class="card">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+{% if not mode and not privacy %}<label>Report subject<select class="input" name="kind" required>
+<option value="">Choose a subject</option><option value="copyright">Copyright infringement</option><option value="illegal">Other suspected illegal content</option><option value="imminent_harm">Immediate threat to someone’s safety</option><option value="child_safety">Suspected sexual abuse or exploitation of a child</option>
+</select></label>{% endif %}
+{% if not privacy %}<label>Exact URL on Nexovia Hub<input class="input" type="url" name="location" maxlength="2048" required></label>{% endif %}
+<label>{{ 'Identify the original work (or a representative list), the material at this URL and your authority to act.' if mode=='dmca' else 'Identify the removed material, its former location and why you believe the removal was mistaken.' if mode=='counter' else 'Describe your privacy request' if privacy else 'Why you believe the content is illegal' }}<textarea class="textarea" name="reason" maxlength="3000" rows="6" required></textarea></label>
+{% if privacy %}<p>We use your name and contact email to handle your request and reply privately.</p>{% else %}<p>Your name and email are required except for reports about suspected sexual abuse or exploitation of a child. We use these details to handle the report and contact you about the outcome.</p>{% endif %}
+<label>Name<input class="input" name="name" maxlength="120" autocomplete="name"></label>
+<label>Contact email<input class="input" type="email" name="email" maxlength="254" autocomplete="email"></label>
+<label><input type="checkbox" name="good_faith" value="1" required> I believe in good faith that this report is accurate and complete.</label>
+{% if mode=='counter' %}
+<p>We send a valid counter-notice, including these contact details, to the original claimant. They can use the details to serve legal papers.</p>
+<label>Postal address<textarea class="textarea" name="address" maxlength="500" required></textarea></label>
+<label>Telephone<input class="input" type="tel" name="phone" maxlength="50" required></label>
+<label><input type="checkbox" name="signed" value="1" required> I electronically sign with the name above. Under penalty of perjury, I believe in good faith that a mistake or misidentification caused the removal. I consent to the US federal district court jurisdiction for my address, or, if outside the US, any judicial district where the service provider may be found. I accept service of process from the claimant or their agent.</label>
+{% elif mode=='dmca' %}
+<label><input type="checkbox" name="signed" value="1" required> I electronically sign with the name above. I believe in good faith that the rights holder, their agent and the law have not authorised the use described. This information is accurate. Under penalty of perjury, I am the rights holder or authorised to act for them.</label>
+{% endif %}
+<button class="btn btn-primary" type="submit">{{ "Send privacy request" if privacy else "Send private report" }}</button>
+</form>
+{% endif %}
+{% endblock %}

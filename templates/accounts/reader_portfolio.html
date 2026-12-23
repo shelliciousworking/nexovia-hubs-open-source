@@ -1,0 +1,21 @@
+{% extends "feature_page.html" %}
+{% block content %}
+<p><a href="/public-account">Back to my browsing account</a></p>
+<p>Your browsing account includes one text portfolio. You can add a title, an introduction and text. <strong>Publishing preset: Public on Discover after approval.</strong></p>
+{% if pending %}<p role="status">A saved version is awaiting review. Editing your draft keeps the submitted version separate.</p>{% endif %}
+{% if live %}<p role="status"><a href="/?portfolio={{ pid|urlencode }}">Public on Discover</a>{% if differs %} · Your draft has unpublished changes{% endif %}</p>
+{% else %}<p role="status">Unpublished{% if decision %} · {{ decision }}{% endif %}</p>{% endif %}
+<form method="post" class="card">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
+<label>Title<input class="input" name="title" maxlength="100" required value="{{ form.get('title','') }}"></label>
+<label>Short introduction<input class="input" name="subtitle" maxlength="160" value="{{ form.get('subtitle','') }}"></label>
+<label>Portfolio text<textarea class="textarea" name="body" maxlength="8000" rows="12">{{ form.get('body','') }}</textarea></label>
+<button class="btn btn-primary" name="action" value="save">Save draft</button>
+{% if not pending %}<button class="btn btn-surface" name="action" value="request">Request publication</button>{% endif %}
+</form>
+{% if pending or live %}<form method="post">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+{% if pending %}<button class="btn btn-surface" name="action" value="cancel">Withdraw request</button>{% endif %}
+{% if live %}<button class="btn btn-surface" name="action" value="withdraw">Unpublish</button>{% endif %}
+</form>{% endif %}
+{% endblock %}

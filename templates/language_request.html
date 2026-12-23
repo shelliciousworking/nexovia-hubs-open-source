@@ -1,0 +1,8 @@
+{% extends 'feature_page.html' %}{% block content %}
+<section class="card"><p>Your draft stays private until you choose to share it. A reviewer can approve these words for this version only.</p>
+{% if state %}<p>Review status: <strong>{{ state }}</strong>. After approval, try sharing again.</p>{% else %}
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="version" value="{{ version }}">
+<label>Reason<select name="kind"><option value="false positive">The filter misunderstood my words</option>{% if journalist %}<option value="journalism">Reporting on a real event</option>{% endif %}</select></label>
+{% for word,excerpt in hits.items() %}<blockquote>{{ excerpt }}</blockquote><label>Why did you use “{{ word }}”?<textarea name="term-{{ word }}" required minlength="5" maxlength="500"></textarea></label>{% endfor %}
+<label>Optional background or source link<textarea name="background" maxlength="2000"></textarea></label><p>Moderators receive the passages above and your explanation. Leave out personal details. You can submit one request per day.</p>
+<button class="btn btn-primary">Send for review</button></form>{% endif %}</section>{% endblock %}

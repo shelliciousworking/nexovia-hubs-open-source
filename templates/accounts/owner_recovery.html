@@ -1,0 +1,5 @@
+{% extends "feature_page.html" %}
+{% set title = "Replace Owner authenticator" %}
+{% block content %}
+{% if error %}<p role=alert>{{error}}</p>{% endif %}{% if codes %}<p>Authenticator replaced. Save these new single-use recovery codes offline. Previous codes no longer work.</p>{% for code in codes %}<p><code>{{code}}</code></p>{% endfor %}<a href='/'>Continue</a>{% else %}<p>Add a separate entry in your authenticator (SHA-1, 6 digits, 30 seconds). Keep your old entry until replacement succeeds. Setup expires after 10 minutes.</p><p><code>{{setup}}</code></p><form method=post><input type=hidden name=csrf value='{{token}}'><label>Owner password<input type=password name=password required autocomplete=current-password maxlength=1024></label><label>Current authenticator or recovery code<input name=old_code required maxlength=40 autocomplete=off></label><label>New authenticator code<input name=new_code required inputmode=numeric maxlength=6 autocomplete=off></label><button>Verify and replace authenticator</button></form><a href='/two-factor'>Cancel — keep current authenticator</a>{% endif %}
+{% endblock %}

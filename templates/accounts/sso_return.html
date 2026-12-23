@@ -1,0 +1,2 @@
+{% extends "feature_page.html" %}{% block content %}
+{% if code and state %}<form method="post" action="/sign-in/sso/finish"><input type="hidden" name="code" value="{{ code }}"><input type="hidden" name="state" value="{{ state }}"><label><input type="checkbox" name="replace_session" value="1"> Sign out my previous session if it is still open</label><button class="btn btn-primary">Finish sign-in</button></form>{% else %}<a href="/sign-in">Start sign-in again</a>{% endif %}{% endblock %}

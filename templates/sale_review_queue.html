@@ -1,0 +1,40 @@
+{% extends "feature_page.html" %}
+{% block metadata %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<nav class="account-choices" aria-label="Moderation sections">
+  <a href="/?review_moderation=1">All moderation reviews</a>
+  <a href="{{ url_for('sales_review_queue') }}"{% if not resolved %} aria-current="page"{% endif %}>Pending reports</a>
+  <a href="{{ url_for('sales_review_queue',status='resolved') }}"{% if resolved %} aria-current="page"{% endif %}>Resolved reports</a>
+</nav>
+{% for id,title,reason,stars,body,resolution,current_rating,current_body,is_hidden in cases %}
+<article class="card">
+  <h2>{{ title }} · Report #{{ id }}</h2>
+  <p><strong>Seller’s report</strong> {{ reason }}</p>
+  {% if is_hidden != 2 %}<p><strong>Reported review · {{ stars }}/5</strong></p><p>{{ body or 'Rating only' }}</p>
+  {% if current_rating!=stars or current_body!=body %}
+  <p><strong>Current review · {{ current_rating }}/5</strong></p><p>{{ current_body or 'Rating only' }}</p>
+  {% endif %}
+  {% endif %}
+  {% if resolution %}<p>{{ resolution|capitalize }}</p>{% endif %}
+  {% if is_hidden != 2 %}
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="report" value="{{ id }}">
+    {% if not resolution %}
+    <button class="btn btn-surface" name="action" value="dismiss">Dismiss report</button>
+    {% if can_hide %}<button class="btn btn-surface" name="action" value="hide">Hide review</button>{% endif %}
+    {% else %}<button class="btn btn-surface" name="action" value="reopen">Send back to moderation</button>{% endif %}
+    {% if can_hide and is_hidden == 1 and resolution in ['', 'hidden'] %}<button class="btn btn-surface" name="action" value="restore">Restore review</button>{% endif %}
+    {% if can_hide %}<details>
+      <summary>Delete permanently</summary>
+      <label class="toggle-row"><input type="checkbox" name="confirm_delete" value="1"> I confirm permanent deletion of this review.</label>
+      <button class="btn btn-danger" name="action" value="delete">Delete review</button>
+    </details>{% endif %}
+  </form>
+  {% endif %}
+</article>
+{% else %}<p>No {{ 'resolved' if resolved else 'pending' }} sales review reports.</p>{% endfor %}
+<nav aria-label="Report pages">
+  {% if page %}<a href="{{ url_for('sales_review_queue',status='resolved' if resolved else 'pending',page=page-1) }}">Previous reports</a>{% endif %}
+  {% if more %}<a href="{{ url_for('sales_review_queue',status='resolved' if resolved else 'pending',page=page+1) }}">More reports</a>{% endif %}
+</nav>
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends 'feature_page.html' %}
+{% block metadata %}<meta name="robots" content="noindex,nofollow"><script src="/assets/ftc-read.js" defer></script>{% endblock %}
+{% block content %}
+<p role="status" id="read-status">Opening team summary…</p>
+<noscript>Enable JavaScript to read this link.</noscript>
+<article class="card" hidden id="summary-page" style="overflow-wrap:anywhere">
+<h2 id="read-title"></h2>
+<p>FTC #<span id="read-number"></span> · <span id="read-season"></span></p>
+<p style="white-space:pre-wrap" id="read-summary"></p>
+</article>
+{% endblock %}

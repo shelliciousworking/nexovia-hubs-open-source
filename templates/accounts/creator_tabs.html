@@ -1,0 +1,5 @@
+{% with account_choice="create" %}{% if creator_tab=="apply" %}{% include "accounts/account_choices.html" %}{% endif %}{% endwith %}
+<nav class="account-choices" aria-label="Creator account setup">
+  <a href="/create-account"{% if creator_tab=='activate' %} aria-current="page"{% endif %}>Use an activation key</a>
+  <a href="/create-account/apply"{% if creator_tab=='apply' %} aria-current="page"{% endif %}>Apply for a creator account</a>
+</nav>

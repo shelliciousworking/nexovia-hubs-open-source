@@ -1,0 +1,8 @@
+{% for key,values in item.scores.items() %}
+<div class="grade-area">
+<strong>{{ workflows[key][0] }}</strong>
+{% for value in values %}<div class="grade-line"><span>{{ workflows[key][loop.index] }}</span><strong>{{ value/10 }} / 5</strong></div>{% endfor %}
+</div>
+{% endfor %}
+<p>{{ item.body }}</p>
+{% if item.improve %}<p><strong>Suggested improvement</strong><br>{{ item.improve }}</p>{% endif %}

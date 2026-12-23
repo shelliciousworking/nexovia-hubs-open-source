@@ -1,0 +1,18 @@
+{% extends "feature_page.html" %}
+{% macro fields() %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endmacro %}
+{% block metadata %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<p>For verified adults only. Sensitive means potentially distressing material, such as news about injuries. Add a topic warning. Sexual content is banned. Posts are text only and go through moderation before publication. Pornography and sexually suggestive material are prohibited.</p>
+<details class="card"><summary>Submit a post for review</summary>
+<form method="post">{{ fields() }}<input type="hidden" name="action" value="submit">
+<label>Content warning<select name="topic"><option>Distressing events</option><option>Grief and loss</option><option>Other sensitive subject</option></select></label>
+<label>Post<textarea name="body" maxlength="1500" rows="4" required></textarea></label>
+<button class="btn btn-primary">Submit for review</button></form></details>
+{% for id,topic,body,state,author,reports in posts %}<article class="card">
+<details><summary><strong>{{ topic }} · 18+</strong>{% if state=='pending' %} · Awaiting review{% endif %}</summary><p>{{ body }}</p></details>{% if reports %}<p>{{ reports }} report{{ '' if reports==1 else 's' }}</p>{% endif %}
+<form method="post">{{ fields() }}<input type="hidden" name="post" value="{{ id }}">
+{% if reviewer and state=='pending' and author!=actor %}<button class="btn btn-primary" name="action" value="approve">Publish after review</button>{% endif %}
+{% if reviewer %}<button class="btn btn-surface" name="action" value="remove">Remove</button>{% endif %}
+{% if author==actor %}<button class="btn btn-surface" name="action" value="withdraw">Withdraw</button>{% elif state=='published' %}<button class="btn btn-surface" name="action" value="report">Report post</button>{% endif %}</form>
+</article>{% else %}<p>No posts available.</p>{% endfor %}
+{% endblock %}

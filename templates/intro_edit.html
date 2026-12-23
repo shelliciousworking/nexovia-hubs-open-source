@@ -1,0 +1,12 @@
+{% extends "feature_page.html" %}{% block content %}
+<p><a href="/intro">View public tour</a> · <a href="/two-factor">Verify owner 2FA</a></p>
+<form class="card" method="post" enctype="multipart/form-data">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
+<label>Tour description<textarea required name="blurb" maxlength="380">{{ blurb }}</textarea></label>
+<label>Replace introduction video<input type="file" name="movie" accept="video/mp4,.mp4"></label><small>Current video · {{ 'Owner upload' if custom else 'Bundled development tour' }}. Choose an H.264 MP4, optionally silent, up to 24 MiB.</small>
+<label>English captions<textarea name="captions" rows="12" maxlength="90000" required>{{ captions }}</textarea></label>
+<label><input type="checkbox" name="matched" value="1"> I checked that these captions match the replacement video.</label>
+<label><input type="checkbox" name="preview" value="1" {% if preview %}checked{% endif %}> Display the temporary AI-generated development notice</label>
+<p>The second chapter uses the newest feature notes automatically.</p><button class="btn btn-primary">Publish tour</button></form>
+<details class="card"><summary>Restore bundled tour</summary><form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}"><button class="btn btn-surface" name="action" value="restore">Restore original video, description and captions</button></form></details>
+{% endblock %}

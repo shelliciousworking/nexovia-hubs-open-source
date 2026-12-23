@@ -1,0 +1,12 @@
+{% extends "feature_page.html" %}
+{% block metadata %}<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/assets/schools.css"><script defer src="/assets/schools.js"></script>{% endblock %}
+{% block content %}
+<nav class="school-nav" aria-label="School navigation">{% if g.school_user %}<a href="/schools/">My school</a>{% endif %}<a href="/schools/directory">Study directory</a>{% if g.school_user %}<span>{{ g.school_user.name }} · {{ {'teacher':'Teacher','admin':'School administrator','student':'Student','applicant':'Prospective student'}[g.school_user.role] }}</span><form action="/schools/logout" method="post"><input type="hidden" name="csrf" value="{{ school_csrf() }}"><button>Sign out</button></form>{% else %}<a href="/schools/login">School sign-in</a>{% endif %}</nav>
+{% if g.school_user and session.pop('school_welcome',False) %}{% with school_welcome=true %}{% include 'shared/first_sign_in.html' %}{% endwith %}{% endif %}
+{% if school_key is defined %}
+{% with manage=true, school_mode=true, endpoint='/schools/passkey', key_csrf=school_csrf(), has_passkey=school_key %}
+{% include 'shared/passkeys.html' %}
+{% endwith %}
+{% endif %}
+{% block school %}{% endblock %}{% endblock %}
+

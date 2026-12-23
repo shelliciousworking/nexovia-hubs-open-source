@@ -1,0 +1,13 @@
+{% extends 'feature_page.html' %}
+{% block content %}
+{% if profile.pronouns %}<p>{{ profile.pronouns|capitalize }}</p>{% endif %}
+{% if profile.headline %}<p>{{ profile.headline }}</p>{% endif %}
+{% if profile.bio %}<p>{{ profile.bio }}</p>{% endif %}
+{% if profile.skills %}<p>{{ profile.skills }}</p>{% endif %}
+{% if special_trusted %}<span class="badge special-trusted-badge">Special Trusted User</span>{% endif %}
+{% if report_protected %}<p><span class="badge">Profile protected by Nexovia Hub</span> <small>Temporary protection from unfair reports. Reports can still be submitted.</small></p>{% endif %}
+{% for badge in badges %}<span class="badge">{{ badge.name }}{% if badge.certified %} · Certificate checked{% elif badge.verified %} · Work verified{% endif %}</span>{% endfor %}
+<section class="card"><h2>Published work</h2>
+{% for item in work %}<p><a class="btn btn-surface" href="/?portfolio={{ item.id|urlencode }}">{{ item.title }}</a></p>{% else %}<p>No public work yet.</p>{% endfor %}
+</section>
+{% endblock %}

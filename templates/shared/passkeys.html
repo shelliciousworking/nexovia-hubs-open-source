@@ -1,0 +1,40 @@
+{% if not manage or can_register|default(true) or has_passkey %}
+{% if manage %}<details class="card" id="passkey" {% if manage_key %}open{% endif %}><summary>Passkey · {{ 'Active' if has_passkey else 'Set up' }}</summary>
+<p>Use your device PIN, fingerprint or face to {{ 'sign in with your username instead of typing your password. You can still use your password. Set up your passkey again if you change your password or enable two-factor authentication.' if primary_key else 'sign in instead of typing your school password. Email checks still apply where required.' if school_mode else 'complete the second sign-in step. Keep your authenticator for recovery and sensitive changes.' }} Only register a device you control. {% if not owner_slots %}Adding a key replaces your previous one here.{% endif %}</p>{% endif %}
+{% if owner_slots %}
+  {% set free_slots = owner_slots|rejectattr('2')|list %}
+  <h3>Owner passkeys &middot; {{ 3 - free_slots|length }}/3</h3>
+  <p>These names are labels. A synced passkey may already work on your other devices. If so, use it there without adding another copy.</p>
+  {% for slot, label, identifier in owner_slots if identifier %}
+    <details class="card">
+      <summary>{{ label }} &middot; Active</summary>
+      <form method="post" action="{{ endpoint }}" class="account-form" data-remove-device="{{ label }}">
+        <input type="hidden" name="csrf" value="{{ key_csrf }}">
+        <input type="hidden" name="remove_key" value="{{ identifier }}">
+        <label>New authenticator code<input name="code" inputmode="numeric" pattern="[0-9]{6}" required autocomplete="one-time-code"></label>
+        <button type="submit" class="btn btn-surface" name="action" value="passkey-remove">Remove {{ label }} passkey</button>
+      </form>
+    </details>
+  {% endfor %}
+  {% if not free_slots %}<p>All three slots are in use. Remove a passkey before adding another.</p>{% endif %}
+{% endif %}
+{% if not owner_slots or free_slots %}
+<form method="post" action="{{ endpoint }}" class="account-form" data-passkey="{{ 'create' if manage else 'get' }}">
+  <input type="hidden" name="csrf" value="{{ key_csrf }}">
+  {% if owner_slots %}
+    <label>Add a passkey for<select name="slot" class="input" required>
+      {% for slot, label, identifier in free_slots %}<option value="{{ slot }}">{{ label }}</option>{% endfor %}
+    </select></label>
+  {% endif %}
+  {% if manage %}
+    {% if school_mode or primary_key %}<label>{{ 'Current school password' if school_mode else 'Current password' }}<input type="password" name="password" required autocomplete="current-password"></label>
+    {% else %}<label>New six-digit code from your authenticator app<input name="code" inputmode="numeric" pattern="[0-9]{6}" required autocomplete="one-time-code"></label>{% endif %}
+  {% elif school_mode %}<label>School username for passkey<input name="username" required maxlength="40" autocomplete="username" value="{{ remembered }}"></label>{% endif %}
+  {% if not manage or can_register|default(true) %}<button type="button" class="btn btn-primary" data-key-button disabled>{{ 'Add passkey' if owner_slots else ('Replace passkey' if has_passkey else 'Create passkey') if manage else 'Sign in with a passkey' }}</button>{% endif %}
+  {% if manage and has_passkey and not owner_slots %}<button type="submit" class="btn btn-surface" name="action" value="passkey-remove">Remove passkey</button>{% endif %}
+  <small role="status">Use a recent browser and HTTPS. Your usual sign-in method remains available.</small>
+</form>
+{% endif %}
+{% if manage %}</details>{% endif %}
+<script defer src="/assets/passkeys.js"></script>
+{% endif %}
