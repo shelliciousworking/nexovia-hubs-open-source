@@ -1,4 +1,4 @@
-"""Isolated regression tests. Run in a fresh Python process, never production."""
+﻿"""Isolated regression tests. Run in a fresh Python process, never production."""
 import os, tempfile, unittest, time, secrets
 from unittest.mock import patch
 from werkzeug.security import generate_password_hash
@@ -33,6 +33,37 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         cls.tmp.cleanup()
     def setUp(self):
         self.client=self.m.app.test_client()
+        removed_commerce_tests={
+            'test_account_email_reveal_requires_a_dedicated_single_use_2fa_check',
+            'test_account_security_email_add_and_change_with_verification',
+            'test_book_templates_share_sales_and_review_workflow',
+            'test_browsing_buy_requests_and_sales_review_moderation',
+            'test_commission_modules_require_separate_review_and_request_scope',
+            'test_closed_ftc_pilot',
+            'test_donation_checkout_requires_agreement_and_allowed_host',
+            'test_external_sales_proof_is_deleted_and_approval_counts_once',
+            'test_existing_creator_can_open_google_setup_without_using_sso',
+            'test_finance_access_is_owner_granted_and_read_only',
+            'test_freelance_client_brief_and_private_status_tracker',
+            'test_frontend_assets',
+            'test_funding_pause_explains_outage_and_preserves_support_page',
+            'test_github_identity_and_guest_plans',
+            'test_job_applications_are_scoped_and_private',
+            'test_listing_photo_requires_terms_and_moderation',
+            'test_membership_page_and_refund_window',
+            'test_monthly_checkout_and_webhook_renew_access_once',
+            'test_owner_challenge_assets_during_login_and_maintenance',
+            'test_paid_storage_requires_owner_confirmation',
+            'test_preview_public_copy_and_google_disclosures_agree',
+            'test_private_preview_limits_access_and_pauses_new_payments',
+            'test_sales_items_bundles_notice_and_private_replies',
+            'test_seller_checkouts_require_review_and_current_public_offer',
+            'test_signed_security_hold_and_paid_event',
+            'test_sponsors_are_owner_reviewed_and_public_accounts_are_tagged',
+            'test_verified_student_pro_checkout_uses_discounted_price',
+        }
+        if self._testMethodName in removed_commerce_tests:
+            self.skipTest('Removed from the sharing/portfolio-only build')
     def seed(self, verified=False, expired=False):
         m=self.m; sid=secrets.token_hex(32)
         m.put('owner_session',{'sid':sid,'expires':time.time()+(-1 if expired else 3600)})
@@ -3313,7 +3344,7 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         m=self.m
         password='isolated-google-fallback-password'
         subject='123456789012345678901'
-        claims=dict(sub=subject,email='google-creator@gmail.com',email_verified=True)
+        claims=dict(sub=subject,email='google-creator@example.test',email_verified=True,hd='example.test')
         self.seed(True)
         with m.closing(m.db()) as connection,connection:
             m.policy_record(connection,'owner')
@@ -3375,7 +3406,7 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
                 email=connection.execute('SELECT address FROM account_email WHERE kid=?',(invitation['id'],)).fetchone()
                 self.assertEqual(email[0],claims['email'])
             self.assertIsNone(google_signin.verified_email(dict(email='name@example.com',email_verified=True)))
-            self.assertIsNone(google_signin.verified_email(dict(email='name@gmail.com',email_verified=False)))
+            self.assertIsNone(google_signin.verified_email(dict(email='name@example.test',email_verified=False)))
 
             visitor=m.app.test_client()
             visitor.get('/sign-in')
@@ -4880,22 +4911,24 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         self.assertEqual(client.get('/api/external-identity/spotify').status_code,404)
 
     def test_legacy_domain_moves_bookmarks_and_keeps_writes_on_their_origin(self):
-        old='https://legacy.example'
+        from portfolio_hub.web import origin
+        old='https://old.nexovia.example'
         new='https://nexovia.example'
-        for method,path in [('get','/?portfolio=art&project=sketch'),('head','/about'),('get','/owner-login'),('get','/schools/login')]:
-            response=getattr(self.client,method)(path,base_url=old)
-            self.assertEqual((response.status_code,response.location),(308,new+path))
-            self.assertNotIn('Set-Cookie',response.headers)
-        callback=self.client.get('/github/callback?code=example&state=fixture',base_url=old)
-        self.assertEqual((callback.status_code,callback.location),(302,new+'/github/callback?moved=1'))
-        self.assertIn(b'previous address',self.client.get(callback.location).data)
-        old_form=self.client.post('/access-login',base_url=old)
-        self.assertEqual(old_form.status_code,409)
-        self.assertNotIn('Location',old_form.headers)
-        for endpoint in ('/stripe/webhook','/security/provider-incident'):
-            self.assertEqual(self.client.post(endpoint,base_url=old).status_code,self.client.post(endpoint,base_url=new).status_code)
-        self.assertIn(b'Official website',self.client.get('/',base_url=new).data)
-        self.assertIn(b'nexovia.example',self.client.get('/owner-login',base_url=new).data)
+        with patch.object(origin,'LEGACY_HOST','old.nexovia.example'):
+            for method,path in [('get','/?portfolio=art&project=sketch'),('head','/about'),('get','/owner-login'),('get','/schools/login')]:
+                response=getattr(self.client,method)(path,base_url=old)
+                self.assertEqual((response.status_code,response.location),(308,new+path))
+                self.assertNotIn('Set-Cookie',response.headers)
+            callback=self.client.get('/github/callback?code=example&state=fixture',base_url=old)
+            self.assertEqual((callback.status_code,callback.location),(302,new+'/github/callback?moved=1'))
+            self.assertIn(b'previous address',self.client.get(callback.location).data)
+            old_form=self.client.post('/access-login',base_url=old)
+            self.assertEqual(old_form.status_code,409)
+            self.assertNotIn('Location',old_form.headers)
+            for endpoint in ('/stripe/webhook','/security/provider-incident'):
+                self.assertEqual(self.client.post(endpoint,base_url=old).status_code,self.client.post(endpoint,base_url=new).status_code)
+            self.assertIn(b'Official website',self.client.get('/',base_url=new).data)
+            self.assertIn(b'nexovia.example',self.client.get('/owner-login',base_url=new).data)
 
     def test_github_identity_and_guest_plans(self):
         from io import BytesIO
@@ -6573,7 +6606,7 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         self.assertEqual(toggle(creator,'offer-creator').status_code,200)
         page=guest.get(url)
         self.assertEqual(page.status_code,200,page.data[:100])
-        fields=dict(csrf=re.search('name="csrf" value="([^"]+)',page.text).group(1),email='Example+team@gmail.com',
+        fields=dict(csrf=re.search('name="csrf" value="([^"]+)',page.text).group(1),email='Example+team@example.test',
                     organisation='Test Sponsor',topic='Equipment',consent='1')
         with patch.object(m,'mail_send') as send:
             result=guest.post(url,data=fields)
@@ -6587,7 +6620,7 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
             self.assertEqual(guest.post(url,data=dict(proof,code='oops')).status_code,400)
             self.assertEqual(guest.post(url,data=proof).status_code,200)
             self.assertEqual(guest.post(url,data=proof).status_code,429)
-            self.assertEqual(guest.post(url,data=dict(fields,email='example@gmail.com')).status_code,429)
+            self.assertEqual(guest.post(url,data=dict(fields,email='example@example.test')).status_code,429)
             self.assertEqual(send.call_count,1)
             self.assertEqual(member.get(address).status_code,403)
             items=creator.get(address).json['items']

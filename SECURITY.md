@@ -1,4 +1,26 @@
 
+# Reporting a vulnerability
+
+Do not open a public issue for a vulnerability that could expose accounts, private records,
+payments, recovery material, or hosted deployments.
+
+When a private vulnerability-reporting channel is available for the repository, use it.
+Until a private channel is configured, contact the repository maintainers through GitHub
+and ask for a private communication path. Include:
+
+- a minimal reproduction using disposable accounts and data;
+- affected routes, files, and versions;
+- impact and likely exploit conditions;
+- suggested remediation, if available.
+
+Never include active credentials, recovery codes, production database exports, private
+uploaded files, or personal information in reports. Use an isolated instance and synthetic
+data for proof-of-concept work.
+
+The project may contain security-sensitive features but has not completed an independent
+security audit. Reporters and maintainers should not treat test results or this document
+as a guarantee of production readiness.
+
 V0.15.9: flags are advisory, threshold five per session; invalid credential throttling is separate and per remote address.
 
 # V1.3.0 security hardening

@@ -1,4 +1,4 @@
-    (() => {
+﻿    (() => {
         const STORAGE_KEY = 'portfolio_hub_v4';
         const privatePreview = document.body.dataset.privatePreview === '1';
         const accountSettingsPath = document.querySelector('#storage-attention a')?.getAttribute('href') || '/account-settings';

@@ -1,4 +1,4 @@
-"""Closed FIRST pilot. No public registration, new teams or new account grants."""
+﻿"""Closed FIRST pilot. No public registration, new teams or new account grants."""
 import hashlib
 import hmac
 import json

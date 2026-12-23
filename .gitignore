@@ -14,3 +14,18 @@ Backup Codes
 *.pem
 *.key
 *.dpapi
+
+dont touch
+Testing
+
+# Common local secrets and dumps
+.env.local.json
+*.p12
+*.pfx
+*.jks
+*.zip.tmp
+*.bak
+*.dump
+*.backup
+*.sql.gz
+.pgpass

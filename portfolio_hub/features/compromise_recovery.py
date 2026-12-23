@@ -1,4 +1,4 @@
-"""Email recovery for owner-confirmed creator account compromises."""
+﻿"""Email recovery for owner-confirmed creator account compromises."""
 import json
 import re
 import secrets

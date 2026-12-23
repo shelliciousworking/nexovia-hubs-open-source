@@ -23,8 +23,7 @@
 <p><a class="btn btn-surface" href="/browsing-portfolio">My browsing portfolio</a></p>
 <p>Your browsing account remembers your interests. Featured portfolios follow your selections.</p>
 <form method="post" action="/public-account">{{ fields('preferences') }}{% with options=focus, chosen=selected %}{% include "accounts/interests.html" %}{% endwith %}<button class="btn btn-primary">Save and explore</button></form>
-<p><a href="/two-factor">Manage two-factor authentication</a> · <a href="/sales/inquiries">My buy requests &amp; sales chats</a> · <a href="/age-safety">Birthday &amp; verification</a></p><form method="post" action="/public-account">{{ fields('logout') }}<button class="btn btn-danger">Sign out</button></form>
-{% include "shared/sales_alert.html" %}{% include "shared/sales_review_prompt.html" %}
+<p><a href="/two-factor">Manage two-factor authentication</a> · <a href="/age-safety">Birthday &amp; verification</a></p><form method="post" action="/public-account">{{ fields('logout') }}<button class="btn btn-danger">Sign out</button></form>
 {% elif other_session %}
 <p>Sign out of your current account before signing in as a public reader.</p>
 {% elif mode=='rotate' %}<form class="card" method="post">{{ fields('rotate') }}<h2>Replace sign-in credential</h2><label>Replacement code<input name="code" required maxlength="43" autocomplete="one-time-code"></label><label>New password<input type="password" name="password" minlength="12" maxlength="128" required autocomplete="new-password"></label><button class="btn btn-primary">Save new password</button></form>

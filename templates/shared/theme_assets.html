@@ -3,7 +3,6 @@
 <script defer src="/assets/ui.js"></script>
 <script defer src="/assets/site-theme.js"></script>
 
-<script defer src="/assets/payment-warnings.js"></script>
 {% if request.endpoint != 'login' and not (session.get('owner') and request.endpoint in ('two_factor','owner_authenticator_reset')) %}
 <script defer src="/assets/traffic-pause.js"></script>
 {% endif %}

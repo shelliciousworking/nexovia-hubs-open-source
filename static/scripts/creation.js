@@ -28,8 +28,8 @@
         ["mangaka", "creative", "art", "Manga Artist", "Manga projects, samples and process.", ["Manga samples", "Current projects"]],
     ].map(([key,section,icon,name,description,modules])=>({key,section,icon,name,description,modules}));
     const templates=[
-        {key:'art',section:'creative',icon:'art',name:'Art & Creative',description:'Artwork, timelapses and commissions.'},
-        {key:'music',section:'creative',icon:'recorder',name:'Music & Audio',description:'Audio tracks, projects and commissions.'},
+        {key:'art',section:'creative',icon:'art',name:'Art & Creative',description:'Artwork and timelapses.'},
+        {key:'music',section:'creative',icon:'recorder',name:'Music & Audio',description:'Audio tracks and projects.'},
         {key:'writer',section:'creative',icon:'edit',name:'Writer',description:'Writing samples, published work and current drafts.'},
         {key:'creator-team',section:'creative',icon:'users',name:'Creator Team',description:'Shared projects, media and updates for a creative team.',team:true},
         {key:'creator',section:'creative',icon:'video',name:'Creator',description:'Featured media, projects and external links.'},
@@ -188,7 +188,7 @@
                 todoSettings: { private: true },
                 customTitles: {},
                 hiddenSections: isWriter||template==='mangaka'?['community','artworks']:['community'], customSections: writingSections,
-                sectionOrder: ['about', 'projects', 'artworks', 'music', 'certs', 'commissions', 'jobs', 'goals', 'upcoming', 'todos', 'interests', 'archive', 'finance', 'resources', 'community', 'courses', ...writingSections.map(section=>section.id)],
+                sectionOrder: ['about', 'projects', 'artworks', 'music', 'certs', 'goals', 'upcoming', 'todos', 'interests', 'archive', 'resources', 'community', 'courses', ...writingSections.map(section=>section.id)],
                 bioStats: {
                     enabled: true,
                     mode: 'auto',

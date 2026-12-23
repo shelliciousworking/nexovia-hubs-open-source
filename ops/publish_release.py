@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 
 
 ROOT = Path(__file__).resolve().parents[1]
-REPOSITORY = 'https://github.com/OWNER/REPOSITORY.git'
+REPOSITORY = os.environ.get('NEXOVIA_PUBLISH_REPOSITORY','').strip()
 ROOT_FILES = (
     'app.py', 'backup_crypto.py', 'backup_inventory.py', 'restore_backup.py',
     'setup_local.py', 'school_tests.py', 'security_tests.py', 'vault_tests.py', 'privacy_tests.py', 'requirements.txt',
@@ -60,7 +60,8 @@ def publish(checkout, expected_base, message):
     git(checkout,'diff','--cached','--stat')
     subprocess.run([sys.executable,'-m','unittest','security_tests','school_tests'],
                    cwd=checkout,check=True)
-    git(checkout,'-c','user.name=Codex','-c','user.email=codex@users.noreply.github.com',
+    git(checkout,'-c','user.name='+os.environ.get('NEXOVIA_PUBLISH_GIT_NAME','Nexovia Release'),
+        '-c','user.email='+os.environ.get('NEXOVIA_PUBLISH_GIT_EMAIL','nexovia-release@localhost'),
         'commit','--quiet','-m',message)
     commit=git(checkout,'rev-parse','HEAD',capture=True).stdout.strip()
     git(checkout,'push','origin','HEAD:main')
@@ -68,6 +69,8 @@ def publish(checkout, expected_base, message):
 
 
 def main():
+    if not REPOSITORY:
+        raise SystemExit('Set NEXOVIA_PUBLISH_REPOSITORY to the reviewed publication repository')
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--base',required=True,help='Reviewed full commit SHA currently on main')
     parser.add_argument('--message',required=True,help='Release commit message')

@@ -1,4 +1,4 @@
-"""Commit account removal and its verified-recipient notice together."""
+﻿"""Commit account removal and its verified-recipient notice together."""
 import secrets
 import time
 from contextlib import closing

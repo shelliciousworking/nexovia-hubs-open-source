@@ -8,14 +8,22 @@ import time
 _lock=Lock()
 _next=0
 _cache={'status':'Checking GitHub', 'items':[], 'checked':None}
-_PATH='/repos/OWNER/REPOSITORY/dependabot/alerts?state=open&per_page=50'
+def _path():
+    repository=os.environ.get('GITHUB_REPOSITORY','').strip().strip('/')
+    if not repository or '/' not in repository:
+        return ''
+    return '/repos/'+repository+'/dependabot/alerts?state=open&per_page=50'
 
 
 def _read(token):
     global _next
+    path=_path()
+    if not path:
+        with _lock:_cache.update(status='Automatic alert display is not configured.',items=[],checked=time.time())
+        return
     client=HTTPSConnection('api.github.com',timeout=6)
     try:
-        client.request('GET',_PATH,headers={'Accept':'application/vnd.github+json','Authorization':'Bearer '+token,'User-Agent':'Nexovia-Hub'})
+        client.request('GET',path,headers={'Accept':'application/vnd.github+json','Authorization':'Bearer '+token,'User-Agent':'Nexovia-Hub'})
         response=client.getresponse()
         if response.status!=200:raise ValueError()
         raw=response.read(2_000_001)

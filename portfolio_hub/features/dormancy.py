@@ -1,4 +1,4 @@
-"""Creator inactivity notices and expiry after two delivered reminders."""
+﻿"""Creator inactivity notices and expiry after two delivered reminders."""
 from contextlib import closing
 from datetime import datetime, timezone
 from calendar import monthrange

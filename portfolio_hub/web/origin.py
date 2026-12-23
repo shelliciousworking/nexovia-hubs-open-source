@@ -8,7 +8,7 @@ from werkzeug.wrappers import Request, Response
 
 
 DEFAULT_HOST = 'nexovia.example'
-LEGACY_HOST = 'legacy.example'
+LEGACY_HOST = os.getenv('LEGACY_PUBLIC_DOMAIN','').strip().lower()
 HOST = re.compile(r'(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', re.I)
 
 
@@ -16,7 +16,7 @@ def public_host(default=DEFAULT_HOST):
     for name in ('PUBLIC_DOMAIN', 'RAILWAY_PUBLIC_DOMAIN'):
         value = os.getenv(name, '').strip().lower()
         if HOST.fullmatch(value):
-            return DEFAULT_HOST if value==LEGACY_HOST else value
+            return value
     return default
 
 
@@ -61,7 +61,7 @@ def move_legacy_domain(application):
     """Move browser bookmarks before opening a session on the retired hostname."""
     def dispatch(environ, start_response):
         request = Request(environ)
-        if request.host.partition(':')[0].lower().rstrip('.') != LEGACY_HOST:
+        if not LEGACY_HOST or request.host.partition(':')[0].lower().rstrip('.') != LEGACY_HOST:
             return application(environ, start_response)
 
         # Existing signed provider deliveries can finish during the migration.

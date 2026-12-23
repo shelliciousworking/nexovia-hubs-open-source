@@ -1,4 +1,4 @@
-from portfolio_hub.features import email_reveal
+﻿from portfolio_hub.features import email_reveal
 from portfolio_hub.features.support_recognition import public_recognition
 from portfolio_hub.features.browser_preferences import browser_choice, sign_in_hint, save_hint, set_browser_choice
 from portfolio_hub.features import ftc_pilot, outreach, first_roles, ftc_challenges, media_downloads, project_locks, team_drafts, team_capacity
@@ -7124,7 +7124,8 @@ def management_security():
             from portfolio_hub.features import dependency_alerts
             return jsonify(counts=counts,advisories=dependency_alerts.current(),reviewed=json.loads(reviewed[0]) if reviewed else None,limited=api_limiter.limited,traffic=monitor.snapshot(10**18)['latest'])
         events=c.execute("SELECT kid,event FROM access_audit WHERE event LIKE 'Manager action %' ORDER BY at DESC LIMIT 15").fetchall()
-    return render_template('security_review.html',title='Security review',counts=counts,events=events,token=csrf(),owner=actor=='owner',back_tab=back_tab)
+    return render_template('security_review.html',title='Security review',counts=counts,events=events,token=csrf(),owner=actor=='owner',back_tab=back_tab,
+                           github_repository_url=os.environ.get('GITHUB_REPOSITORY_URL','').strip())
 
 
 def audit_security_overview(connection,status,detail):
@@ -7293,21 +7294,7 @@ register_identity_connections(app,db,profile_actor,policy_accepted)
 from portfolio_hub.features.twitch_analytics import register_twitch_analytics
 register_twitch_analytics(app,db,profile_actor,policy_accepted)
 from portfolio_hub.features.repositories import register_repositories,valid_repo
-from portfolio_hub.features.donations import register_donations
 register_repositories(app,csrf)
-register_donations(app,db,csrf,profile_actor)
-from portfolio_hub.features.payments import register_payments
-
-def stripe_payment_notice(kind,cents,currency,ref):
-    address=(get('owner_email') or {}).get('security')
-    if not address:raise ValueError('Owner security email is not configured')
-    mail_send(address,'Nexovia Hub payment received',f'Stripe confirmed a {kind} payment of {cents/100:.2f} {currency.upper()}.\nPayment reference: {ref}\nReview it in the Stripe dashboard for details.')
-
-register_payments(app,db,is_owner,owner_recent,stripe_payment_notice)
-from portfolio_hub.features.plan_checkout import register_plan_checkout
-from portfolio_hub.features.membership import storage_attention
-register_plan_checkout(app,db,profile_actor,csrf,policy_accepted)
-register_monthly_portal(app,db,profile_actor,csrf)
 from portfolio_hub.features.provider_security import register_provider_security
 register_provider_security(app,db,is_owner,owner_recent)
 from portfolio_hub.features.costs import register_owner_costs
@@ -7316,7 +7303,6 @@ def can_read_hosting_usage(c):
     return bool(actor and website_manager(c,actor))
 
 register_owner_costs(app,db,is_owner,csrf,can_read_hosting_usage,monitor)
-register_finance(app,db,profile_actor,owner_recent,csrf,mfa_tables,account_status,access_event)
 register_age_safety(app,db,profile_actor,owner_recent,csrf,staff_access,account_status,access_event)
 from portfolio_hub.features import guardian_portal
 
@@ -7348,7 +7334,6 @@ def guardian_portfolio_titles(rows):
 
 guardian_portal.register_guardian_portal(app,db,profile_actor,csrf,account_status,access_event,
                                         send_guardian_email,guardian_hide_portfolio,guardian_portfolio_titles)
-register_sponsors(app,db,is_owner,owner_recent,csrf,access_event)
 def export_verify(c,kid,row,code):
     from cryptography.fernet import InvalidToken
     try:
@@ -7410,8 +7395,6 @@ def confidential_vault():
 
 app.extensions['confidential_vault']=confidential
 register_schools(app,db,csrf,profile_actor,website_manager,lambda *args: mail_send(*args))
-register_marketplace(app,db,profile_actor,profile_name,visible_snapshot,csrf,policy_accepted,owner_recent,
-                     actor_info,access_event,incident_restricted)
 @app.get('/api/world-growth')
 def world_growth():
     with closing(db()) as c,c:
@@ -7460,7 +7443,6 @@ def homepage_review_count():
         return website_reviews.published_count(connection)
 
 register_public_routes(app,ROOT,csrf,homepage_account,homepage_review_count,get)
-client_briefs.register(app,db,profile_actor,profile_name,visible_snapshot,commission_scope,csrf,policy_accepted)
 website_reviews.register(app,db,profile_actor,profile_name,profile_data,managed_age_status,
                          public_website_review_badges,lambda c: 'inbox' in actor_info(c)[2],
                          csrf,policy_accepted,public_home,access_event)
@@ -7472,9 +7454,7 @@ def private_preview_gate():
     if not app.config['PRIVATE_PREVIEW'] or request.endpoint is None:
         return
     path=request.path
-    if path in ('/public-account','/browsing-portfolio','/browsing-authenticator-reset','/finance',
-                '/membership','/api/owner-checkout',
-                '/donate','/support/plans','/membership/checkout','/membership/billing','/api/storage-plans'):
+    if path in ('/public-account','/browsing-portfolio','/browsing-authenticator-reset'):
         abort(404)
     if request.endpoint=='two_factor' and session.get('reader_session'):
         abort(404)
@@ -7509,11 +7489,9 @@ def private_preview_gate():
 
 app.jinja_env.globals.update(focus_labels=FOCUS, interest_groups=INTEREST_GROUPS)
 register_tour(app,ROOT,db,is_owner,owner_recent,csrf,lambda: visible_snapshot(discovery=True))
-register_memberships(app,db,profile_actor,csrf,mail_send,account_status,access_event,account_upload_allowance)
 register_reviews(app,db,profile_actor,staff_access,visible_snapshot,csrf,access_event)
 public_language.register(app,db,profile_actor,lambda c: is_owner() or 'inbox' in actor_info(c)[2],csrf)
 profile_review.register(app,db,actor_info,website_manager,csrf,access_event)
-offer_review.register(app,db,actor_info,csrf,access_event)
 from portfolio_hub.features import moderation_history
 moderation_history.register(app,db,management_actor,access_tables)
 def pilot_tables(c):
@@ -7525,7 +7503,7 @@ ftc_pilot.register(app,db,profile_actor,owner_recent,csrf,account_status,guardia
 def pilot_gate():
     if not ftc_pilot.enabled():return
     if request.endpoint in ('sponsor_offer','ftc_contact'):abort(403)
-    if request.path.startswith(('/sales/','/offer/','/client-brief/','/membership/','/donate','/support/plans','/api/requests','/api/owner-checkout','/api/contact-code')):
+    if request.path.startswith(('/api/requests','/api/contact-code')):
         with closing(db()) as c,c:
             actor,_=profile_actor(c)
             if actor and ftc_pilot.participant(c,actor):abort(403)
@@ -7556,16 +7534,9 @@ register_helpdesk_routes(app,db=db,profile_actor=profile_actor,is_owner=is_owner
 from portfolio_hub.features import creator_applications
 creator_applications.register(app,db,profile_actor,is_owner,owner_recent,csrf,policy_accepted,
                               access_tables,support_tables,lambda *args:mail_send(*args),access_event)
-register_commission_routes(app,db=db,csrf=csrf,visible_snapshot=visible_snapshot,profile_actor=profile_actor,
-                           scope_for=commission_scope)
-register_storage_plan_routes(app,db=db,profile_actor=profile_actor,teams_for=storage_plan_teams,
-                             account_exists=lambda c,kid:account_status(c,kid)=='Active',
-                             access_event=access_event)
 register_verification_routes(app,db=db,access_tables=access_tables,platform_tables=platform_tables,
                              actor_info=actor_info,account_status=account_status,access_event=access_event,
                              account_preset=account_preset,profile_actor=profile_actor,csrf=csrf)
-register_job_routes(app,db=db,profile_actor=profile_actor,visible_snapshot=visible_snapshot,
-                    scope_for=commission_scope,profile_name=profile_name)
 register_spreadsheet_routes(app,db=db,csrf=csrf,access_tables=access_tables,workspace_tables=workspace_tables,
                             profile_actor=profile_actor,get=get,portfolio_roles=portfolio_roles)
 owner_checks=register_testing_centre(

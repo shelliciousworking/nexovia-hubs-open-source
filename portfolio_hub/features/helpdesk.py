@@ -1,4 +1,4 @@
-"""Support enquiries and private bug reports."""
+﻿"""Support enquiries and private bug reports."""
 import re
 import math
 import secrets

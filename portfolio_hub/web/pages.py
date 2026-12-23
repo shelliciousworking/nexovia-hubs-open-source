@@ -25,7 +25,7 @@ INDEXABLE_PUBLIC_PAGES = {
 
 
 AUTH_PAGE_ASSETS=frozenset(('passkeys.js','site.css','features.css','theme-control.css','ui.js',
-                            'site-theme.js','traffic-pause.js','traffic-watch.js','password-visibility.js','bookmark.js','reader-2fa-notice.js','payment-warnings.js'))
+                            'site-theme.js','traffic-pause.js','traffic-watch.js','password-visibility.js','bookmark.js','reader-2fa-notice.js'))
 
 ASSETS={
     'passkeys.js':'scripts/passkeys.js',
@@ -47,29 +47,21 @@ ASSETS={
     'creator-invitation.js':'scripts/creator-invitation.js',
     'password-strength.js':'scripts/password-strength.js',
     'staff-search.js':'scripts/staff-search.js',
-    'plan-comparison.js':'scripts/plan-comparison.js',
     'insights.js':'scripts/insights.js',
     'features.css':'styles/features.css',
     'site.css':'styles/site.css',
     'landing.css':'styles/landing.css',
     'creation.css':'styles/creation.css',
     'about.js':'scripts/about.js',
-    'sale-chat.js':'scripts/sale-chat.js',
-    'payment-warnings.js':'scripts/payment-warnings.js',
-    'sales-alert.js':'scripts/sales-alert.js',
     'section-layout.css':'styles/section_layout.css',
     'layout-geometry.js':'scripts/layout_geometry.js',
     'section-layout.js':'scripts/section_layout.js',
     'photo-gallery.js':'scripts/photo_gallery.js',
     'revisions.js':'scripts/revisions.js',
-    'sales-review.js':'scripts/sales-review.js',
     'reader-2fa-notice.js':'scripts/reader-2fa-notice.js',
     'ui.js':'scripts/ui.js',
     'discovery.js':'scripts/discovery.js',
-    'sponsors.js':'scripts/sponsors.js',
     'nexovia-tour.vtt':'intro/nexovia-tour.vtt',
-    'courses.js':'scripts/courses.js',
-    'jobs.js':'scripts/jobs.js',
     'workspace_tools.js':'scripts/workspace_tools.js',
     'integrations.js':'scripts/integrations.js',
     'helpdesk.js':'scripts/helpdesk.js',

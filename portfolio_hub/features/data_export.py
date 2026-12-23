@@ -1,4 +1,4 @@
-"""Delayed, account-bound export. Never persist an archive or a usable code."""
+﻿"""Delayed, account-bound export. Never persist an archive or a usable code."""
 from contextlib import closing
 from datetime import datetime, timezone
 import hmac
