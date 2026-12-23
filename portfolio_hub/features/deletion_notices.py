@@ -4,6 +4,7 @@ import time
 from contextlib import closing
 
 from flask import abort, g, has_request_context
+from ..web.origin import public_origin
 
 
 MANUAL_REASONS = {
@@ -72,15 +73,15 @@ def deliver_due(db,send,log,now=None):
             claim=secrets.token_hex(12)
             c.execute('UPDATE deletion_email_queue SET due=?,claim=?,attempts=attempts+1 WHERE id=?',(now+300,claim,event))
         message=(f'Your Nexovia Hub account has been deleted and can no longer sign in. {REASONS[reason]}\n\n'
-                 'You can read our rules at https://nexovia.example/content-terms. '
+                 'You can read our rules at '+public_origin()+'/content-terms. '
                  'If this was unexpected or you think the decision was wrong, contact support at '
-                 'https://nexovia.example/?support=account. Include the reference below. '
+                 +public_origin()+'/?support=account. Include the reference below. '
                  'Never send passwords, recovery codes or payment information.\n\nReference: '+event)
         if reason=='requested':
             message=('Your Nexovia Hub account has been deleted and can no longer sign in. '
                      'We’re sorry to see you go. We’re always working to improve Nexovia Hub. '
                      'If you have questions about your data or this was unexpected, contact us at '
-                     'https://nexovia.example/privacy-request. Never share passwords or verification codes.\n\nReference: '+event)
+                     +public_origin()+'/privacy-request. Never share passwords or verification codes.\n\nReference: '+event)
         try:
             send(address,'Your Nexovia Hub account was deleted',message,idempotency_key='deletion-'+event)
         except Exception:

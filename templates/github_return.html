@@ -1,5 +1,5 @@
 ﻿{% extends "feature_page.html" %}{% block content %}
 {% if login %}<p>Your account is connected to {{login}} on GitHub.</p><p>To import this connection into a project portfolio, open <strong>Project modules → Import connected platform</strong>. For the whole portfolio, use <strong>Add module → Connected platforms</strong>.</p><a class="btn btn-primary" href="/">Return to Nexovia Hub</a>
-{% elif moved %}<p>Your GitHub connection started on Nexovia Hub’s previous address. Sign in at <a href="https://nexovia.example/">nexovia.example</a>, then open <strong>Manage External Apps → GitHub</strong> to connect again.</p>
+{% elif moved %}<p>Your GitHub connection started on a previous address. Return to this instance's home page, sign in and connect GitHub again from <strong>Manage External Apps</strong>.</p>
 {% elif code and state %}<form method="post" action="/github/finish"><input type="hidden" name="code" value="{{code}}"><input type="hidden" name="state" value="{{state}}"><button class="btn btn-primary">Finish connecting my account</button></form>
 {% else %}<p>Connection cancelled. You can try again in Manage External Apps.</p>{% endif %}{% endblock %}

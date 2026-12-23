@@ -100,7 +100,7 @@
     </div>
   </section>
   {% endif %}
-  {% if owner_mode %}<details class="signin-restore"><summary>Restore sign-in</summary><form method="post" class="card account-form"><input type="hidden" name="csrf" value="{{token}}"><input type="hidden" name="entry"><input type="hidden" name="action" value="unlock"><label>Email restoration code<input name="unlock" autocomplete="one-time-code" maxlength="32" required></label><button class="btn btn-primary">Restore sign-in</button></form></details>{% endif %}{% if not owner_mode %}<p><a href="/account-recovery">Recover an account after a security incident</a></p>{% if request.args.get("reason")=="recovered" %}<p role="status">Password changed. Sign in again to continue.</p>{% endif %}{% endif %}<p><a href="/ban-appeal">Appeal an account restriction</a></p><p>Official website · <a href="https://nexovia.example/">nexovia.example</a></p>
+  {% if owner_mode %}<details class="signin-restore"><summary>Restore sign-in</summary><form method="post" class="card account-form"><input type="hidden" name="csrf" value="{{token}}"><input type="hidden" name="entry"><input type="hidden" name="action" value="unlock"><label>Email restoration code<input name="unlock" autocomplete="one-time-code" maxlength="32" required></label><button class="btn btn-primary">Restore sign-in</button></form></details>{% endif %}{% if not owner_mode %}<p><a href="/account-recovery">Recover an account after a security incident</a></p>{% if request.args.get("reason")=="recovered" %}<p role="status">Password changed. Sign in again to continue.</p>{% endif %}{% endif %}<p><a href="/ban-appeal">Appeal an account restriction</a></p>
 
 </div>
 <script defer src="/assets/password-visibility.js"></script>

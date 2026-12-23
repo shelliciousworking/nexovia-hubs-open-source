@@ -1,50 +1,20 @@
 {% extends "feature_page.html" %}
-{% macro release_anchor(release, link=false) -%}
-{%- set slug = release.version|lower|replace(' ', '-') -%}
-release-{{ slug|urlencode if link else slug }}
+{% macro release_anchor(release) -%}
+release-{{ release.version|lower|replace(' ', '-')|urlencode }}
 {%- endmacro %}
 {% block metadata %}
-<meta name="description" content="Read detailed Nexovia Hub release notes, including what's new, what changed, and what was removed.">
+<meta name="description" content="Read release notes for the open-source Nexovia Hub portfolio and sharing software.">
 {% if home %}<link rel="canonical" href="{{ home }}updates">{% endif %}
 {% endblock %}
 {% block content %}
 {% include 'shared/release_stamp.html' %}
-<p>Read what each release added, changed or removed, and what that means when you use Nexovia Hub.</p>
-{% if private_preview %}
-<p><strong>Current preview.</strong> Anyone can browse public work. Creator accounts are by invitation, and schools apply separately. Public browsing-account sign-up, Nexovia Hub subscriptions and donations are paused.</p>
-{% endif %}
-<p>Earlier entries describe what was available in those previews. Some features have since changed or depend on account access, a review or an external provider.</p>
-<div class="release-search" hidden>
-<label for="release-query">Search by topic or version</label>
-<div class="module-search-row"><input class="input" type="search" id="release-query" placeholder="Topic or version" maxlength="100" aria-controls="release-history"><button class="btn btn-surface btn-sm" id="reset-releases" type="button" hidden>Clear</button></div>
-<label for="release-version">Filter by release</label>
-<select id="release-version" class="select" aria-controls="release-history"><option value="">All versions</option></select>
-<small role="status" id="release-count"></small>
-<div id="release-suggestions" hidden></div>
-</div>
-<script defer src="/assets/update-search.js"></script>
-<nav id="release-top" class="card release-index"  aria-labelledby="release-index-heading">
-<h2 id="release-index-heading">Jump to a recent release</h2>
-<ul>
-{% for release in releases[:10] %}
-<li><a href="#{{ release_anchor(release, true) }}">{{ release.version }}</a></li>
-{% endfor %}
-</ul>
-{% if releases|length > 10 %}<a href="#earlier-releases">Browse earlier releases</a> · <a href="#origins">How it started</a>{% endif %}
-</nav>
-<div class="release-history" id="release-history">
+<p>These notes track changes to the open-source project. They do not describe the availability, configuration or support status of any independently operated instance.</p>
+<div class="release-history">
 {% for release in releases %}
-{% if loop.index == 11 %}<h2 id="earlier-releases">Earlier releases</h2>{% endif %}
-{% if release.version.startswith('Before beta numbering') %}<h2 id="origins">How it started</h2>{% endif %}
 <article class="card release-notes" id="{{ release_anchor(release) }}"><h2>{{ release.version }}</h2>
 {% for title, notes in release.sections.items() %}<h3>{{ title }}</h3>
 <ul>{% for note in notes %}<li>{{ note }}</li>{% endfor %}</ul>{% endfor %}
 </article>
-
 {% endfor %}
 </div>
-<nav class="release-jumps" aria-label="Move through updates" hidden>
-<button type="button" class="btn btn-surface" id="release-up" aria-label="Back to top" title="Back to top"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14M5 14l7-7 7 7M12 7v14"/></svg></button>
-<button type="button" class="btn btn-surface" id="release-down" aria-label="Go to bottom" title="Go to bottom"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 20h14M5 10l7 7 7-7M12 17V3"/></svg></button>
-</nav>
 {% endblock %}

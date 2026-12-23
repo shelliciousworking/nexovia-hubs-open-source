@@ -1,9 +1,13 @@
 {% extends "feature_page.html" %}
 {% block metadata %}
-<meta name="description" content="How long Nexovia Hub keeps account, security, moderation and backup records, and how to ask us to delete your data.">
+<meta name="description" content="Reference data-retention information for Nexovia Hub deployments. Instance operators must verify their own retention practices.">
 {% if home %}<link rel="canonical" href="{{ home }}data-retention">{% endif %}
 {% endblock %}
 {% block content %}
+<aside class="card" role="note">
+<strong>Self-hosted deployment notice</strong>
+<p>This is reference information shipped with the software; it does not verify how a particular instance stores, deletes or backs up data. The instance operator must confirm and publish accurate retention practices.</p>
+</aside>
 <article class="security-article">
 <section class="card"><h2>Moderation review chats</h2>
 <p>Moderation conversations are separate for each participant and close when the case is resolved. Routine cleanup removes closed conversations and messages older than 30 days. Each thread holds the most recent 100 messages. Report records follow the separate moderation rules.</p></section>

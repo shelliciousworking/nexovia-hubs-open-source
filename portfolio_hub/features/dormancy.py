@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from calendar import monthrange
 import json
 import time
+from ..web.origin import public_origin
 
 DAY = 86400
 PREFIX = 'dormant-creator:'
@@ -74,8 +75,8 @@ def reminders(db,send,can_expire,clock=time.time):
         try:
             send(address,'Your inactive Nexovia Hub account',
                  f'Your account is scheduled for deletion after at least {days} days because it has been inactive for about three years. '
-                 'To keep it, sign in at https://nexovia.example/sign-in. '
-                 'If you need help, use https://nexovia.example/privacy-request. Never share sign-in codes.',
+                 'To keep it, sign in at '+public_origin()+'/sign-in. '
+                 'If you need help, use '+public_origin()+'/privacy-request. Never share sign-in codes.',
                  idempotency_key=f'dormancy-{kid}-{activity}-{days}')
         except Exception:
             continue

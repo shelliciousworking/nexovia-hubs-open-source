@@ -10,6 +10,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from .owner_guard import digest
 from .membership import tables as membership_tables
+from ..web.origin import public_origin
 
 
 def register_recovery(app,db,csrf,mail_send,access_event):
@@ -63,7 +64,7 @@ def register_recovery(app,db,csrf,mail_send,access_event):
         if action=='send':
             try:
                 mail_send(address,'Nexovia Hub account recovery',
-                          'We paused sign-in after a confirmed security incident. Open https://nexovia.example/account-recovery and enter '+code+'. The code lasts one hour. Work stays private until you republish it.')
+                          'We paused sign-in after a confirmed security incident. Open '+public_origin()+'/account-recovery and enter '+code+'. The code lasts one hour. Work stays private until you republish it.')
             except Exception:
                 app.logger.warning('Recovery email delivery failed')
             return page(generic)

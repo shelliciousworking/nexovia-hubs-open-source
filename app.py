@@ -53,7 +53,7 @@ from portfolio_hub.features.courses import sanitize_courses, valid_courses
 from portfolio_hub.features.section_layout import valid_section_layout, sanitize_section_layout
 from portfolio_hub.features.photo_gallery import valid_photo_gallery, valid_text_shape
 from portfolio_hub.features.classroom import register_classrooms
-from portfolio_hub.web.origin import move_legacy_domain, public_origin, trusted_write_source
+from portfolio_hub.web.origin import move_legacy_domain, public_host, public_origin, trusted_write_source
 from portfolio_hub.web.traffic import ApiBudget, DEFAULT_API_LIMITS
 from portfolio_hub.features.identity_connections import DISCORD_COMMUNITY_SETTING, discord_invite
 from portfolio_hub.web.pages import AUTH_PAGE_ASSETS, INDEXABLE_PUBLIC_PAGES, public_home, register_public_routes
@@ -668,7 +668,7 @@ def headers(r):
         address=g.compromise_notice
         def notice():
             try:
-                mail_send(address,'Nexovia Hub security notice','We paused your account after confirming a security incident. To recover it, open https://nexovia.example/account-recovery. If you did not expect this message, contact Nexovia Hub support.')
+                mail_send(address,'Nexovia Hub security notice','We paused your account after confirming a security incident. To recover it, open '+public_origin()+'/account-recovery. If you did not expect this message, contact your instance operator.')
             except Exception:
                 app.logger.warning('Compromise notice delivery failed')
             finally:
@@ -839,7 +839,7 @@ def mail_send(address,subject,body,*,idempotency_key=None):
     host=os.environ.get('SMTP_HOST'); sender=os.environ.get('SMTP_FROM')
     msg=EmailMessage();msg['From']=sender;msg['To']=address;msg['Subject']=subject;msg.set_content(body)
     if reply_to:msg['Reply-To']=reply_to
-    if idempotency_key:msg['Message-ID']='<'+idempotency_key+'@nexovia.example>'
+    if idempotency_key:msg['Message-ID']='<'+idempotency_key+'@'+public_host()+'>'
     with smtplib.SMTP_SSL(host,int(os.environ.get('SMTP_PORT','465')),timeout=10,context=ssl.create_default_context()) as client:
         if os.environ.get('SMTP_USER'):client.login(os.environ['SMTP_USER'],os.environ['SMTP_PASSWORD'])
         client.send_message(msg)
@@ -2620,7 +2620,7 @@ def team_invitations():
             invite=secrets.token_urlsafe(24)
             c.execute('INSERT INTO team_invites VALUES (?,?,?,?,?,?,?,?,?)',(invite,pid,actor,target,role,json.dumps(list(set(projects))),now,now+(3600 if role=='Mentor' else 604800),'pending'))
             access_event(c,actor,'team invitation sent '+pid)
-            return jsonify(ok=True,mentor_link='https://nexovia.example/#mentor='+invite if role=='Mentor' else '')
+            return jsonify(ok=True,mentor_link=public_origin()+'/#mentor='+invite if role=='Mentor' else '')
         i=q.get('id')
         if not isinstance(i,str):abort(400)
         row=c.execute('SELECT pid,sender,target,role,projects FROM team_invites WHERE id=? AND status=? AND expires>?',(i,'pending',now)).fetchone()

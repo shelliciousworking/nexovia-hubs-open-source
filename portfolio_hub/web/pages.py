@@ -6,10 +6,7 @@ from functools import lru_cache
 from io import BytesIO
 import re
 from .origin import public_host
-import os
-from portfolio_hub.features.identity_connections import PROVIDERS, config as provider_config
 from .releases import public_releases
-from portfolio_hub.features.reader_protection import PUBLIC_ACCOUNT_LIMIT
 from portfolio_hub.features.policies import POLICY_VERSION, CONTENT_RULE_SECTIONS
 from flask import jsonify, abort, render_template, request, send_file, send_from_directory, session
 
@@ -17,7 +14,7 @@ from flask import jsonify, abort, render_template, request, send_file, send_from
 INDEXABLE_PUBLIC_PAGES = {
     '/terms-of-service': 'Terms of service',
     '/privacy-policy': 'Privacy policy',
-    '/updates': 'Update log',
+    '/updates': 'Project release notes',
     '/security': 'Security and moderation',
     '/data-retention': 'Data retention',
     '/reviews': 'Nexovia Hub reviews',
@@ -40,7 +37,6 @@ ASSETS={
     'interests.js':'scripts/interests.js',
     'bookmark.js':'scripts/owner-entry.js',
     'tour.js':'scripts/tour.js',
-    'update-search.js':'scripts/update-search.js',
     'schools.css':'styles/schools.css',
     'schools.js':'scripts/schools.js',
     'password-visibility.js':'scripts/password-visibility.js',
@@ -52,7 +48,6 @@ ASSETS={
     'site.css':'styles/site.css',
     'landing.css':'styles/landing.css',
     'creation.css':'styles/creation.css',
-    'about.js':'scripts/about.js',
     'section-layout.css':'styles/section_layout.css',
     'layout-geometry.js':'scripts/layout_geometry.js',
     'section-layout.js':'scripts/section_layout.js',
@@ -97,10 +92,10 @@ def preview_script(path,mtime_ns,compressed):
 
 
 def register_public_routes(app, root, csrf, homepage_account, homepage_review_count, read_setting):
-    # Read once per release so every public page shows the same deployment date.
+    # Read once so public pages show the current project release.
     latest=public_releases(root)[0]['version']
-    app.jinja_env.globals['site_release']=latest.split()[0]
     date=re.search(r'\d{4}-\d{2}-\d{2}$',latest)
+    app.jinja_env.globals['site_release']=latest.rsplit(' · ',1)[0] if date else latest
     app.jinja_env.globals['site_release_date']=date[0] if date else None
 
     @app.get('/')
@@ -115,7 +110,7 @@ def register_public_routes(app, root, csrf, homepage_account, homepage_review_co
 
     @app.get('/updates')
     def updates_page():
-        return render_template('updates.html', title='Update log', home=public_home(), releases=public_releases(root))
+        return render_template('updates.html', title='Project release notes', home=public_home(), releases=public_releases(root))
 
     @app.get('/api/release-notes')
     def release_notes():
@@ -123,11 +118,8 @@ def register_public_routes(app, root, csrf, homepage_account, homepage_review_co
 
     @app.get('/about')
     def about_page():
-        platforms=[(provider,details[0]) for provider,details in PROVIDERS.items() if all(provider_config(provider))]
-        github=os.getenv('GITHUB_CLIENT_ID','')
-        if github and not github.isdecimal() and os.getenv('GITHUB_CLIENT_SECRET'):
-            platforms.insert(0,('github','GitHub'))
-        return render_template('about.html',title='About Nexovia Hub',home=public_home(),discord_invite=discord_invite(read_setting(DISCORD_COMMUNITY_SETTING)),public_account_limit=PUBLIC_ACCOUNT_LIMIT,platforms=platforms)
+        return render_template('about.html',title='About Nexovia Hub',home=public_home(),
+                               discord_invite=discord_invite(read_setting(DISCORD_COMMUNITY_SETTING)))
 
     @app.get('/guide')
     def template_guide():

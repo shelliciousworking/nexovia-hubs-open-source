@@ -10,6 +10,7 @@ from flask import abort, current_app, g, has_app_context, redirect, render_templ
 from . import first_roles
 from .age_safety import age_access, safety_tables
 from .storage_capacity import state_value
+from ..web.origin import public_origin
 
 KEY='ftc-supervised-pilot-v1'
 
@@ -98,7 +99,7 @@ def reader_url(record):
     if not nonce or not record.get('read_version'):return ''
     payload=json.dumps([record['pid'],record['read_version'],nonce]).encode()
     token=hmac.new(current_app.secret_key.encode() if isinstance(current_app.secret_key,str) else current_app.secret_key,payload,'sha256').hexdigest()
-    return 'https://nexovia.example/ftc/read#'+token
+    return public_origin()+'/ftc/read#'+token
 
 
 def clear_approval(c,pid):

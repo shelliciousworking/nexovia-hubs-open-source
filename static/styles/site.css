@@ -1716,7 +1716,7 @@ body.theme-dark .profile-editor-fields{
 
 @supports (corner-shape: squircle) {
     :is(button,.btn,input[type="button"],input[type="submit"],input[type="reset"]) {corner-shape:squircle}
-    :is(.about-lead,.about-icons,.about-safety-links a,.about-experiences .card) {corner-shape:squircle}
+    :is(.about-lead,.about-safety-links a,.about-experiences .card) {corner-shape:squircle}
 }
 .portfolio-creator-link{gap:.4rem;max-inline-size:100%;margin-block-start:.45rem;white-space:normal}
 

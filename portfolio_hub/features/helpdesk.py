@@ -7,6 +7,7 @@ from contextlib import closing
 from urllib.parse import urlsplit
 from flask import abort, jsonify, request, session, redirect, render_template
 from .team_capacity import SUBJECT as TEAM_LIMIT_SUBJECT
+from ..web.origin import public_host
 
 
 def support_tables(c):
@@ -104,14 +105,15 @@ def register_helpdesk_routes(app, *, db, profile_actor, is_owner, staff_access, 
         location,reason,name,email=(form.get(key,'').strip() for key in ('location','reason','name','email'))
         try:
             url=urlsplit(location)
-            valid_location=(url.scheme=='https' and url.hostname=='nexovia.example' and url.port in (None,443)
+            host=public_host()
+            valid_location=(url.scheme=='https' and url.hostname==host and url.port in (None,443)
                             and not url.username and not url.password and not re.search(r'[\s\\]',location))
         except ValueError:
             valid_location=False
         if privacy and not 1<=len(reason)<=3000:
             return page('Describe your privacy request in up to 3,000 characters.',400)
         if not privacy and (not valid_location or len(location)>2048 or not 1<=len(reason)<=3000):
-            return page('Enter the exact Nexovia Hub HTTPS address and explain the report in up to 3,000 characters.',400)
+            return page('Enter the exact HTTPS address for this instance and explain the report in up to 3,000 characters.',400)
         if len(name)>120 or len(email)>254 or (email and not re.fullmatch(r'[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+',email)):
             return page('Enter a valid contact email and keep your name under 120 characters.',400)
         if (privacy or kind!='child_safety') and (not name or not email):

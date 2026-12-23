@@ -12,6 +12,7 @@ from werkzeug.security import check_password_hash
 
 from .age_safety import private_birthday
 from .storage_capacity import state_value
+from ..web.origin import public_origin
 
 PREFIX = 'personal-export:'
 WAIT, WINDOW, CODE_TTL = 8*3600, 24*3600, 600
@@ -141,7 +142,7 @@ def deliver_due(db, secret, mail):
             job['retry']=now+600
             save(c,kid,job)
         # A fragment keeps the link secret out of HTTP requests and access logs.
-        link='https://nexovia.example/account-data/open#'+tag(secret,'link',kid,job['id'])
+        link=public_origin()+'/account-data/open#'+tag(secret,'link',kid,job['id'])
         try:
             mail(row[0],'Your Nexovia Hub data request is ready',
                  'Sign in to your account first. Then open this link in the same browser and request a code.\n'
@@ -234,7 +235,7 @@ def archive(data,files,open_file,authorized):
                 missing.append(name)
         output.writestr('README.txt','Keep this unencrypted copy private. Dates are UTC or Unix seconds. '
             'Team and school records, credentials, private records of others and internal security material '
-            'are excluded. For additional personal information or missing files contact https://nexovia.example/privacy-request.\n'
+            'are excluded. For additional personal information or missing files contact '+public_origin()+'/privacy-request.\n'
             'Missing or incomplete files: '+(', '.join(missing) or 'none'))
     yield from sink.drain()
 

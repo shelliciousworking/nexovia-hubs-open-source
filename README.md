@@ -3,9 +3,12 @@
 Nexovia is a self-hostable sharing and portfolio workspace built with Flask.
 It supports personal and team portfolios, private drafts, publishing, media uploads,
 comments and chats, moderation, classroom workspaces, and public creator profiles.
+This repository contains software, not a centrally operated hosted service. Each
+instance is independently configured and operated by its owner.
 
 Commerce, payment processing, paid plans, sponsorship, sales, commissions, jobs,
-and paid storage features are intentionally not part of this sharing-focused build.
+and paid storage features are not part of the supported sharing experience. Some
+dormant legacy code and data-compatibility paths may remain in the repository.
 
 ## License
 
@@ -26,7 +29,7 @@ py -m venv .venv
 ```
 
 The setup script creates an isolated owner account and a local SQLite database.
-It never reuses or opens the original production database.
+It does not connect to or reuse data from another installation.
 
 Keep these local files private and outside version control:
 
@@ -54,6 +57,11 @@ Use a Python-compatible host with HTTPS and persistent storage. Configure:
 - `OWNER_PASSWORD_HASH` to a Werkzeug password hash
 - `DATA_DIR` to a persistent writable directory
 - PostgreSQL with `DATABASE_URL` when persistent relational storage is required
+- `PUBLIC_DOMAIN` to the hostname used for canonical links and external callbacks
+
+The instance operator is responsible for account access, privacy disclosures,
+moderation, support, backups, incident response and ongoing maintenance. Do not
+assume that maintainers operate or monitor your deployment.
 
 Do not enable `LOCAL_DEV` in production.
 

@@ -68,7 +68,7 @@ def move_legacy_domain(application):
         if request.method == 'POST' and request.path in ('/stripe/webhook', '/security/provider-incident'):
             return application(environ, start_response)
 
-        origin = 'https://' + DEFAULT_HOST
+        origin = public_origin()
         if request.method in ('GET', 'HEAD'):
             path = quote(request.path, safe="/:@!$&'()*+,;=-._~")
             query = quote_from_bytes(request.query_string, safe="!$&'()*+,;=:/?@%~-._")

@@ -1,6 +1,6 @@
 {% extends "feature_page.html" %}
 {% block metadata %}
-<meta name="description" content="Take a tour of Nexovia Hub, from Discover and portfolios to teams, classrooms, and connected apps.">
+<meta name="description" content="Take a tour of the open-source Nexovia Hub portfolio and project-sharing workspace.">
 {% if home %}<link rel="canonical" href="{{ home }}intro">{% endif %}
 {% endblock %}
 {% block content %}
@@ -18,15 +18,14 @@ Your browser cannot play this video. Read the transcript below.
 <strong>{{ example.title }}</strong>{% if example.subtitle %}<small>{{ example.subtitle }}</small>{% endif %}
 </a>{% endfor %}</div></aside>{% endif %}
 
-{% if cards %}<nav class="tour-choices tour-chapter-row" aria-label="Tour chapters"><button type="button" class="btn btn-surface" data-tour-chapter="overview" aria-pressed="true">Introduction</button><button type="button" class="btn btn-surface" data-tour-chapter="updates" aria-pressed="false">Latest features</button>{% else %}<nav class="tour-choices" aria-label="Tour resources">{% endif %}<a class="btn btn-surface" href="/guide">Read the template guide</a><a class="btn btn-surface" href="/updates">Read the update log</a></nav></section>
-{% if preview %}<p><small>This AI-generated tour is a temporary development preview. We’re using it to explore how to introduce Nexovia Hub and plan to replace it with a human-produced guide.</small></p>{% endif %}
+{% if cards %}<nav class="tour-choices tour-chapter-row" aria-label="Tour chapters"><button type="button" class="btn btn-surface" data-tour-chapter="overview" aria-pressed="true">Introduction</button><button type="button" class="btn btn-surface" data-tour-chapter="updates" aria-pressed="false">Recent project changes</button>{% else %}<nav class="tour-choices" aria-label="Tour resources">{% endif %}<a class="btn btn-surface" href="/guide">Read the feature guide</a><a class="btn btn-surface" href="/updates">Read project release notes</a></nav></section>
+{% if preview %}<p><small>This automatically generated tour may be incomplete. Check the guide and the policies provided by this instance's operator.</small></p>{% endif %}
 <div class="tour-actions">
 <a class="btn btn-primary" href="/#hub-search-start">Explore {% include "shared/wordmark.html" %}</a>
-<a class="btn btn-surface" href="/creator-application">Apply as a creator</a>
-<a class="btn btn-surface" href="/school-application">{% include "shared/school_icon.html" %} Apply as a school</a>
+<a class="btn btn-surface" href="/about">About the open-source project</a>
 </div>
 <details class="card"><summary>Read the tour transcript</summary>
 {% if custom_text %}<p>{{ custom_text }}</p>{% else %}{% for title,narration,labels in tour %}<h2>{{ title }}</h2><p>{{ narration }}</p><ul>{% for label in labels %}<li>{{ label }}</li>{% endfor %}</ul>{% endfor %}{% endif %}
-{% if cards %}<h2>Latest features</h2>{% for version,line in cards %}<p>{{ version }} · {{ line }}</p>{% endfor %}{% endif %}
+{% if cards %}<h2>Recent project changes</h2>{% for version,line in cards %}<p>{{ version }} · {{ line }}</p>{% endfor %}{% endif %}
 </details><script defer src="/assets/tour.js"></script>
 {% endblock %}

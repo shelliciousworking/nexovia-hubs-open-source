@@ -395,7 +395,7 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
                 self.assertIn(b'<link rel="canonical" href="'+url+b'">',page.data)
                 self.assertIn(url,sitemap.data)
                 self.assertIn(url,llms.data)
-            self.assertIn(b'<h1>Update log</h1>',self.client.get('/updates').data)
+            self.assertIn(b'<h1>Project release notes</h1>',self.client.get('/updates').data)
             self.assertIn(b'class="card release-notes"',self.client.get('/updates').data)
             self.assertIn('noindex',self.client.get('/about').headers['X-Robots-Tag'])
             self.assertEqual(self.client.get('/api/owner-accounts').status_code,403)
@@ -1033,23 +1033,17 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         with patch.dict(self.m.app.config,PRIVATE_PREVIEW=True):
             page=self.client.get('/updates')
             self.assertEqual(page.status_code,200)
-            self.assertIn(b'Current preview.',page.data)
-            self.assertIn(b'Jump to a recent release',page.data)
-            self.assertIn(b'href="#earlier-releases"',page.data)
-            self.assertIn(b'id="earlier-releases"',page.data)
-            self.assertIn(b'How to use Nexovia Hub',page.data)
+            self.assertIn(b'open-source project',page.data)
+            self.assertIn(b'independently operated instance',page.data)
+            self.assertNotIn(b'Current preview.',page.data)
             notes=self.client.get('/api/release-notes').json['releases']
             for path in ('/','/about','/intro','/security','/updates'):
                 surface=self.client.get(path)
                 self.assertIn(notes[0]['version'].split()[0].encode(),surface.data[:150000],path)
                 self.assertIn(b'Last updated <time',surface.data,path)
-        detailed=next(release for release in notes if release['version'].startswith('V0.19.68.18 '))
-        self.assertIn("What's new?",detailed['sections'])
-        self.assertIn("What changed?",detailed['sections'])
-        self.assertIn("What's removed?",detailed['sections'])
-        catalogue=' '.join(release['version'] for release in notes)
-        self.assertIn('V0.17.10 Sign-in activity review',catalogue)
-        self.assertIn('V0.13.0 Beta',catalogue)
+        self.assertEqual(len(notes),1)
+        self.assertEqual(notes[0]['version'],'Open-source sharing build · 2026-12-23')
+        self.assertIn('What changed?',notes[0]['sections'])
         for surface in (page.get_data(as_text=True),str(notes)):
             for internal in ('OWNER_LOGIN_FALLBACK','SECRET_KEY','decoy recovery','DATA_DIR'):
                 self.assertNotIn(internal,surface)
@@ -1060,11 +1054,10 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
 
     def test_archive_and_publication_safeguards(self):
         page=self.client.get('/updates')
-        for label in ('V0.7.0 Beta','V0.8.1 Beta','V0.9.0 Beta','V0.10.4 Beta','V0.11.3 Beta','V0.12.9 Beta','id="origins"'):
-            self.assertIn(label.encode(),page.data)
-        self.assertIn(b'/assets/update-search.js',page.data)
-        for control in ('release-version','release-up','release-down','release-suggestions'):
-            self.assertIn(f'id="{control}"'.encode(),page.data)
+        self.assertIn(b'Open-source sharing build',page.data)
+        self.assertNotIn(b'/assets/update-search.js',page.data)
+        for stale in (b'V0.7.0 Beta',b'Current preview',b'public launch date',b'donations are paused'):
+            self.assertNotIn(stale,page.data)
         self.assertEqual(self.client.get('/api/release-notes').headers['Cross-Origin-Resource-Policy'],'same-origin')
         valid='https://example.org/works?view=1#detail'
         self.assertTrue(self.m.publishable_link(valid))
@@ -1078,10 +1071,9 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         self.assertEqual(draft['customSections'][0]['items'],[dict(url='',text='Keep')])
 
     def test_release_policy_review(self):
-        from portfolio_hub.features.policies import POLICY_REVIEW_RELEASE
         latest=self.client.get('/api/release-notes').json['releases'][0]['version'].split()[0]
-        self.assertEqual(latest,'V'+POLICY_REVIEW_RELEASE,'Review platform and integration disclosures for this release.')
-        self.assertIn(('Policy review for release '+POLICY_REVIEW_RELEASE).encode(),self.client.get('/platform-policy').data)
+        self.assertEqual(latest,'Open-source')
+        self.assertIn(b'Integration disclosures',self.client.get('/platform-policy').data)
 
     def test_creator_application_is_private(self):
         client=self.client
@@ -1143,9 +1135,9 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
     def test_preview_public_copy_and_google_disclosures_agree(self):
         with patch.dict(self.m.app.config,PRIVATE_PREVIEW=True):
             about=self.client.get('/about')
-            self.assertIn(b'Anyone can explore published work and public creator profiles without an account.',about.data)
-            self.assertIn(b'There is no public launch date.',about.data)
-            self.assertNotIn(b'before 2028',about.data)
+            self.assertIn(b'open-source software',about.data)
+            self.assertIn(b'independently operated',about.data)
+            self.assertNotIn(b'public launch date',about.data)
             self.assertNotIn(b'We acknowledge sponsors who help improve Nexovia Hub for you.',self.client.get('/').data)
             for path in ('/integration-policies','/policies'):
                 policy=self.client.get(path)
@@ -4916,8 +4908,8 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
             self.assertNotIn('Location',old_form.headers)
             for endpoint in ('/stripe/webhook','/security/provider-incident'):
                 self.assertEqual(self.client.post(endpoint,base_url=old).status_code,self.client.post(endpoint,base_url=new).status_code)
-            self.assertIn(b'Official website',self.client.get('/',base_url=new).data)
-            self.assertIn(b'nexovia.example',self.client.get('/owner-login',base_url=new).data)
+            self.assertIn(b'Nexovia Hub open-source project',self.client.get('/',base_url=new).data)
+            self.assertNotIn(b'nexovia.example',self.client.get('/owner-login',base_url=new).data)
 
     def test_github_identity_and_guest_plans(self):
         from io import BytesIO
@@ -6782,6 +6774,9 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         with m.closing(m.db()) as c,c:
             c.execute("INSERT INTO state VALUES ('security-intro:passkey-fixture','1')")
         self.assertIn(b'Create passkey',client.get(route).data)
+        with patch.dict(os.environ,{'PUBLIC_DOMAIN':'portfolio.example'}):
+            configured=post(action='passkey-start-add').json['publicKey']
+        self.assertEqual(configured['rp']['id'],'portfolio.example')
         options=post(action='passkey-start-add').json['publicKey']
         self.assertEqual(options['authenticatorSelection']['userVerification'],'required')
         self.assertEqual(options['rp']['id'],'nexovia.example')

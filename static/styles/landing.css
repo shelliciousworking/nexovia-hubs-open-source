@@ -687,9 +687,6 @@ body:not(.theme-dark) #hub-view .hub-header{background-size:120% 120%;animation-
 .publication-focus{display:grid;gap:.45rem}
 .focus-issue{color:var(--text);border-inline-start:3px solid #bc654a;padding-inline-start:.55rem}
 
-.hub-official-address{margin:.5rem 0 0;font-size:.875rem;color:var(--text-muted,currentColor)}
-.hub-official-address a{color:inherit;text-underline-offset:.18em}
-
 .hub-card-footer-actions:has(.hub-publication-status) {justify-content:space-between;}
 .hub-publication-status {font-size:inherit;line-height:1.2;font-weight:650;text-align:end;color:var(--text);overflow-wrap:anywhere;min-inline-size:0;margin-inline-start:auto;}
 .hub-publication-status[data-published="true"] {color:var(--hub-active-ink);}

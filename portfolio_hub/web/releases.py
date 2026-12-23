@@ -4,9 +4,12 @@ import re
 
 def public_releases(root):
     releases=[]
-    for entry in re.split(r'^#{1,2} ',(root/'CHANGELOG.md').read_text(encoding='utf-8'),flags=re.M):
-        if not entry.strip():continue
-        heading, _, body=entry.partition('\n')
+    changelog=(root/'CHANGELOG.md').read_text(encoding='utf-8')
+    headings=list(re.finditer(r'^#{1,2} (.+)$',changelog,re.M))
+    for index,match in enumerate(headings):
+        heading=match[1].strip()
+        end=headings[index+1].start() if index+1<len(headings) else len(changelog)
+        body=changelog[match.end():end]
         sections={}
         title='What changed?'
         for line in body.splitlines():

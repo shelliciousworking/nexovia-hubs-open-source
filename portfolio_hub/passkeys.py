@@ -11,13 +11,16 @@ from fido2.webauthn import (AttestedCredentialData, PublicKeyCredentialRpEntity,
                             PublicKeyCredentialUserEntity, UserVerificationRequirement, ResidentKeyRequirement,
                             PublicKeyCredentialDescriptor, PublicKeyCredentialType,
                             AuthenticationResponse)
+from portfolio_hub.web.origin import public_host
 
 UV = UserVerificationRequirement.REQUIRED
 
 
 def server():
-    return Fido2Server(PublicKeyCredentialRpEntity(id='nexovia.example', name='Nexovia Hub'),
-                        verify_origin=lambda origin: origin == 'https://nexovia.example',
+    host=public_host()
+    expected_origin='https://'+host
+    return Fido2Server(PublicKeyCredentialRpEntity(id=host, name='Nexovia Hub'),
+                        verify_origin=lambda origin: origin == expected_origin,
                         verify_top_origin=reject_cross_origin, timeout=90000)
 
 

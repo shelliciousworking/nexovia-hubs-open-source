@@ -1,102 +1,35 @@
 {% extends "feature_page.html" %}
 {% block metadata %}
-<meta name="description" content="How Nexovia Hub reviews reports, handles appeals and protects accounts, with guidance on what to report.">
+<meta name="description" content="Security guidance for deploying and operating the open-source Nexovia Hub software.">
 {% if home %}<link rel="canonical" href="{{ home }}security">{% endif %}
 {% endblock %}
 {% block content %}
 {% include 'shared/release_stamp.html' %}
 <article class="security-article">
-<p>When a seller submits a replacement payment link, buyers can only use a reviewed destination for that offer. The seller can withdraw the previous link at once. Check the recipient and amount on the payment provider’s page and report anything unexpected.</p>
-<p>Nexovia Hub brings together public portfolios, private projects, classrooms and conversations. Each needs different protections. This article explains when the site acts on its own, when someone reviews a case and which safeguards still need work. During the limited preview, anyone can browse public work. An invitation is required to create a creator account. There is no scheduled public launch date.</p>
-<nav class="security-contents" aria-label="In this article">
-<a href="#automatic">Automatic checks</a><a href="#human">Review standards</a><a href="#report-types">What we review</a><a href="#appeals">Appeals and corrections</a><a href="#limits">Limits and gaps</a><a href="#plans">Planned work</a><a href="#data">Your data</a><a href="#help">Get help</a>
-</nav>
-<section class="card" id="automatic">
-<h2>What happens automatically</h2>
-<h3>Signing in and staying signed in</h3>
-<p>Account access is checked when you sign in and again when you request protected information or make a change. Invitations expire and can be used to create an account only once. Passwords are checked against a stored hash. Eligible accounts can use two-factor authentication, and privileged actions can ask for a fresh verification. Inactive or expired sessions end. Limits on repeated requests reduce the load from repeated sign-in attempts.</p>
-<p>After your first regular sign-in with a username and password, select Continue. Then open <strong>Account &amp; security</strong> to add a passkey. Your device verifies your PIN, face or fingerprint. Nexovia Hub checks a signed, short-lived challenge and stores the public credential. We do not receive your device PIN or biometric data. Register only devices you control.</p>
-<p>With two-factor authentication enabled, use your password first and your passkey at the second step. Keep your authenticator and recovery codes safe. Otherwise you can sign in with your username and passkey or use your password. Remove a lost passkey from Account &amp; security.</p>
-<p>Optional Google sign-in is available after a creator activates an invitation and links Google. We verify the sign-in response and still check Nexovia account access and required two-factor verification. We request only the identity and email information needed for sign-in. <a href="/privacy-policy">Read the Privacy Policy</a>.</p>
-<h3>Keeping personal work and school records private</h3>
-<p>We built the Nexovia Vault to protect confidential information. It keeps sensitive school records, business documents and source code separate from everyday workspace files. Files are encrypted while stored, and downloading or hiding them requires a separate email confirmation. A removal request hides the file and blocks downloads. Permanent removal requires manual review of written authorisation and is blocked during a recorded retention hold.</p>
-<p>Owners and school administrators can also store files encrypted on a trusted computer first. This adds a second layer in the same storage. Keep the offline key and receipt safe. A download still needs the offline key to be read. Existing records stay unchanged.</p>
-<p>Public Discover pages show published work and public profile details. Private drafts, classroom submissions and grades have separate access checks. Teams can give different editing rights to members. Friend invitations expire, and a private invitation can be used only once. Contact blocks, age restrictions and family settings still apply. Work you publish may be copied by people who can see it.</p>
-<h3>Checking requests, uploads and links</h3>
-<p>The site checks who sent a request, what it contains and whether the account may act on it. Browser protections help limit unwanted scripts and actions initiated from another site. Uploads are checked for allowed types and sizes. Images receive extra checks, and text scanning can flag some visible credentials where that scanning is enabled. Some risky links may be hidden or flagged. These checks cover specific cases and can miss harmful files or misleading links.</p>
-<p>New portfolio photos are rebuilt to remove embedded metadata such as camera details and location tags. Visible details in a photo, older uploads and documents can still contain personal information. We check upload permissions and storage limits again before saving a file.</p>
-<h3>Handling serious reports and traffic spikes</h3>
-<p>Some urgent reports can temporarily hide content or pause account activity while a person reviews the case. A temporary restriction is separate from a moderation decision. When traffic gets heavy, the site can ask visitors to retry and limit work to keep the service responsive. Recovery tools help us respond to failures after they happen.</p>
-</section>
-<section class="card" id="data">
-<h2>Your data and account closure</h2>
-<p>Eligible individual creators can request a ZIP in Account &amp; security using their password and authenticator. We email a link after a waiting period. A separate email code and confirmation are required before download.</p>
-<p>Use a <a href="/privacy-request">privacy request</a> for extra records, business or school data, or help without signing in. Closing a school workspace requires confirmation from its registered email address and a call to an independently verified school number.</p>
-<p>You can ask us to correct or delete your personal data. After a restore, our erasure register helps keep closed accounts from returning. Public work can still be saved by viewers, including through screenshots. Share personal information only with people who need it.</p>
-<p>After a project is removed, unused files are queued for cleanup. Active published copies, shared work and items that can still be restored may keep a file in use. Older backups follow their own retention schedule.</p>
-<p><a href="/data-retention">Read how long we keep your data and how we respond to a breach</a>.</p>
-</section>
-<section class="card" id="human">
-<h2>How moderators make decisions</h2>
-<p>Moderators follow the same rules for all users, including friends, sponsors and other staff. Disagreement, criticism and popularity alone are never reasons to restrict an account. If a moderator is personally involved, they should step aside and refer the case for another review where possible.</p>
-<ol>
-<li><strong>Check the immediate risk.</strong> Credible threats, child-safety concerns, exposed personal information and suspected account compromise take priority. A temporary restriction can limit harm while a review is underway.</li>
-<li><strong>Check what happened.</strong> Reviewers look at the relevant content and context, the rule that might apply, and what the available evidence actually supports. Similar display names, a failed sign-in or several reports alone do not establish wrongdoing.</li>
-<li><strong>Choose a proportionate response.</strong> A minor issue may call for clarification, a correction or a warning. A serious or repeated violation may result in removal or account restrictions. Staff can close a case without taking action when the evidence does not support one.</li>
-<li><strong>Record the reason.</strong> Reviewers should record the rule, the evidence they checked and the action they took. Where appropriate, we explain the decision and how to ask for another review. The information we can share may be limited by other people's privacy or safety.</li>
-</ol>
-<h3>Who can see a report</h3>
-<p>Access depends on the staff member's role and what they need for the case. Staff should keep reports and evidence within the authorized review, avoid copying sensitive material into shared notes and report suspected misuse of moderation access. If your concern involves a moderator, explain what happened and include the case reference if you have one so that another authorized reviewer can look at it.</p>
-</section>
-<section class="card" id="report-types">
-<h2>What we review</h2>
-<h3>Public content, copyright and privacy</h3>
-<p>Report threats, harassment, unlawful content, impersonation or personal information shared without permission. Link to the exact page and explain the concern. For copyright notices, identify the original work and your authority to act. Leave out copies of harmful material and information that does not relate to the report. <a href="/report-illegal-content">Report illegal content or copyright infringement</a>.</p>
-<h3>Profiles, private messages and schools</h3>
-<p>Use the account or message report when available. An account ID or profile link helps distinguish similar names. For a chat report, give enough context to explain the issue without forwarding the conversation more widely. Send classroom concerns through the school workspace or an appropriate private reporting channel. Keep student records and grades out of public reports.</p>
-<h3>Suspected account compromise</h3>
-<p>A warning or failed sign-in may have an ordinary cause. Tell us what changed or what activity you did not recognize. If a compromise is confirmed, staff can pause access and make published work private. Recovery uses the verified email on the account and requires a different password. Existing two-factor checks still apply. The account holder can review their work before publishing it again. <a href="/account-recovery">Open account recovery</a>.</p>
-<h3>Verification, applications and requests</h3>
-<p>Creator recognition, professional verification and certification are different. A verified profession is based on reviewed work. Certification is based on reviewed qualification documents. Neither badge guarantees someone's future work or the outcome of a transaction. Staff may also review school applications, requests to feature work and supporting evidence for FIRST robotics awards. Send supporting documents through the designated application, where available.</p>
-<p>Feature requests, bug reports and website reviews help us improve the service. They do not automatically become disciplinary cases. You can describe a problem or give critical feedback without asking for someone to be restricted.</p>
-</section>
-<section class="card" id="appeals">
-<h2>Appeals, mistakes and repeated unfair reports</h2>
-<p>A mistaken report can be made in good faith. If a restriction was applied in error, an authorized reviewer can lift it once the underlying concern has been checked. Where possible, a different reviewer should consider a disputed decision. Explain which decision you are challenging and what context or evidence may have been missed. Include a case reference if you have one.</p>
-<p>When a review finds repeated unfair targeting, staff may apply safeguards to an account or a reviewed version of a portfolio. New concerns can still be reported and reviewed. If the work changes, staff can assess the new version on its own merits.</p>
-<a class="btn btn-surface" href="/ban-appeal">Appeal an account ban</a>
-</section>
-<section class="card" id="limits">
-<h2>Where coverage is partial</h2>
-<p>We monitor server performance and adjust capacity as the community grows. Exact resource limits, live usage and internal thresholds are available only to authorized staff. Keeping these details private reduces the risk of abuse.</p>
+<p>Nexovia Hub is open-source software, not a centrally operated hosting service. This page describes general security considerations for deployments; it is not evidence that a particular instance is configured, monitored or supported by the project maintainers.</p>
+<section class="card" id="operator">
+<h2>Responsibilities of an instance operator</h2>
 <ul>
-<li><strong>Uploads.</strong> We tested a malware check locally using harmless sample files. It is not active on the live service. File-type checks and text scanning cannot tell whether a file is safe. Only open files you expect from people you trust.</li>
-<li><strong>Scams and abuse.</strong> Reports and automated checks may miss new patterns or misunderstand ordinary activity. We cannot monitor every conversation or promise immediate action.</li>
-<li><strong>Connected services.</strong> Connections are limited to the features we offer and can be paused if there is a known incident. An external provider may have an outage or security problem before we hear about it.</li>
-<li><strong>Traffic and recovery.</strong> A large traffic spike or hosting outage can interrupt service. In an isolated exercise we restored a test database, sample media and an encrypted vault record together. We checked that a later deletion still applied and that old sessions stayed closed. Recovery of the live service and its storage still needs a separate rehearsal.</li>
-<li><strong>Privacy and public work.</strong> We provide a way to ask for account deletion or make a privacy request. We cannot remove copies other people saved outside the platform.</li>
+<li>Keep the application and its dependencies updated, protect configuration secrets and restrict administrative access.</li>
+<li>Use HTTPS for internet-facing deployments and configure trusted hosts, proxy settings and authentication integrations for your environment.</li>
+<li>Protect the database, uploaded media, backups and recovery keys. Test restoration and deletion procedures before relying on backups.</li>
+<li>Set up account recovery, email delivery, moderation, incident handling, privacy notices and data-retention rules for your users.</li>
+<li>Review external providers and integrations before enabling them. Their availability and privacy practices are outside this project's control.</li>
 </ul>
 </section>
-<section class="card" id="plans">
-<h2>What we plan to improve</h2>
-<ul>
-<li>Validate the scanner in its hosting environment before enabling it and widening upload access.</li>
-<li>Repeat recovery exercises with separate copies of hosted media and check that deletions are respected.</li>
-<li>Review traffic protection at the hosting edge and measure how the service behaves during bursts and outages.</li>
-<li>Build clearer notices for restrictions, faster ways to sort reports and a clearer path to appeal.</li>
-<li>Keep checking dependencies, access controls and connected services as features change. Review passkey sign-in and recovery options as device support changes.</li>
-</ul>
-<p>These are priorities for development. Availability will be announced after implementation and testing.</p>
+<section class="card" id="users">
+<h2>Guidance for users</h2>
+<p>Check who operates the instance and read its policies before creating an account or uploading work. Use a unique password, protect recovery codes and share only information you are authorized to publish. Public work may be copied by people who can view it.</p>
+<p>Use the instance's reporting tools for account or content concerns. Contact its operator for account access, moderation decisions, data requests and service availability.</p>
 </section>
-<section class="card" id="help">
-<h2>Get help or report a concern</h2>
-<p>If someone may have accessed your account, use account recovery. For a report, include the page link or account ID, what happened, and roughly when it happened. Leave out passwords, verification codes, payment details and unrelated personal information. If there is immediate danger, contact local emergency services.</p>
-<nav class="about-safety-links" aria-label="Help and policies">
-<a class="btn btn-surface" href="/account-recovery">{% include "shared/security_icon.html" %} Account recovery</a>
-<a class="btn btn-surface" href="/report-illegal-content">Report illegal content</a>
-<a class="btn btn-surface" href="/privacy-request">Privacy request</a>
-<a class="btn btn-surface" href="/policies">Read our policies</a>
+<section class="card" id="code">
+<h2>Reviewing the software</h2>
+<p>The source code includes application-level protections, but code review and automated checks cannot guarantee that every vulnerability is found or that an installation is secure. Configuration, infrastructure, extensions and operator practices also affect risk.</p>
+<p>For suspected vulnerabilities in the software, follow the responsible disclosure instructions in the repository's <code>SECURITY.md</code>. Do not include passwords, tokens, private user data or exploit details in public reports.</p>
+</section>
+<nav class="about-safety-links" aria-label="Security resources">
+<a class="btn btn-surface" href="/policies">Policies for this instance</a>
+<a class="btn btn-surface" href="/privacy-request">Submit a privacy request</a>
 </nav>
-</section>
 </article>
 {% endblock %}
