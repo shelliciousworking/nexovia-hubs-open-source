@@ -1,0 +1,1 @@
+"""Nexovia Hub application components."""

@@ -1,0 +1,54 @@
+{% extends "feature_page.html" %}{% macro token(action) %}<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="{{ action }}">{% endmacro %}
+{% macro pass_card(key, caption) %}
+{% set group,name,cents,personal,teams=plans[key] %}
+<section class="card plan-pass">
+  <small>{{ caption }}</small>
+  <h2>{{ name }}</h2>
+  {% include "plan_pass_art.html" %}
+  {% if caption=='Current plan' and billed_cents is not none %}{% set cents=billed_cents %}{% endif %}
+  {% if student and key=='pro' and caption=='Selected plan' %}{% set cents=student_cents %}<small>Verified student · 20% off</small>{% endif %}
+  <strong>€{{ '%.2f'|format(cents/100) }} <small>/ month</small></strong>
+  {% if key=='free' and not can_choose_basic %}<p>{{ verified_storage_gb }} GB shared between personal and owned team files</p>{% elif key in combined_plans %}<p>{{ storage_label(personal) }} shared across personal and team storage</p>{% else %}<p>{{ storage_label(personal) }} personal<br>{{ storage_label(teams) }} shared team storage</p>{% endif %}
+  <p>{{ '16 portfolios · 8 teams · storage for 2 teams' if key=='free' and can_choose_basic else 'Unlimited portfolios and teams' }}</p>
+</section>
+{% endmacro %}
+{% macro selected_actions(key) %}
+<details class="plan-benefits"><summary>{{ plans[key][1] }} plan details</summary>{% with selected=key %}{% include 'plan_details.html' %}{% endwith %}</details>
+{% if owner %}<p>Owner access is managed through Server management.</p>
+{% elif key==current %}<p>This is your current plan.</p>
+{% elif monthly %}<p>Manage your current subscription in Stripe before starting another plan.</p>
+{% elif current_period or scheduled %}<p>Start a new subscription after your paid access ends.</p>
+{% elif key in checkout_plans and key!='free' and not scheduled %}
+<form method="post" action="/membership/checkout">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="plan" value="{{ key }}">
+  <p>This subscription renews monthly until canceled. The first paid invoice activates the plan.</p>
+  <label><input type="checkbox" name="accept" value="1" required> I agree to monthly billing at the price shown until I cancel.</label>
+  <label><input type="checkbox" name="immediate" value="1" required> I expressly request that my plan start as soon as the first payment is confirmed, during any applicable withdrawal period.</label>
+  <small>Your statutory withdrawal rights still apply. You can leave this unchecked and return later without placing an order.</small>
+  <button class="btn btn-primary">Continue to Stripe checkout</button>
+</form>
+{% elif key!='free' %}<button class="btn btn-surface" disabled>Checkout unavailable</button>{% if not email or not email[0] %} <small>Verify your account email before purchasing.</small>{% endif %}
+{% else %}<p>Free starts when your current paid access ends.</p>{% endif %}
+{% endmacro %}
+{% block content %}{% if withdrawal %}<p role="status">Your withdrawal request was received. Keep this page and your receipt reference for your records.</p>{% endif %}{% if error %}<p role="alert">{{ error }}</p>{% endif %}<p>{{ name }}{% if not private_preview %} · <strong>{{ plans[current][1] }} plan</strong>{% endif %}{% if current!='free' %} · {{ 'Subscribed' if monthly else 'Paid access' }} · Supporter{% endif %}</p>
+<section class="card"><h2>Your per-file limits</h2>{% if owner %}<p>This is the Owner login’s allowance. <a href="/server-management#uploads">Adjust the Owner upload limit</a>.</p>{% else %}<p>{% if private_preview %}These are your current per-file limits.{% else %}These limits use your active {{ plans[current][1] }} plan and any individual override. Choosing a plan below previews its features.{% endif %}</p>{% endif %}{% if uploads.label %}<span class="badge">{{ uploads.label }}</span>{% endif %}{% if uploads.override_mb is not none %}<p>Owner override · {{ uploads.override_mb }} MB per file. This takes precedence over the plan allowance.</p>{% endif %}<p>{% for kind,cap in uploads.limits.items() %}{{ kind|capitalize }} {{ (cap|string ~ ' MB') if cap else 'disabled' }}{% if not loop.last %} · {% endif %}{% endfor %}</p></section>
+{% if not can_choose_basic and current=='free' %}<p><strong>Verified Creator storage</strong> · {{ verified_storage_gb }} GB shared between your personal files and the teams you own. Create unlimited portfolios and teams.</p>{% endif %}
+{% if not owner and not actor.startswith('reader_') %}<p><a class="btn btn-surface" href="/account/creator-verification">Creator verification</a></p>{% endif %}
+{% if not private_preview %}<form method="get"><label>Compare monthly plans<select name="plan">{% for group,items in plans.items()|groupby('1.0') %}<optgroup label="{{ group }}">{% for key,value in items if key!='basic' or can_choose_basic %}<option value="{{ key }}" {% if key==selected %}selected{% endif %}>{{ value[1] }}</option>{% endfor %}</optgroup>{% endfor %}</select></label><noscript><button class="btn btn-surface">Show plan</button></noscript></form>
+{% if current_period %}<p>Your {{plans[current][1]}} access runs through {{ day(current_period[3]) }} UTC.</p>{% endif %}{% if scheduled %}<p>Next paid plan: <strong>{{plans[scheduled[0]][1]}}</strong> starts {{day(scheduled[1])}} UTC.</p>{% endif %}
+{% if attention %}<aside class="card" role="status"><strong>Storage needs attention</strong><p>After the change to {{plans[attention.plan][1]}} on {{day(attention.effective)}} UTC, your personal usage is {{(attention.personal/1000000)|round(1)}} MB with {{(attention.personal_limit/1000000)|round|int}} MB allowed. Team storage is {{(attention.team/1000000)|round(1)}} MB with {{(attention.team_limit/1000000)|round|int}} MB allowed.</p><p>Export or reduce your usage within 30 days, by {{day(attention.review_at)}} UTC. Upload limits apply at the plan change. Existing files are retained for review.</p></aside>{% endif %}
+<div class="plan-comparison">
+  {{ pass_card(current,'Current plan') }}
+  <div><div id="selected-plan" role="button" tabindex="0" aria-label="Selected plan. Choose next plan" aria-live="polite">{{ pass_card(selected,'Selected plan') }}</div><small>Tap the card or swipe to compare plans.</small></div>
+</div>
+<p>Verified students save 20% on a new Pro subscription and pay €{{ '%.2f'|format(student_cents/100) }} per month, including tax. <a href="/?support=student">Contact support to confirm eligibility</a> before starting checkout.</p><p class="plan-price-note">Prices include applicable taxes. Monthly subscriptions renew until canceled. Previously purchased prepaid access runs through its stated end date. The listed allowances are the minimum for your paid period. {% if growth %}A confirmed World payment upgraded storage for all plans.{% else %}The first confirmed World payment will increase storage for every plan.{% endif %}</p>
+
+<div id="selected-plan-actions">{{ selected_actions(selected) }}</div>
+{% for key in plans if key!='basic' or can_choose_basic %}<template data-plan="{{ key }}">{{ pass_card(key,'Selected plan') }}<div>{{ selected_actions(key) }}</div></template>{% endfor %}
+<script src="/assets/plan-comparison.js" defer></script>{% endif %}
+{% if monthly %}<form method="post" action="/membership/billing"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-surface">Manage or cancel your existing subscription in Stripe</button></form>{% endif %}
+{% for ref,plan,paid,status in rows %}<article class="card"><strong>{{ plans[plan][1] }} payment</strong><small> {{ ref }}</small>{% if status %}<p>Refund {{ status }}</p>{% elif now-paid<=window %}<form method="post">{{ token('refund') }}<input type="hidden" name="ref" value="{{ ref }}"><button class="btn btn-surface">Request a refund</button></form>{% endif %}{% if not status and now-paid<=14*86400 %}<details><summary>Withdraw from this purchase</summary><form method="post">{{ token('withdraw') }}<input type="hidden" name="ref" value="{{ ref }}"><button class="btn btn-surface">Confirm withdrawal request</button></form></details>{% endif %}</article>{% endfor %}
+{% if owner %}{% if not private_preview %}<details class="card"><summary>Student Pro eligibility</summary><form method="post">{{ token('student-rate') }}<label>Eligible account ID<input name="target" required></label><label><input type="checkbox" name="eligible" value="1"> Student status verified for new Pro subscriptions</label><button class="btn btn-surface">Save eligibility</button></form></details><details class="card" id="payment-record" open><summary>Record verified monthly payment</summary><form method="post">{{ token('record') }}<label>Account ID<input name="target" required></label><label>Paid plan<select name="plan">{% for key in plans if key!='free' %}<option value="{{ key }}">{{ plans[key][1] }}</option>{% endfor %}</select></label>
+<label>Provider payment reference<input name="ref" required></label><label>Payment received (UTC)<input type="datetime-local" name="paid" required></label><label>Paid through (UTC)<input type="datetime-local" name="expires" required></label><button class="btn btn-primary">Confirm verified payment</button></form></details>{% endif %}<section class="card" id="refund-requests"><h2>Refund requests</h2>{% for ref,kid,plan in review %}<form method="post">{{ token('resolve') }}<strong>{{ plan }} · {{ kid }} · {{ ref }}</strong><input type="hidden" name="ref" value="{{ ref }}"><button name="decision" value="refunded" class="btn btn-primary">Confirm provider issued refund</button><button name="decision" value="declined" class="btn btn-surface">Decline request</button></form>{% else %}Nothing added yet.{% endfor %}</section>
+{% else %}<p>{% if google_signin_available %}<a class="btn btn-surface" href="/account/google-sign-in">{% include "shared/security_icon.html" %} Google sign-in</a> {% endif %}<a class="btn btn-danger" href="/account-deletion">Issue an account deletion</a></p><section class="card" id="verified-email"><h2>Account email</h2><p>{{ 'Verified email on file' if email and email[0] else 'No verified email added' }}</p><a class="btn btn-surface" href="/account-settings?section=email">{{ 'Change email address' if email and email[0] else 'Add email address' }}</a></section><details class="card"><summary>Display name</summary><p><a href="/age-safety">Age &amp; guardian settings</a></p><form method="post">{{ token('rename') }}<label>Display name<input name="name" value="{{ name }}" maxlength="32" required></label><small>{{ ('Cooldown until '+cooldown) if cooldown else (remaining|string+' name changes available in 14 days') }}</small><button class="btn btn-surface" {% if cooldown %}disabled{% endif %}>Update display name</button></form>
+ </details>{% endif %}{% endblock %}

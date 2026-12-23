@@ -1,0 +1,35 @@
+{% extends "feature_page.html" %}{% block content %}
+<div class="account-panel">
+  {% with creator_tab='apply' %}{% include 'accounts/creator_tabs.html' %}{% endwith %}
+  {% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}
+  {% if sent %}
+  <section class="card">
+    <h2>Application pending</h2>
+    <p>Your email is verified. Moderation will review your application. If approved, check your inbox for the activation key and a link to create your creator account. Keep both private.</p>
+    <a class="btn btn-surface" href="/create-account">Create an account with an activation key</a>
+  </section>
+  {% elif not accepted %}
+    <p>Review the terms before applying. You’ll come back here to enter your contact email.</p>
+    <a class="btn btn-primary" href="/platform-policy">Review platform terms</a>
+  {% elif verify %}
+    <form method="post" class="card account-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <p>Check your inbox and enter the eight-digit code we sent. Keep the code private. Your application goes to moderation after you verify your email.</p>
+      <label>Email verification code<input name="code" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code" required></label>
+      <button class="btn btn-primary" name="action" value="verify">Verify email and submit</button>
+    </form>
+    <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-surface" name="action" value="restart">Use another email or resend</button></form>
+  {% else %}
+    <form method="post" class="card account-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Contact email<input type="email" name="email" maxlength="254" autocomplete="email" value="{{ request.form.get('email','') }}" required></label>
+      <small>Your email is private. We use it to verify your request and contact you about the outcome.</small>
+      <label>Why would you like a creator account?<textarea name="note" rows="4" maxlength="1500" required>{{ request.form.get('note','') }}</textarea></label>
+      <label>Link to your work or media (optional)<input type="url" name="media" maxlength="500" placeholder="https://" value="{{ request.form.get('media','') }}"></label>
+      <div hidden><label>Leave blank<input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <label><input type="checkbox" name="human" value="1" required> I am applying for myself and can open this email inbox.</label>
+      <button class="btn btn-primary" name="action" value="apply">Send verification email</button>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

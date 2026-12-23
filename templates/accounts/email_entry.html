@@ -1,0 +1,24 @@
+{% extends "feature_page.html" %}
+{% set title = "Email confirmation" %}
+{% block metadata %}<meta name="robots" content="noindex,nofollow">{% endblock %}
+{% block content %}
+<div class="account-panel">
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  {% if pending %}
+    <form method="post" class="card account-form">
+      <p role="status">If this address is eligible, check your inbox and spam folder. Use the code in this browser within 10 minutes. Never share it.</p>
+      <input type="hidden" name="csrf" value="{{ token }}">
+      <label>Eight-digit code<input name="code" required inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code"></label>
+      <button class="btn btn-primary" type="submit">Continue</button>
+    </form>
+    <details class="card"><summary>Didn't get an email?</summary><p>Wait at least 90 seconds before requesting another code. For security, repeated requests are limited.</p>
+  {% endif %}
+  <form method="post" class="card account-form">
+    <input type="hidden" name="csrf" value="{{ token }}">
+    <label>Email address<input name="username" type="email" required maxlength="254" autocomplete="email"></label>
+    <button class="btn btn-primary" name="action" value="send">Send confirmation code</button>
+  </form>
+  {% if pending %}</details>{% endif %}
+  <a class="btn btn-surface" href="/sign-in">Back to sign-in</a>
+</div>
+{% endblock %}

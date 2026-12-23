@@ -1,0 +1,11 @@
+{% extends "feature_page.html" %}
+{% set title='Service status' %}
+{% block metadata %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<section class="card"{% if traffic_pause %} data-traffic-outage{% endif %}{% if traffic_retry %} data-traffic-retry{% endif %}>
+  {% if not online %}<h2>Nexovia Hub is temporarily unavailable</h2>{% endif %}
+  <p>{{ message }}</p>
+  {% if funding and not private_preview %}<a class="btn btn-primary" href="/donate">Consider supporting Nexovia Hub</a>{% endif %}
+  {% if not online %}<a class="btn btn-surface" href="/status">Check service status</a>{% endif %}
+</section>
+{% endblock %}

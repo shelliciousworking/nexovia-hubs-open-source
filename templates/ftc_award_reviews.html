@@ -1,0 +1,40 @@
+{% extends "feature_page.html" %}
+{% block content %}
+{% if private_contact %}
+<article class="card"><h2>Private verification contact</h2>
+<p>Use only to check team authority. Do not copy into public notes. Confirm with an independent official source.</p>
+<p>Email · {{ private_contact[0] }}</p>
+{% if private_contact[1] %}<p>Discord · {{ private_contact[1] }}</p>{% endif %}
+<a class="btn btn-surface" href="/management/ftc-awards">Back to FIRST reviews</a></article>
+{% else %}
+<p>Check the team number, award and reported number of wins against the evidence before approving.</p>
+{% for row in rows %}
+{% set contact=row[2].startswith('contact:') %}
+<article class="card">
+{% set maker=row[2].startswith('maker:') %}
+{% if maker %}
+<h2>{{ row[2].split(':')[1] }} #{{ row[2].split(':')[2] }} · Team maker</h2>
+<p>Portfolio {{ row[1] }}. Check program registration and independently confirm that the original creator represents the team. Approval gives one combined 2 GB pool and team membership badges. It does not verify age. Decline if unsure.</p>
+<a href="{{ row[5].split('\n')[0] }}" rel="noreferrer noopener" target="_blank">Check team evidence</a>
+{% if '\n' in row[5] %}
+<form method="post"><input type="hidden" name="csrf" value="{{ token }}"><input type="hidden" name="id" value="{{ row[0] }}">
+<button class="btn btn-surface" name="action" value="review-contact">View private contact</button></form>
+{% endif %}
+{% elif contact %}<h2>FTC team #{{ row[2].split(':')[1] }} · Contact request</h2>
+<p>Portfolio {{ row[1] }}. Independently confirm the creator represents the team through a coach or official channel. Check the URL goes directly to a team contact form, without personal information or redirects. Decline if unsure.</p>
+<p><a href="{{ row[5] }}" rel="noreferrer noopener" target="_blank">Inspect team page</a> · <a href="https://ftc-events.firstinspires.org/team/{{ row[2].split(':')[1] }}" rel="noreferrer noopener" target="_blank">Check registration</a></p>
+{% else %}
+  <h2>{{ row[3] }} × {{ row[4] }}</h2>
+  <p>{{ row[2].split(':')[0] if ':' in row[2] else 'FTC' }} team {{ row[2].split(':')[-1] }} · Portfolio {{ row[1] }}</p>
+  <p><a href="{{ row[5] }}" rel="noreferrer noopener" target="_blank">Open the submitted evidence</a> · <a href="{% if row[2].startswith('FRC:') %}https://frc-events.firstinspires.org/team/{{ row[2][4:] }}{% elif row[2].startswith('FLL:') %}https://www.firstinspires.org/programs/fll/{% else %}https://ftc-events.firstinspires.org/team/{{ row[2] }}{% endif %}">Check program records</a></p>
+  {% endif %}<form method="post">
+    <input type="hidden" name="csrf" value="{{ token }}"><input type="hidden" name="id" value="{{ row[0] }}">
+    {% if maker %}<label><input type="checkbox" name="confirmed" value="1"> I confirmed the original team maker and registration.</label>{% elif contact %}<label><input type="checkbox" name="confirmed" value="1"> I verified the registration, representative and team contact page.</label>{% endif %}
+    <button class="btn btn-primary" name="action" value="approved">{{ 'Approve team maker' if maker else 'Approve team contact' if contact else 'Approve award count' }}</button>
+    <button class="btn btn-surface" name="action" value="declined">Decline</button>
+  </form>
+</article>
+{% else %}<p>No FIRST team or award requests are waiting for review.</p>{% endfor %}
+<p><a class="btn btn-surface" href="/management/security">Back to security review</a></p>
+{% endif %}
+{% endblock %}

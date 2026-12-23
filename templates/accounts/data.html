@@ -1,0 +1,37 @@
+{% extends "feature_page.html" %}
+{% block content %}
+{% macro fields(action) %}<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="{{ action }}">{% endmacro %}
+<section class="card">
+<h2>Your personal copy</h2>
+{% if landing %}
+<p>First sign in to your account in this browser. Then continue here to request your email code. Never share this link.</p>
+<a href="/sign-in" target="_blank" rel="noopener noreferrer" class="btn btn-surface">Sign in</a>
+<a id="open-export" class="btn btn-primary" hidden>Continue to my request</a>
+{% else %}
+<p>Your ZIP includes personal account details, your own messages, individual portfolios and private uploads. It excludes credentials, confidential records, team files and other people's private information. Store the downloaded copy securely.</p>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if manual %}
+<p>Self-service requires an individual account with a password, a verified email address and <a href="/two-factor">two-factor authentication</a>. Business and school requests receive a separate review.</p>
+{% elif code %}
+<form method="post">{{ fields('download') }}
+<label>Email code<input class="input" type="text" name="code" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" autocomplete="one-time-code" required></label>
+<p>Use the most recent code within 10 minutes.</p>
+<label><input name="confirm" type="checkbox" value="yes" required> Yes, I requested this copy myself and I am using a private device.</label>
+<button class="btn btn-primary" type="submit">Download ZIP</button>
+</form>
+{% elif sent %}
+<p>Open the link in your email in this browser to request your one-time code. Sign in before opening the link.</p>
+<form method="post" id="export-code" hidden>{{ fields('code') }}<input type="hidden" name="proof"><button class="btn btn-primary">Email me a code</button></form>
+{% elif ready %}<p role="status">Request received. We will email a link after {{ ready }}. It expires 24 hours after that time.</p>
+{% else %}
+<p>We email a link after an eight-hour security delay. It will be valid for the next 24 hours. Open it while signed in, then request a separate code. You can cancel here.</p>
+<form method="post">{{ fields('request') }}
+<label>Current password<input class="input" type="password" name="password" autocomplete="current-password" maxlength="128" required></label>
+<label>Fresh authenticator code<input class="input" type="text" name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+<button class="btn btn-primary">Request my copy</button></form>
+{% endif %}
+{% if ready or code %}<form method="post">{{ fields('cancel') }}<button class="btn btn-surface">Cancel request</button></form>{% endif %}
+{% endif %}
+</section>
+<p>For a full personal data access request, additional records, missing files or help without signing in, <a href="/privacy-request">contact the privacy team</a>.</p>
+{% endblock %}

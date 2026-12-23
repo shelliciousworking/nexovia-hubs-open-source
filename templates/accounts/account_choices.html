@@ -1,0 +1,5 @@
+<nav class="account-choices" aria-label="Account options">
+  {% for key,label,href in [('creator','User login','/sign-in'),('create','Account creation','/create-account'),('sso','Single sign-on','/sign-in/providers'),('school','School','/schools/login')] %}
+  <a href="{{ href }}{% if request.args.get('portfolio') and key in ('creator','create') %}?{{ {'portfolio':request.args.get('portfolio')}|urlencode }}{% endif %}"{% if account_choice==key %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>

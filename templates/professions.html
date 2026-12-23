@@ -1,0 +1,20 @@
+{% extends "feature_page.html" %}{% from 'shared/profession_picker.html' import profession_picker %}{% block content %}
+{% if creator_request %}<nav class="account-choices" aria-label="Verification options"><a href="/account/creator-verification">Creator verification</a><a href="/professions" aria-current="page">Profession or certificate</a></nav>{% endif %}
+<p>Choose up to six professions. You decide which labels appear on your profile and seller listings. You can hide a label at any time.</p>
+{% macro sharing() %}<label><input type="checkbox" name="share" value="1" required> I agree to show this profession and its review status publicly.</label>{% endmacro %}
+{% for key,status,shared,updated,submitted in rows %}
+<article class="card"><h2>{{ label(key) }}</h2>
+<p>{{ {'verified':('Certificate checked' if methods[key]=='certificate' else 'Work verified'),'pending':'Awaiting review','declined':'Review declined','claimed':'Self-declared'}[status] }} · {{ 'Public label' if shared else 'Hidden label' }}{% if status in ('verified','declined') %} · Reviewed {{ date(updated) }} UTC{% endif %}</p>
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="profession" value="{{ key }}">
+{% if shared %}<button class="btn btn-surface" name="action" value="hide">Hide public label</button>
+{% else %}{{ sharing() }}<button class="btn btn-surface" name="action" value="share">Show on my profile</button>{% endif %}
+{% if status=='claimed' and not submitted %}<button class="btn btn-surface" formnovalidate name="action" value="remove">Remove profession</button>{% endif %}</form>
+{% if status in ('claimed','declined') %}<form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="profession" value="{{ key }}">
+<fieldset><legend>How would you like to verify your profession?</legend><label><input type="radio" name="method" value="work" checked> Work samples</label><p>Show something you made. A hobby project counts.</p><label><input type="radio" name="method" value="certificate"> Certificate</label><p>Attach a document from the school or organisation that awarded your qualification. Include the issuer and a way for staff to check it.</p></fieldset>
+<label>Link or description of your work<textarea name="evidence" maxlength="500"></textarea></label>
+<label>Supporting document (required for a certificate)<input type="file" name="document" accept=".txt,.docx"></label>
+<details><summary>File limits and privacy</summary><p>Send a reference or a short text document. Use DOCX or TXT, up to 256 KB and 4,000 characters. Leave out ID documents, addresses and client secrets. Staff see the text only. We discard it after review.</p></details>
+<p>You can send one request every 24 hours across all professions. Once sent, it stays in the review queue even if you hide the label.</p>
+<button class="btn btn-primary" name="action" value="request">Submit for review</button></form>{% endif %}</article>{% endfor %}
+{% if rows|length < 6 %}<form class="card" method="post"><input type="hidden" name="csrf" value="{{ csrf }}">{{ profession_picker('profile-profession',groups,options,rows) }}<label for="other-profession">Profession name if you choose Other</label><input id="other-profession" name="other_name" maxlength="48" autocomplete="off"><small>Use a job title only. Leave out personal names and contact details.</small>{{ sharing() }}<button class="btn btn-primary" name="action" value="add">Add and share</button> <button class="btn btn-surface" formnovalidate name="action" value="add_private">Add privately</button></form>{% endif %}
+{% endblock %}

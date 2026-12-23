@@ -1,0 +1,9 @@
+{% macro form(action='',operation='',upload=false) %}<form method="post" {% if action %}action="{{ action }}"{% endif %} {% if upload %}enctype="multipart/form-data"{% endif %}><input type="hidden" name="csrf" value="{{ school_csrf() }}">{% if operation %}<input type="hidden" name="action" value="{{ operation }}">{% endif %}{{ caller() }}</form>{% endmacro %}
+{% macro hidden(name,value) %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endmacro %}
+{% macro quota_input(label,amount='') %}
+<label>{{ label }}<input name="quota" type="text" inputmode="decimal" maxlength="17" value="{{ amount }}" required></label>
+<label>Storage unit<select name="quota_unit"><option>MB</option><option>GB</option><option>TB</option><option>PB</option></select></label>
+{% endmacro %}
+{% macro terms() %}<label><input type="checkbox" name="terms" value="{{ school_policy }}" required> I agree to the <a target="_blank" rel="noopener" href="/platform-policy">platform terms and privacy notice</a>.</label>{% endmacro %}
+{% macro credentials() %}<label>Display name<input name="name" maxlength="48" autocomplete="nickname" required></label><label>School username<input name="username" minlength="3" maxlength="40" pattern="[a-zA-Z0-9._\-]+" autocomplete="username" required></label><label>Password<input type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password" required></label>{% endmacro %}
+{% macro document(required=false,upload_limit=8,video=false) %}<label>{{ 'Word, Excel or MP4 video' if video else 'Word or Excel document' }}<input type="file" name="document" accept=".docx,.xlsx{% if video %},.mp4{% endif %}" {% if required %}required{% endif %}></label><small>Up to {{ upload_limit }} MiB. Embed images inside the document. Remove macros and external links.</small>{% endmacro %}

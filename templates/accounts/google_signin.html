@@ -1,0 +1,32 @@
+{% extends "feature_page.html" %}
+{% block content %}
+{% if returning %}
+{% if code %}
+<form method="post" class="card account-form" action="/sign-in/google/finish">
+    <input type="hidden" name="code" value="{{ code }}">
+    <input type="hidden" name="state" value="{{ state }}">
+    <button class="btn btn-primary">Finish Google sign-in</button>
+</form>
+{% else %}<p>Google sign-in did not finish. <a href="/sign-in/providers">Go back to Single sign-on</a>.</p>{% endif %}
+{% elif authorization_url %}
+<p>Google will confirm you control the selected account. You'll return to Nexovia Hub to continue.</p>
+<a class="btn btn-primary" href="{{ authorization_url }}">Continue to Google</a>
+{% else %}
+<p>Connect your Google account to sign in to this creator account. Google shares your account identifier and email information. If Google can confirm you control the address, we can use it to fill an empty private contact email. Any email already on your Nexovia account stays in place. Nexovia account access and required two-factor checks still apply.</p>
+<p><a href="/privacy-policy">Read our privacy policy</a></p>
+{% if request.args.get("retry")=="1" %}<p role="alert">Google did not finish connecting. Your Nexovia account is ready. Try connecting again or go to your workspace.</p>{% endif %}
+{% if updated %}<p role="status">Google is connected. If your contact email is still blank, you can verify it in your account settings.</p>{% endif %}
+{% if active %}<p>Google sign-in is connected.</p>{% elif linked %}<p>Reconnect Google after a password change to use it again.</p>{% endif %}
+{% if needs_password %}
+<p>Set a Nexovia password in <strong>Account &amp; security → Change login details</strong>, then return here to connect Google.</p>
+{% elif configured or linked %}
+<form method="post" class="card account-form">
+    <input type="hidden" name="csrf" value="{{ token }}">
+    <label>Current Nexovia password<input type="password" name="password" maxlength="128" required autocomplete="current-password"></label>
+    {% if configured and not active %}<button class="btn btn-primary" name="action" value="link">Continue with Google</button>{% endif %}
+    {% if linked %}<button class="btn btn-surface" name="action" value="unlink">Disconnect Google</button>{% endif %}
+</form>
+{% else %}<p>Google sign-in is currently unavailable.</p>{% endif %}
+<p><a href="/collaborator">Back to your workspace</a>. You can finish linking Google later in Account &amp; security.</p>
+{% endif %}
+{% endblock %}

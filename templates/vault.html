@@ -1,0 +1,116 @@
+{% extends "feature_page.html" %}
+{% block metadata %}<meta name="robots" content="noindex,nofollow">{% endblock %}
+{% macro fields(action) %}
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="action" value="{{ action }}">
+{% endmacro %}
+{% macro code() %}
+<label>Email code<input type="text" name="code" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" autocomplete="one-time-code" required></label>
+{% endmacro %}
+{% block content %}
+<p><a class="btn btn-surface" href="{{ '/schools/' if school else '/server-management' }}">← Back to {{ 'school' if school else 'server management' }}</a></p>
+<section class="card">
+<h2>{{ 'School records' if school else 'Source code and company records' }}</h2>
+<p>{% if school %}Only current administrators of your school can access these records. Keep ordinary assignments and resources in the classroom.{% else %}This space is for the site owner. School records stay in each school’s own workspace.{% endif %}</p>
+<p>Choose a UTF-8 text file up to 256 KiB. We keep the contents without the file name. Keep a separate secure copy and note the reference after uploading. Do not upload credentials or recovery keys.</p>
+<form method="post" enctype="multipart/form-data">
+{{ fields('store') }}
+{% if school %}<input type="hidden" name="category" value="school">{% else %}
+<label>Type<select name="category"><option value="source">Source code</option><option value="company">Company information</option></select></label>
+{% endif %}
+<label>Confidential file<input type="file" name="document" required></label>
+<button class="btn btn-primary" type="submit">Store file</button>
+</form>
+<details>
+<summary class="btn btn-surface">Store an offline-encrypted file</summary>
+<p>Use the trusted offline tool on your own computer. Start with a UTF-8 text file up to 190 KiB. Choose the intended recipient’s public key and copy this workspace code into the tool.</p>
+<p>Workspace code <code style="overflow-wrap:anywhere">{{ workspace }}</code></p>
+<p>Upload only the .nvx file. Keep the receipt and a backup of the private key separately. Never enter your offline passphrase here. The email check releases the encrypted file. We cannot recover a lost offline key or inspect the contents.</p>
+<form method="post" enctype="multipart/form-data">
+{{ fields('sealed-store') }}
+{% if school %}<input type="hidden" name="category" value="school">{% else %}
+<label>Type<select name="category"><option value="source">Source code</option><option value="company">Company information</option></select></label>
+{% endif %}
+<label>Encrypted file<input type="file" name="document" accept=".nvx" required></label>
+<button class="btn btn-primary" type="submit">Store encrypted file</button>
+</form>
+</details>
+</section>
+<section class="card">
+<h2>Stored records</h2>
+<p>Choose an action and request a code at your verified email address. Return here in the same session and refresh to enter it. {% if school %}Enter your code within 5 minutes of dispatch. Delivery to your inbox may take time. If the code expires, refresh and request another. A confirmed download can finish after the deadline.{% else %}Codes expire 20 minutes after your request.{% endif %} An incorrect code locks that record for one hour. The site owner receives security notifications without the file contents.</p>
+{% if school %}<p>School administrators can request a download or hide one file for review without site owner approval. Each code works once for the selected action, file and signed-in session. It cannot open offline encryption. Keep the code private.</p>{% endif %}
+<a class="btn btn-surface" href="{{ request.path }}">Refresh status</a>
+{% for record, status in records %}
+<article>
+<h3>{{ {'school':'School','company':'Company','source':'Source code'}[record.split(':')[0]] }} · {{ record.split(':')[1][:12] }}</h3>
+{% if status in ('pending','locked') %}
+<p>{{ 'Temporarily locked' if status=='locked' else 'Confirmation pending' }}</p>
+{% elif status in ('download','delete') %}
+{% if record in deadlines %}<p>Confirm before <strong>{{ deadlines[record] }}</strong>.</p>{% endif %}
+<form method="post">{{ fields('confirm-delete' if school and status=='delete' else 'confirm') }}
+<input type="hidden" name="record" value="{{ record }}">
+{% if status=='delete' %}<p role="alert">This hides the file from the workspace and blocks downloads. The encrypted copy still counts towards storage. Keep your reference for the review.</p>
+{% if school %}<label><input type="checkbox" name="ack" value="delete" required> I understand this hides the file and requests a retention review. It does not erase the file.</label>{% endif %}{% endif %}
+{{ code() }}<button class="btn btn-primary" type="submit">{{ 'Hide and request review' if status=='delete' else 'Download file' }}</button>
+</form>
+{% else %}
+<form method="post">{{ fields('request') }}
+<input type="hidden" name="record" value="{{ record }}">
+<label>Action<select name="purpose"><option value="download">Download</option><option value="delete">Hide and request review</option></select></label>
+<button class="btn btn-surface" type="submit">Email confirmation code</button>
+</form>
+{% endif %}
+</article>
+{% else %}<p>No stored files.</p>{% endfor %}
+</section>
+{% if not school %}
+<details class="card"><summary>Retention reviews ({{ cases|length }})</summary>
+<p>Review hidden files promptly. They cannot be downloaded here. Check the original file reference against the written decision and record your decision in your secure register. A hold runs through the selected UTC date and can only be extended. Its expiry never deletes the file.</p>
+<p>Only erase when permitted. Verify the competent authority and its written approval independently. This form does not verify government documents. Use a case reference without personal details. Keep the written evidence separately. Existing backups and downloaded copies are separate.</p>
+{% for item in cases %}
+<details class="card">
+<summary>{{ 'School' if item.school else 'Owner' }} · {{ item.reference }} · hidden {{ item.since }}</summary>
+{% if item.through %}<p>Retain through {{ item.through }} UTC</p>{% endif %}
+<form method="post" autocomplete="off">{{ fields('hold') }}
+<input type="hidden" name="case" value="{{ item.id }}">
+<label>Retain through (UTC)<input type="date" name="through" required></label>
+<label>Owner password<input type="password" name="password" maxlength="1024" required></label>
+<label>Fresh authenticator code<input name="authenticator" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+<button class="btn btn-surface" type="submit">Set or extend hold</button>
+</form>
+{% if item.state in ('ready','issued') %}
+<form method="post" autocomplete="off">{{ fields('purge-confirm' if item.state=='issued' else 'purge-request') }}
+<input type="hidden" name="case" value="{{ item.id }}">
+<label>Written approval reference<input name="reference" minlength="4" maxlength="80" required></label>
+<label><input type="checkbox" name="ack" value="authorised" required> I checked the written authorisation for {{ item.reference }} and no retention requirement prevents erasure.</label>
+{% if item.state=='issued' %}
+<p role="alert">This permanently erases the live copy. Repeat the same approval reference and confirm within five minutes of your request.</p>
+<label>Owner password<input type="password" name="password" maxlength="1024" required></label>
+<label>Fresh authenticator code<input name="authenticator" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+{{ code() }}
+<button class="btn btn-danger" type="submit">Permanently erase live copy</button>
+{% else %}<button class="btn btn-surface" type="submit">Request erasure code by email</button>{% endif %}
+</form>
+{% else %}<p>Erasure unavailable · {{ item.state }}</p>{% endif %}
+</details>
+{% else %}<p>No hidden files awaiting review.</p>{% endfor %}
+</details>
+<details class="card"><summary>Processing interval · {{ minutes }} min</summary>
+<p>Sets how often new files switch to a new wrapping key. Each file also has its own encryption key. Existing files are unchanged.</p>
+{% if tuning %}
+<form method="post" autocomplete="off">{{ fields('apply') }}
+<input type="hidden" name="minutes" value="{{ tuning }}">
+<label>Current owner password<input type="password" name="password" maxlength="1024" autocomplete="current-password" required></label>
+<label>Fresh authenticator code<input type="text" name="authenticator" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+{{ code() }}<button class="btn btn-primary" type="submit">Confirm {{ tuning }} minutes</button>
+</form>
+{% else %}
+<form method="post">{{ fields('settings') }}
+<label>New interval<select name="minutes">{% for value in intervals %}<option value="{{ value }}"{% if minutes==value %} selected{% endif %}>{{ value }} minutes</option>{% endfor %}</select></label>
+<p>Confirm within five minutes with your password, a fresh authenticator code and the email code.</p>
+<button class="btn btn-surface" type="submit">Request change</button></form>
+{% endif %}
+</details>
+{% endif %}
+{% endblock %}

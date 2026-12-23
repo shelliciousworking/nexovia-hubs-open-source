@@ -1,0 +1,22 @@
+{% extends "feature_page.html" %}
+{% block content %}
+<nav class="account-choices" aria-label="Verification options"><a href="/account/creator-verification" aria-current="page">Creator</a><a href="/professions">Profession or certificate</a></nav>
+<section class="card">
+<h2>{{ 'Your Verified Creator benefits' if verified else 'What approval unlocks' }}</h2>
+<ul>
+<li>Create unlimited portfolios and teams, and join as many teams as you need.</li>
+<li>On Free, share {{ storage_gb }} GB between your personal files and the teams you own, with no limit on how many of those teams use the pool.</li>
+</ul>
+</section>
+{% if verified %}<p role="status">Your account is a Verified Creator.</p>
+{% elif pending %}<p role="status">Your creator verification request is waiting for review.</p>
+{% else %}
+{% if state and state[0]=='declined' and state[1] %}<p>{{ state[1] }}</p>{% endif %}
+<p>Tell us what you create and where we can review your work. Creator verification is separate from verifying a profession or a certificate.</p>
+<form class="card account-form" method="post">
+<input type="hidden" name="csrf" value="{{ token }}">
+<label>About your work, with a public link if available<textarea name="evidence" minlength="10" maxlength="1000" required></textarea></label>
+<small>Keep identification documents, addresses and account credentials out of this form.</small>
+<button class="btn btn-primary">Request creator verification</button></form>
+{% endif %}
+{% endblock %}

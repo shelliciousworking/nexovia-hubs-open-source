@@ -1,0 +1,16 @@
+data/
+.venv/
+__pycache__/
+.env
+
+*.sqlite3
+*.sqlite3-*
+*.db
+portfolio-backup-*.zip
+.env.*
+Backup Codes
+[Bb]ackup[-_ ][Cc]odes*
+[Rr]ecovery[-_ ][Cc]odes*
+*.pem
+*.key
+*.dpapi

@@ -1,0 +1,46 @@
+{% extends "feature_page.html" %}
+{% macro control(action, target='') %}<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="{{ action }}">{% if target %}<input type="hidden" name="target" value="{{ target }}">{% endif %}{% endmacro %}
+{% block metadata %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+{% if not owner %}<p><a class="btn btn-surface" href="{{ back_url }}">Back to my account</a></p>
+<p>Age status · <strong>{{ age_label }}</strong></p>
+{% if not account or not account[0] %}<form method="post">{{ control('declare-minor') }}<button class="btn age-minor-action">Mark my account as under 18</button></form>{% endif %}
+<details class="card"{% if not birthday %} open{% endif %}><summary>My birthday{% if birthday %} · saved{% endif %}</summary><p>Your birthday is private. People adding you can see your age group. An under-18 date turns on under-18 status. Adult access requires independent review.</p><form method="post">{{ control('birthday') }}<label>Date of birth<input name="birthday" type="date" autocomplete="bday" min="1900-01-01" max="{{ today }}" value="{{ birthday }}" required></label><button class="btn btn-primary">Save birthday</button></form>{% if birthday %}<form method="post">{{ control('clear-birthday') }}<button class="btn btn-surface">Remove birthday</button></form>{% endif %}</details>
+{% if not reader and account and (account[0] or guardian_link or account[3]) %}<section class="card"><h2>Parental controls</h2>
+<p>{{ 'Parental controls are connected.' if guardian_active or account[3] else 'Invitation sent. Your parent or guardian needs to confirm their email.' if guardian_link else 'Invite your parent or guardian using the email you entered when you made this account.' if guardian_signup else 'This account has no guardian email from signup. Contact support if you need help.' }}</p>
+{% if account[5] %}<p>New friend requests and direct messages are paused.</p>{% endif %}
+{% if account[6] %}<p>New public portfolio publishing is paused.</p>{% endif %}
+{% if guardian_signup and not guardian_link and not account[3] and account[0] %}<form method="post" action="/account/guardian" class="account-form">{{ control('invite') }}<label>Parent or guardian email<input name="email" type="email" maxlength="254" required></label><button class="btn btn-primary">Send parent invitation</button></form>{% endif %}
+{% if guardian_link or account[3] %}{% if can_remove_guardian %}<form method="post" action="/account/guardian">{{ control('remove') }}<button class="btn btn-surface">Remove parental controls</button></form><small>This changes parental controls only. It does not grant verified adult status.</small>{% else %}<small>You can remove parental controls from this page when your saved date of birth shows you are 18. Contact support if you need help changing guardians.</small>{% endif %}{% endif %}
+</section>{% endif %}
+{% if account and account[2] %}{% if not reader %}<p><a href="/sensitive-posts">Open sensitive posts</a></p>{% endif %}{% else %}
+<section class="card"><h2>Request 18+ review</h2><p>Anyone can ask about access for personal, school or work use. Only adults confirmed outside Nexovia Hub can use 18+ features. Keep identification documents out of Nexovia Hub.</p>
+{% if account and account[1] in ('personal','education','work') %}<p>Review pending. Use Contact us for the next step.</p>
+{% else %}{% if account and account[1]=='declined' %}<p>The last request was declined.</p>{% endif %}
+<form method="post">{{ control('apply') }}<label>Purpose <select name="purpose"><option value="personal">Personal</option><option value="education">School or education</option><option value="work">Work</option></select></label><button class="btn btn-surface">Request review</button></form>{% endif %}
+</section>{% endif %}
+{% for id,name,contact,publish in children %}<section class="card"><h2>Guard settings for {{ name }}</h2><form method="post">{{ control('guards',id) }}
+<label><input name="contact" type="checkbox" value="1" {% if contact %}checked{% endif %}> Pause new friend requests and direct messages</label>
+<label><input name="publish" type="checkbox" value="1" {% if publish %}checked{% endif %}> Pause new public portfolio publishing</label><button class="btn btn-primary">Save parental controls</button></form></section>{% endfor %}
+{% else %}
+<p>Confirm age and guardian authorization privately outside Nexovia Hub. Store only the decision here.</p>
+{% if not recent %}<p><a href="/two-factor">Verify 2FA</a> before making changes.</p>{% endif %}
+{% for id,name,minor,review,adult,guardian_requested,guardian,email_guardian in accounts %}
+<section class="card"><h2>{{ name or 'Account' }}</h2><small>{{ id }}</small>
+<p>{% if minor %}Under 18 declared{% elif adult %}Confirmed adult{% else %}Age unverified{% endif %}{% if review in ('personal','education','work') %} · {{ review|capitalize }} review requested{% endif %}{% if guardian_requested %} · Guardian requested{% elif guardian %} · Guardian linked{% endif %}</p>
+{% if id.startswith('reader_') %}<a class="btn btn-surface" href="/management/browsing-accounts">Manage browsing account</a>{% endif %}
+{% if recent %}
+{% if review in ('personal','education','work') %}
+<form method="post">{{ control('confirm',id) }}<label><input name="confirmed" type="checkbox" value="1" required> I independently confirmed this person is 18 or older.</label><button class="btn btn-primary">Confirm adult</button></form>
+<form method="post">{{ control('decline',id) }}<button class="btn btn-surface">Decline review</button></form>
+{% endif %}
+{% if guardian_requested %}<form method="post">{{ control('link',id) }}<label>Verified guardian account ID<input name="guardian" maxlength="100" required></label><label><input name="confirmed" type="checkbox" value="1" required> I confirmed guardian authority outside Nexovia Hub.</label><button class="btn btn-primary">Link guardian</button></form>{% endif %}
+{% if email_guardian %}<form method="post">{{ control('revoke-email-guardian',id) }}<button class="btn btn-surface">Revoke parent email access</button></form>{% endif %}
+{% if guardian %}<form method="post">{{ control('unlink',id) }}<button class="btn btn-surface">Unlink guardian</button></form>{% endif %}
+{% if adult %}<form method="post">{{ control('remove-adult',id) }}<button class="btn btn-surface">Revoke adult access</button></form>
+{% if not id.startswith('reader_') %}<details><summary>Confirmed age misrepresentation</summary><form method="post">{{ control('ban',id) }}<label><input name="confirmed" type="checkbox" value="1" required> I confirmed this person obtained adult access by misrepresenting their age.</label><button class="btn btn-danger">Ban account</button></form></details>{% endif %}{% endif %}
+{% endif %}
+</section>
+{% else %}<p>No age reviews or guardian links.</p>{% endfor %}
+{% endif %}
+{% endblock %}

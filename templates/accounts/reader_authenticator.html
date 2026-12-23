@@ -1,0 +1,35 @@
+{% extends "feature_page.html" %}
+{% set title = "Reset browsing account authenticator" %}
+{% block content %}
+<div class="account-panel">
+  {% if stage == 'setup' and not error %}{% include "shared/reader_2fa_notice.html" %}{% endif %}
+  {% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}
+  {% if stage == 'done' %}
+    <section class="card">
+      <h2>Save your new recovery codes</h2>
+      <p>Each code works once. Save them offline before you continue.</p>
+      <ul>{% for code in codes %}<li><code>{{ code }}</code></li>{% endfor %}</ul>
+      <a class="btn btn-primary" href="/public-account">Back to my browsing account</a>
+    </section>
+  {% else %}
+    <form method="post" class="card account-form">
+      <input type="hidden" name="csrf" value="{{ token }}">
+      {% if stage == 'password' %}
+        <p>Confirm your password to get a one-time code at the email address you activated your browsing account with.</p>
+        <label>Current password<input type="password" name="password" autocomplete="current-password" maxlength="128" required></label>
+        <button class="btn btn-primary" name="action" value="send">Send verification code</button>
+      {% elif stage == 'email' %}
+        <p>Enter the eight-digit code sent to your inbox. It expires in 10 minutes.</p>
+        <label>Email verification code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" maxlength="8" required></label>
+        <button class="btn btn-primary" name="action" value="verify-email">Verify email</button>
+      {% else %}
+        <p>Add this new setup key in your authenticator app. Your current authenticator works until you confirm the replacement.</p>
+        <code>{{ setup }}</code>
+        <label>New authenticator code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+        <button class="btn btn-primary" name="action" value="finish">Replace authenticator</button>
+      {% endif %}
+    </form>
+    <p><a href="/two-factor">Back to two-factor authentication</a></p>
+  {% endif %}
+</div>
+{% endblock %}

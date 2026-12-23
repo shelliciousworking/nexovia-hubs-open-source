@@ -1,0 +1,32 @@
+{% extends "feature_page.html" %}
+{% block metadata %}
+<meta name="description" content="Take a tour of Nexovia Hub, from Discover and portfolios to teams, classrooms, connected apps, and sales enquiries.">
+{% if home %}<link rel="canonical" href="{{ home }}intro">{% endif %}
+{% endblock %}
+{% block content %}
+{% include 'shared/release_stamp.html' %}
+<p>{{ blurb }}</p>{% if editor %}<p><a class="btn btn-surface" href="/intro/edit">Edit introduction video</a></p>{% endif %}
+<section class="tour-frame"><h2 id="tour-chapter-title" aria-live="polite">Platform introduction</h2>
+<div class="tour-player-wrap"><video id="intro-player" class="intro-tour" controls controlslist="nodownload" playsinline preload="metadata">
+<source src="/intro-video" type="video/mp4"><track kind="captions" src="/intro-captions" srclang="en" label="English">
+Your browser cannot play this video. Read the transcript below.
+</video></div>
+{% if examples %}<aside class="tour-showcase" id="tour-showcase" aria-label="Featured introduction examples">
+<h3>See what people have made</h3>
+<div class="tour-examples">{% for example in examples %}<a class="card tour-example" href="/?portfolio={{ example.id|urlencode }}">
+{% if example.image %}<img src="{{ example.image }}" alt="" loading="lazy" decoding="async">{% endif %}
+<strong>{{ example.title }}</strong>{% if example.subtitle %}<small>{{ example.subtitle }}</small>{% endif %}
+</a>{% endfor %}</div></aside>{% endif %}
+
+{% if cards %}<nav class="tour-choices tour-chapter-row" aria-label="Tour chapters"><button type="button" class="btn btn-surface" data-tour-chapter="overview" aria-pressed="true">Introduction</button><button type="button" class="btn btn-surface" data-tour-chapter="updates" aria-pressed="false">Latest features</button>{% else %}<nav class="tour-choices" aria-label="Tour resources">{% endif %}<a class="btn btn-surface" href="/guide">Read the template guide</a><a class="btn btn-surface" href="/updates">Read the update log</a></nav></section>
+{% if preview %}<p><small>This AI-generated tour is a temporary development preview. We’re using it to explore how to introduce Nexovia Hub and plan to replace it with a human-produced guide.</small></p>{% endif %}
+<div class="tour-actions">
+<a class="btn btn-primary" href="/#hub-search-start">Explore {% include "shared/wordmark.html" %}</a>
+<a class="btn btn-surface" href="/creator-application">Apply as a creator</a>
+<a class="btn btn-surface" href="/school-application">{% include "shared/school_icon.html" %} Apply as a school</a>
+</div>
+<details class="card"><summary>Read the tour transcript</summary>
+{% if custom_text %}<p>{{ custom_text }}</p>{% else %}{% for title,narration,labels in tour %}<h2>{{ title }}</h2><p>{{ narration }}</p><ul>{% for label in labels %}<li>{{ label }}</li>{% endfor %}</ul>{% endfor %}{% endif %}
+{% if cards %}<h2>Latest features</h2>{% for version,line in cards %}<p>{{ version }} · {{ line }}</p>{% endfor %}{% endif %}
+</details><script defer src="/assets/tour.js"></script>
+{% endblock %}

@@ -1,0 +1,9 @@
+<link rel="stylesheet" href="/assets/theme-control.css">
+{% if session.get('owner') or session.get('access_sid') or session.get('reader_session') or session.get('school_session') or session.get('guardian_access') %}<meta name="nx-private" content="1">{% endif %}
+<script defer src="/assets/ui.js"></script>
+<script defer src="/assets/site-theme.js"></script>
+
+<script defer src="/assets/payment-warnings.js"></script>
+{% if request.endpoint != 'login' and not (session.get('owner') and request.endpoint in ('two_factor','owner_authenticator_reset')) %}
+<script defer src="/assets/traffic-pause.js"></script>
+{% endif %}

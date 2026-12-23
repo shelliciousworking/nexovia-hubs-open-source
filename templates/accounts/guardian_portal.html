@@ -1,0 +1,21 @@
+{% extends "feature_page.html" %}
+{% macro fields(action) %}<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="{{ action }}">{% endmacro %}
+{% block metadata %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<p>Use this separate space to manage the protections your child has shared with you. Your child signs in to their own account, with their own password and verification.</p>
+{% if message %}<p role="status">{{ message }}</p>{% endif %}
+{% if signed %}
+<section class="card"><h2>Parental controls</h2><form method="post" class="account-form">{{ fields('restrictions') }}
+<label><input name="contact" type="checkbox" value="1"{% if contact %} checked{% endif %}> Pause friend requests and direct chat</label>
+<label><input name="publish" type="checkbox" value="1"{% if publish %} checked{% endif %}> Pause public or link-only publishing</label>
+<button class="btn btn-primary">Save parental controls</button></form></section>
+<section class="card"><h2>Published portfolios</h2><p>Making a portfolio private preserves its draft.</p>{% for id,title in items %}
+<form method="post" class="account-form">{{ fields('hide') }}<input type="hidden" name="portfolio" value="{{ id }}"><strong>{{ title }}</strong><button class="btn btn-surface">Make private</button></form>{% else %}<p>No publicly shared portfolios.</p>{% endfor %}</section>
+<form method="post">{{ fields('leave') }}<button class="btn btn-surface">End parent session</button></form>
+{% else %}
+<p>Open this same private link whenever you need to return. Each sign-in uses a fresh email code.</p>
+<form method="post" class="card account-form">{{ fields('send') }}<button class="btn btn-primary">Send my sign-in code</button></form>
+<form method="post" class="card account-form">{{ fields('verify') }}<label>Email code<input name="code" maxlength="8" inputmode="numeric" autocomplete="one-time-code" required></label><button class="btn btn-surface">Open parental controls</button></form>
+{% endif %}
+<section class="card"><h2>Help your child sign in</h2><p>Send them the official sign-in page and help them follow the prompts. Keep passwords and verification codes in their hands. If they can’t sign in, they can use the recovery options on the sign-in page.</p><a class="btn btn-surface" href="/sign-in">Open Nexovia Hub sign-in</a></section>
+{% endblock %}

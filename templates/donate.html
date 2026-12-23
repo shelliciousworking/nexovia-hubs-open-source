@@ -1,0 +1,9 @@
+{% extends "feature_page.html" %}{% block content %}
+<p>Give one-time support to help keep Nexovia Hub online. You choose the amount on Stripe’s checkout page.</p>
+<div class="card"><h2>Before you continue</h2><ul>
+<li>You can request a refund within 48 hours of payment using your receipt reference. Any rights you have under applicable law still apply.</li>
+<li>If you are signed in, a random checkout reference lets us connect a confirmed donation to your account. You can choose whether to display donor recognition in your profile settings. <a href="/integration-policies#stripe">Read the Stripe connection policy</a>.</li><li>Nexovia Hub adds no hidden fees. Your payment provider or bank may apply processing or currency conversion fees.</li>
+<li>Stripe handles payments and chargebacks. Nexovia Hub budgets 3.5% for processing as an estimate; actual fees are set by Stripe. Nexovia Hub does not collect card details or bank login credentials.</li>
+</ul><a href="/?support=refund">Request a donation refund</a></div>
+{% if configured %}<form method="post"><input type="hidden" name="csrf" value="{{csrf}}"><label><input type="checkbox" name="agree" value="{{version}}" required> I agree to the payment and refund terms above.</label><button class="btn btn-primary">Continue to Stripe</button></form>
+{% else %}<p role="status">Donation checkout is unavailable while provider setup is pending.</p>{% endif %}{% endblock %}

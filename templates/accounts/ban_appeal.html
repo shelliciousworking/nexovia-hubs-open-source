@@ -1,0 +1,5 @@
+{% extends "feature_page.html" %}
+{% set title = "Account appeal" %}
+{% block content %}
+<p>{{msg}}</p><form method="post"><input type="hidden" name="csrf" value="{{token}}"><p><label>Username <input name="username" required maxlength="40"></label></p><p><label>Password <input name="password" type="password" required maxlength="128"></label></p><p><label>Appeal <textarea name="body" required maxlength="2000"></textarea></label></p><button>Submit appeal</button></form><a href="/sign-in">Back to login</a>
+{% endblock %}

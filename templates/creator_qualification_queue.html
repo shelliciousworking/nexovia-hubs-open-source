@@ -1,0 +1,12 @@
+{% extends "feature_page.html" %}
+{% block content %}
+{% for row in rows %}
+<article class="card"><h2>{{ row[1] }}</h2><p>{{ row[2] }}</p>
+{% if can_decide %}<form method="post" class="account-form">
+<input type="hidden" name="csrf" value="{{ token }}"><input type="hidden" name="account" value="{{ row[0] }}">
+<label>Optional review note<textarea name="note" maxlength="500" placeholder="Summarize what you checked"></textarea></label>
+<button class="btn btn-primary" name="decision" value="approved">Verify creator</button>
+<button class="btn btn-surface" name="decision" value="declined">Decline</button>
+</form>{% endif %}</article>
+{% else %}<p>No creator verification requests are pending.</p>{% endfor %}
+{% endblock %}

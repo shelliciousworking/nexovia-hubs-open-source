@@ -1,0 +1,8 @@
+{% extends "feature_page.html" %}
+{% block content %}
+<section class="card">
+  <p role="alert">{{ message }}</p>
+  <p>Return to your workspace to check the status before trying again.</p>
+  <a class="btn btn-surface" href="{{ '/schools/' if request.path.startswith('/schools/') else '/' }}">Back to workspace</a>
+</section>
+{% endblock %}

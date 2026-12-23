@@ -1,0 +1,35 @@
+{% extends "feature_page.html" %}
+{% block content %}
+<div class="account-panel">
+{% if revoked %}
+<p role="alert">This verification was rejected and the owner session ended. Sign in through your saved owner bookmark to continue.</p>
+{% else %}
+<p>Download a current overview of account, privacy, moderation, hosting and recovery safeguards.</p>
+{% if not security_review_back %}<p><a class="btn btn-surface" href="/?management=Settings">Back to dashboard</a></p>{% endif %}
+{% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}
+{% if failed %}<p role="alert">The email could not be sent. Check the email connection and try again.</p>{% endif %}
+{% if not email_ready %}
+<p>Verify your security email under Email &amp; notifications before requesting a download.</p>
+{% elif not recent %}
+<p>Recent two-factor verification is required to request a download.</p>
+<a class="btn btn-primary" href="/two-factor?return=security-overview">Verify with two-factor authentication</a>
+{% elif pending %}
+<form method="post" class="card account-form">
+    <input type="hidden" name="csrf" value="{{ token }}">
+    <input type="hidden" name="action" value="download">
+    <input type="hidden" name="reference" value="{{ pending.ref }}">
+    <p role="status">Code sent to your verified security email. Match request <strong>{{ pending.ref }}</strong> in the email.</p>
+    <label for="overview-email-code">Eight-digit email verification code</label><input id="overview-email-code" type="text" name="code" required maxlength="23" inputmode="numeric" autocomplete="off" aria-describedby="overview-email-hint"><small id="overview-email-hint">Use the eight-digit confirmation code. The request reference above helps you match the email.</small>
+    <button class="btn btn-primary">Verify code and download</button>
+</form>
+{% else %}
+<form method="post" class="card account-form">
+    <input type="hidden" name="csrf" value="{{ token }}">
+    <input type="hidden" name="action" value="issue">
+    <label>Current owner password<input type="password" name="password" required maxlength="1024" autocomplete="current-password"></label>
+    <button class="btn btn-primary">Send email code</button>
+</form>
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}

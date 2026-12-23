@@ -1,0 +1,51 @@
+{% extends "schools/base.html" %}{% from "schools/forms.html" import form,hidden,document with context %}{% block school %}
+{% if person.role=='admin' %}
+<p><a class="btn btn-surface" href="/schools/vault">Confidential vault</a> <a class="btn btn-surface" href="/privacy-request">Request school data</a></p>
+<details class="card"><summary>Closing a school workspace</summary>
+<p>Contact us from your registered school email. We also call the school through an independently verified number to confirm the authorised representative and agree on an export and retention plan. Neither a form nor an individual account deletion can close a school.</p>
+<a href="/privacy-request">Ask for a call and email review</a></details>
+{% endif %}
+<section class="card"><h2>My classes</h2>{% for archive in (false,true) %}{% if archive %}<h3>Archive</h3>{% endif %}<ul>{% for k in classes if k.archived==archive %}<li><a href="/schools/class/{{ k.id }}">{{ k.name }}</a></li>{% else %}<li>{{ 'No archived classes.' if archive else 'No active classes assigned.' }}</li>{% endfor %}</ul>{% endfor %}</section>
+<details class="card"><summary>Shared school resources</summary><p>Available across every class in {{ school.name }}.</p>{% for r in resources %}<p><a href="/schools/resources/{{ r.id }}">{{ r.title }} · {{ r.filename }}</a></p>{% if person.role=='admin' %}{% call form('/schools/resources') %}{{ hidden('remove',r.id) }}<button>Remove resource</button>{% endcall %}{% endif %}{% endfor %}
+{% if person.role in ('admin','teacher') %}{% call form('/schools/resources',upload=true) %}<label>Resource title<input name="title" maxlength="100" required></label>{{ document(true,upload_limit) }}<button>Share with school</button>{% endcall %}{% endif %}</details>
+{% if person.role=='student' %}<details class="card"><summary>My school profile</summary><p>School moderation ID · {{ person.id }}</p>{% if not person.renamed %}{% call form('/schools/name') %}<label>Display name<input name="name" value="{{ person.name }}" maxlength="48" required></label><small>You can change this once. Your teacher can help with later corrections.</small><button>Save name</button>{% endcall %}{% else %}<p>Ask your teacher for further name changes.</p>{% endif %}</details>{% endif %}
+{% if person.role=='admin' %}<h2>School administration</h2><p>Submitted work and shared documents use {{ storage_bytes(used) }} of {{ storage_bytes(school.quota) }}.</p>
+<details class="card"><summary>Storage limits and school notifications</summary>
+<p>{{ storage_bytes([school.quota-used,0]|max) }} remaining across the school.</p><ul>{% for k in projections.values() %}<li>{{ k.name }} · {{ k.students }} students · {% if k.cap %}up to {{ k.cap * k.students }} MiB at {{ k.cap }} MiB each{% else %}shared pool{% endif %}</li>{% endfor %}</ul>
+{% call form('/schools/storage-and-notices','storage') %}<label>Maximum file size (MiB)<input type="number" min="1" max="8" name="upload_mb" value="{{ upload_limit }}" required></label>
+<label>Class for optional per-student allowance<select name="class"><option value="">Apply upload limit only</option>{% for k in classes %}<option value="{{ k.id }}">{{ k.name }}</option>{% endfor %}</select></label><label>Storage per student in that class (MiB)<input type="number" min="0" max="100000" name="student_mb" value="0"></label><small>Zero uses the shared school pool without a per-student cap.</small><button>Save limits</button>{% endcall %}
+{% call form('/schools/storage-and-notices','notice') %}<label>School notification<textarea name="body" maxlength="1000" required></textarea></label><button>Post to all school students</button>{% endcall %}</details>
+<details class="card"><summary>Classes and staff</summary>
+{% call form('/schools/administration','create class') %}<label>New class name<input name="name" required maxlength="120"></label><button>Create class</button>{% endcall %}
+{% call form('/schools/administration','add teacher') %}<label>Teacher’s institutional email<input type="email" name="email" required></label><button>Add teacher</button>{% endcall %}<p>Send new staff to <a href="/schools/setup">staff activation</a> to verify their email and choose a password.</p>
+{% if classes %}{% call form('/schools/administration') %}<label>Class<select name="class">{% for k in classes %}<option value="{{ k.id }}">{{ k.name }}</option>{% endfor %}</select></label><label>New name for rename<input name="name" maxlength="120"></label><label>Member for assignment or removal<select name="target">{% for p in people if p.role!='admin' %}<option value="{{ p.id }}">{{ p.name }} · {{ p.role }} · {{ p.id[-6:] }}</option>{% endfor %}</select></label><label>Change<select name="action">{% for a in ('assign member','remove member','rename class','archive class','restore class','delete class') %}<option>{{ a }}</option>{% endfor %}</select></label><button>Review class change</button>{% endcall %}{% endif %}
+{% if people|selectattr('role','equalto','student')|list %}{% call form('/schools/administration') %}<label>Student<select name="target">{% for p in people if p.role=='student' %}<option value="{{ p.id }}">{{ p.name }} · {{ p.id[-6:] }} · {{ 'Active' if p.active else 'Suspended' }}</option>{% endfor %}</select></label><button name="action" value="suspend student">Suspend school access</button><button name="action" value="restore student">Restore school access</button>{% endcall %}{% endif %}
+{% if people|selectattr('role','equalto','teacher')|list %}{% call form('/schools/administration','remove teacher') %}<label>Teacher<select name="target">{% for p in people if p.role=='teacher' %}<option value="{{ p.id }}">{{ p.name }} · {{ p.email }}</option>{% endfor %}</select></label><button>Review removal</button>{% endcall %}{% endif %}</details>
+<details class="card" id="school-administrators"><summary>School administrators</summary>
+<ul>{% for p in people if p.role=='admin' %}
+<li>{{ p.name }} · {{ 'Additional administrator' if p.delegated_admin else 'Founding administrator' }}</li>
+{% endfor %}</ul>
+{% if can_appoint %}
+{% set teachers = people|selectattr('role','equalto','teacher')|selectattr('activated')|list %}
+{% if teachers %}
+{% call form('/schools/administration','appoint administrator') %}
+<label>Choose an activated teacher<select name="target" required><option value="">Choose a teacher</option>{% for p in teachers %}<option value="{{ p.id }}">{{ p.name }} · {{ p.email }}</option>{% endfor %}</select></label>
+<p>This adds school-wide administrator access to their existing account. Your own administrator access stays in place. Confirm the change by email.</p>
+<button class="btn btn-primary">Review administrator appointment</button>
+{% endcall %}
+{% else %}<p>An existing teacher can be appointed once their account is active.</p>{% endif %}
+{% set delegates = people|selectattr('role','equalto','admin')|selectattr('delegated_admin')|list %}
+{% if delegates %}
+{% call form('/schools/administration','revoke administrator') %}
+<label>Additional administrator<select name="target" required><option value="">Choose an administrator</option>{% for p in delegates %}<option value="{{ p.id }}">{{ p.name }} · {{ p.email }}</option>{% endfor %}</select></label>
+<button class="btn btn-surface">Review return to Teacher</button>
+{% endcall %}
+{% endif %}
+{% endif %}
+</details>
+<details class="card"><summary>Public admissions and study paths</summary><p>{{ 'Public prospectus enabled.' if school.public else 'Your school is private.' }} Use a separate public page to recruit students. Only its description and listed study paths are shared.</p>
+{% call form('/schools/administration') %}<label>Public introduction<textarea name="description" maxlength="1500">{{ school.prospectus }}</textarea></label><button name="action" value="{{ 'hide admissions' if school.public else 'publish admissions' }}">{{ 'Unpublish admissions' if school.public else 'Publish separate admissions page' }}</button>{% if school.public %}<button name="action" value="publish admissions">Update introduction</button>{% endif %}{% endcall %}
+{% if school.public %}<a href="/schools/directory?school={{ school.id }}">School admissions link</a>{% endif %}
+{% call form('/schools/administration','add study') %}<label>New study path<input name="name" required maxlength="120"></label><button>Add study path</button>{% endcall %}{% for s in studies %}<p>{{ s.name }}</p>{% endfor %}
+<h3>Registration requests</h3>{% for a in inquiries %}{% call form('/schools/admissions') %}<p>{{ a.name }} · {{ a.email }} · {{ a.study }} · {{ a.status }}</p>{{ hidden('person',a.person) }}{{ hidden('path',a.path) }}<button name="status" value="accepted">Accept</button><button name="status" value="declined">Decline</button>{% endcall %}{% else %}<p>No registration requests.</p>{% endfor %}</details><details class="card"><summary>Recent administration activity</summary><ul>{% for entry in history %}<li>{{ entry.created|school_time }} · {{ entry.actor }} · {{ entry.event }}</li>{% endfor %}</ul></details>{% endif %}
+{% endblock %}

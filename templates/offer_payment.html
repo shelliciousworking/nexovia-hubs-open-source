@@ -1,0 +1,16 @@
+{% extends "feature_page.html" %}{% block metadata %}<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">{% endblock %}
+{% block content %}
+<section class="card"><h2>Payment link</h2>
+{% if editing %}<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="version" value="{{ version }}">
+<label>Hosted checkout address (optional)<input type="url" name="url" data-payment-field maxlength="512" value="{{ value }}" placeholder="https://"></label>
+<p>Use a Stripe Payment Link, PayPal payment button, Square link or SumUp payment link. Leave it empty to take enquiries only. Changes require a new review.</p>
+{% if previous or approved %}<label><input type="checkbox" name="withdraw" value="1"> Take down the live link immediately</label>
+<p>Otherwise the approved link stays available while a replacement for the same offer is reviewed. Clearing the address removes both links.</p>{% endif %}
+<p>Status · {{ state }}</p><button class="btn btn-primary">Save payment link</button></form>
+{% elif approved %}<p>Staff reviewed the link for this offer. The next page is hosted by <strong>{{ host }}</strong>. Check the seller name, amount, currency, fees and refund terms there before paying.</p>
+{% if actor and terms_ok %}<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="version" value="{{ version }}">
+<label><input required type="checkbox" name="agree" value="1"> I understand that this opens a separate provider and that a link review does not guarantee delivery or a refund.</label>
+<button class="btn btn-primary">Continue to {{ host }}</button></form>{% elif actor %}<a href="/platform-policy">Review the platform terms</a>{% else %}<a href="/sign-in">Sign in to continue</a>{% endif %}
+{% else %}<p><strong>No reviewed payment link is available.</strong> Do not pay through a link in a message, email, description or QR code. Contact the seller privately to ask about the offer, or wait for a reviewed link.</p>{% endif %}
+{% if kind=='listing' %}<a href="{{ url_for('sales_catalogue',pid=pid) }}">Back to the listing and private requests</a>{% else %}<a href="/?portfolio={{ pid }}">Back to the portfolio</a>{% endif %} · <a href="/?support=sales">Report a payment concern</a></section>
+{% endblock %}

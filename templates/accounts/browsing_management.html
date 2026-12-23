@@ -1,0 +1,15 @@
+{% extends "feature_page.html" %}
+{% block content %}
+<div data-reader-management>
+<p><a class="btn btn-surface" href="/management/browsing-portfolios">Review browsing portfolios</a></p>
+{% if issued %}<section class="card" role="status"><h2>One-time replacement code</h2><p>Share privately with the account holder. They have 15 minutes to open Public sign-in → Use replacement code and choose a new password. Their authenticator stays enrolled.</p><code style="overflow-wrap:anywhere">{{ issued }}</code></section>{% endif %}
+{% if not recent %}<p><a class="btn btn-surface" href="/two-factor?return=dashboard&amp;tab=Accounts">Verify owner 2FA to make changes</a></p>{% endif %}
+<input class="input" type="search" data-reader-search aria-label="Search browsing accounts" placeholder="Search name, email or account ID" hidden>
+{% for id,email,name,status in accounts %}<details class="card" data-reader-name="{{ name or '' }}" data-reader-search-key="{{ name or '' }} {{ email }} {{ id }}"><summary>{{ name or 'Unnamed browsing account' }} · {{ status }}<small style="display:block;overflow-wrap:anywhere">Account ID · <code>{{ id }}</code></small></summary><p>{{ email }}</p><label>Copy account ID<input class="input" readonly value="{{ id }}" aria-label="Account ID to copy"></label>
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kid" value="{{ id }}">
+<label>Account action<select name="action"><option value="end-sessions">Sign out all devices</option><option value="rotate">Rotate sign-in credential</option><option value="reset-name">Reset display name</option><option value="ban">Ban</option><option value="revoke">Revoke access</option><option value="restore">Restore access</option><option value="delete">Permanently delete account</option></select></label>
+<label>Reason sent if you delete the account<select name="reason"><option value="administrative">Administrative closure</option><option value="requested">Account holder requested closure</option><option value="sales">Confirmed sales or scam violation</option><option value="conduct">Confirmed content or conduct violation</option><option value="privacy">Confirmed privacy or credential-sharing violation</option></select></label>
+<label>For deletion, enter the account ID<input name="confirm" autocomplete="off"></label>
+<button class="btn btn-primary" {% if not recent %}disabled{% endif %}>Apply action</button></form></details>{% else %}<p>No browsing accounts yet.</p>{% endfor %}
+</div>
+{% endblock %}

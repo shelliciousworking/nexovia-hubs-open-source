@@ -1,0 +1,23 @@
+{% extends "feature_page.html" %}
+{% macro preview(content) -%}
+<h3>{{ content.title }}</h3>
+<p>{{ content.subtitle }}</p>
+<p style="white-space:pre-wrap;overflow-wrap:anywhere">{{ content.body }}</p>
+{%- endmacro %}
+{% block content %}
+{% if blocked %}<p role="alert">{{ blocked }}</p><a href="/management/browsing-portfolios">Back to reviews</a>{% endif %}
+{% for row in rows %}
+<article class="card">
+<p>{{ row.name }} · <code>{{ row.pid }}</code></p>
+{% if row.pending %}<h2>Submitted for review</h2>{{ preview(row.pending) }}{% endif %}
+{% if row.live %}<details><summary>Currently on Discover</summary>{{ preview(row.live) }}</details>{% endif %}
+<form method="post">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="pid" value="{{ row.pid }}">
+<input type="hidden" name="review" value="{{ row.review or '' }}">
+{% if row.pending %}<button class="btn btn-primary" name="action" value="approve">Approve for Discover</button>
+<button class="btn btn-surface" name="action" value="decline">Decline</button>{% endif %}
+{% if row.live %}<button class="btn btn-danger" name="action" value="remove">Remove from Discover</button>{% endif %}
+</form>
+</article>
+{% else %}{% if not blocked %}<p>No browsing portfolios awaiting review or on Discover.</p>{% endif %}{% endfor %}
+{% endblock %}

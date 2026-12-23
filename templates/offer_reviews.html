@@ -1,0 +1,32 @@
+{% extends "feature_page.html" %}
+{% block content %}
+{% if owner %}<form method="post" class="card account-form">
+<input type="hidden" name="csrf" value="{{ token }}">
+<label><input name="listing" type="checkbox" value="1"{% if required.listing %} checked{% endif %}> Require review for all sale listings</label>
+<label><input name="commission" type="checkbox" value="1"{% if required.commission %} checked{% endif %}> Require review for commissions, including art commissions</label>
+<p>Business listings and payment links have their own required checks.</p>
+<button name="action" value="settings" class="btn btn-primary">Save review settings</button>
+</form>{% endif %}
+<form method="get" class="card account-form">
+<label>Seller name, username or account ID<input type="search" name="account" value="{{ account }}" maxlength="100"></label>
+<input type="hidden" name="state" value="{{ selected }}">
+<button class="btn btn-primary">Search offers</button>
+</form>
+<p><a href="/management/account-history">Search all report types by account</a></p>
+<nav aria-label="Offer review states">{% for state in ('pending','approved','declined') %}<a class="btn btn-surface" href="?{{ {'state':state,'account':account}|urlencode }}"{% if state==selected %} aria-current="page"{% endif %}>{{ state|capitalize }}</a> {% endfor %}</nav>
+{% for offer in queue %}
+<article class="card">
+<h2>{{ offer.title }}</h2>
+<p>{{ offer.kind|capitalize }} · {{ offer.owner }}{% if offer.price %} · {{ offer.price }}{% endif %}</p>
+<p>{{ offer.description }}</p>
+{% if offer.tiers %}<ul>{% for tier in offer.tiers %}<li>{{ tier.name }} · {{ tier.price }}{% if tier.description %} · {{ tier.description }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+<form method="post" action="?{{ {'state':selected,'account':account}|urlencode }}">
+<input type="hidden" name="csrf" value="{{ token }}"><input type="hidden" name="item" value="{{ offer.item }}">
+<input type="hidden" name="kind" value="{{ offer.kind }}"><input type="hidden" name="version" value="{{ offer.version }}">
+{% if offer.status!='approved' %}<button name="action" value="approved" class="btn btn-primary">Approve this version</button>{% endif %}
+{% if offer.status!='declined' %}<button name="action" value="declined" class="btn btn-surface">Decline this version</button>{% endif %}
+</form>
+</article>
+{% else %}<p>No {{ selected }} offers.</p>{% endfor %}
+<p><a href="/?management=Accounts">Back to account moderation</a></p>
+{% endblock %}

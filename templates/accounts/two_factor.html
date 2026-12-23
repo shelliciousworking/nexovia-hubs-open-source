@@ -1,0 +1,74 @@
+{% extends "feature_page.html" %}
+{% set manage_key = request.args.get('passkey')=='1' and not reader_reset and not pending_signin %}
+{% set title = "Manage passkey" if manage_key else "Two-factor authentication" %}
+{% block breadcrumb_home %}
+{% if pending_signin %}
+<form method="post" class="auth-home-form" action="{{ url_for('two_factor') }}">
+  <input type="hidden" name="csrf" value="{{ token }}">
+  <button type="submit" class="auth-home-link" name="action" value="cancel" aria-label="Cancel sign-in and go to Nexovia Hub">{% include "shared/wordmark.html" %}</button>
+</form>
+{% else %}{{ super() }}{% endif %}
+{% endblock %}
+{% block content %}
+<div class="account-panel">
+  {% if reader_reset and not enabled and not error %}{% include "shared/reader_2fa_notice.html" %}{% endif %}
+  {% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}
+  {% if codes %}
+    <section class="card">
+      <h2>Save these recovery codes offline</h2>
+      <p>Each code works once. This is the only time you can see them.</p>
+      <ul>{% for code in codes %}<li><code>{{ code }}</code></li>{% endfor %}</ul>
+      {% if manage_key %}<a class="btn btn-primary" href="/two-factor?passkey=1">Continue to passkey setup</a>{% endif %}
+      <a class="btn btn-surface" href="{{ return_path }}">Continue</a>
+    </section>
+  {% elif not locked %}
+    {% if manage_key and not can_register %}
+      <p class="card">Before setting up a passkey, sign out, then sign in with your Nexovia username and password. Select Continue on the account security page. You can then return here.</p>
+    {% endif %}
+    {% if primary_key or (enabled and not reader_reset and not reveal_email and (verified or has_passkey)) %}
+      {% with manage=verified or primary_key, school_mode=false, endpoint='/two-factor?passkey=1' if verified or primary_key else request.path, key_csrf=token %}
+        {% include "shared/passkeys.html" %}
+      {% endwith %}
+    {% endif %}
+    {% if primary_key or (manage_key and verified and enabled) %}
+    <a class="btn btn-surface" href="/two-factor">Authenticator settings</a>
+    {% else %}
+    {% if manage_key and not enabled %}<p>First set up your authenticator below. Save your recovery codes, then continue to create a passkey.</p>{% endif %}
+    <form method="post" class="card account-form">
+      <input type="hidden" name="csrf" value="{{ token }}">
+      {% if reveal_email %}<p>Verify with two-factor authentication to show your email address.</p>{% endif %}
+      {% if not enabled %}
+        <p>{{ 'Required for staff.' if required else 'Optional account protection.' }} Add a time-based account for Nexovia Hub in your authenticator app using this setup key.</p>
+        <code>{{ setup }}</code>
+        <small>Each person enrolls separately. If your app asks, select six digits, a 30-second period and SHA-1.</small>
+        <label>Current password<input type="password" name="password" required autocomplete="current-password"></label>
+        <label>Authenticator code<input name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>
+        <button class="btn btn-primary">Enable two-factor authentication</button>
+      {% else %}
+        {% if verified and required %}<p>Verify again to continue with a sensitive action.</p>{% endif %}
+        <label>Authenticator or recovery code<input name="code" required autocomplete="one-time-code" maxlength="40" autocapitalize="none" spellcheck="false"></label>
+        {% if verified and not required and not reveal_email %}
+          <button class="btn" name="action" value="disable">Disable two-factor authentication</button>
+        {% else %}
+          <button class="btn btn-primary">{{ 'Verify and show email' if reveal_email else ('Verify again for sensitive actions' if verified else 'Verify and continue') }}</button>
+        {% endif %}
+      {% endif %}
+    </form>
+    {% if verified and required and owner_reset %}<p><a href="/owner-authenticator-reset">Replace Owner authenticator</a></p>{% endif %}
+    {% endif %}
+    {% if enabled and reader_reset %}<p><a href="/browsing-authenticator-reset">Reset authenticator by email</a></p>{% endif %}
+  {% endif %}
+  {% if pending_signin %}
+    <form method="post" action="{{ url_for('two_factor') }}">
+      <input type="hidden" name="csrf" value="{{ token }}">
+      <button type="submit" class="btn btn-surface" name="action" value="cancel">Cancel sign-in and go home</button>
+    </form>
+  {% else %}
+    {% if manage_key and session.get('owner') %}<a class="btn btn-surface" href="/?management=Overview">Back to dashboard</a>{% endif %}
+    <p><a class="btn btn-surface" href="/">Back to workspace</a></p>
+  {% endif %}
+  {% if session.get('reader_session') %}
+    {% if not private_preview %}<form method="post" action="/public-account"><input type="hidden" name="csrf" value="{{ token }}"><button class="btn" name="action" value="logout">Sign out of browsing account</button></form>{% endif %}
+  {% endif %}
+</div>
+{% endblock %}

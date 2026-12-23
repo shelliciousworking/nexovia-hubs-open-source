@@ -1,0 +1,25 @@
+{% extends "feature_page.html" %}
+{% block content %}
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if data %}
+<p>{{ channel }} · Updated {{ data.updated }} · Snapshots refresh at most once a minute.</p>
+<section class="card">
+  {% if data.stream %}
+  <h2>Live now</h2><p><strong>{{ data.stream.title }}</strong> · {{ data.stream.game_name }}</p>
+  <p>{{ "{:,}".format(data.stream.viewer_count) }} viewers watching now</p>
+  {% else %}<h2>Offline</h2><p>Your channel is currently offline.</p>{% endif %}
+</section>
+<section class="card">
+  <h2>Recent broadcasts</h2>
+  {% if data.videos %}
+  <p><strong>{{ "{:,}".format(data.views) }} replay views</strong> across your latest {{ data.videos|length }} available public broadcast archives. Each count covers the recording’s lifetime.</p>
+  <ol class="broadcast-list">{% for video in data.videos %}
+    <li><a href="https://www.twitch.tv/videos/{{ video.id }}" rel="noreferrer">{{ video.title or 'Untitled broadcast' }}</a>
+    <small>{{ video.created_at[:10] }} UTC · {{ video.duration }} · {{ "{:,}".format(video.view_count) }} replay views</small>
+    <meter min="0" max="{{ data.highest or 1 }}" value="{{ video.view_count }}" aria-label="Replay views"></meter></li>
+  {% endfor %}</ol>
+  {% else %}<p>No public broadcast archives are available yet.</p>{% endif %}
+</section>
+{% endif %}
+{% if channel %}<a class="btn btn-surface" href="/external/twitch/analytics">Refresh performance</a>{% endif %}
+{% endblock %}

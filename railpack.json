@@ -1,0 +1,5 @@
+{
+  "deploy": {
+    "aptPackages": ["tesseract-ocr", "tesseract-ocr-eng", "poppler-utils", "util-linux"]
+  }
+}

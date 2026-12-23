@@ -1,0 +1,37 @@
+{% extends "feature_page.html" %}
+{% block metadata %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<p>Only the buyer and seller can open requests and enquiries. Arrange payment and delivery through the seller’s independent sales channel. Keep payment credentials and addresses out of Nexovia Hub.</p>
+{% if not terms_ok %}<p><a href="/platform-policy">Review the current platform terms to reply</a></p>{% endif %}
+{% if threads %}<ul>{% for id,title,buyer,seller,closed,status,event in threads %}<li><a href="{{ url_for('sales_inquiries',thread=id) }}">{{ title }}</a>{% if event %} · <strong>Unread · {{ event }}</strong>{% endif %} · {{ 'Seller' if actor==seller else 'Buyer' }}{% if status %} · {{ status|capitalize }} buy request{% endif %}{% if closed %} · Chat closed{% endif %}</li>{% endfor %}</ul>
+{% else %}<p>No enquiries yet.</p>{% endif %}
+{% if selected %}{% include "shared/seller_status.html" %}{% include "shared/sales_safety.html" %}<section class="card"><h2>{{ selected[1] }}</h2>
+{% if item %}<p><a href="{{ url_for('sales_catalogue',pid=item[1]) }}#listing-{{ item[0] }}">Open listing</a></p>{% endif %}
+{% if request_status %}<p>Buy request · {{ request_status|capitalize }}</p>
+{% if request_status=='pending' and terms_ok and actor==selected[3] %}<form method="post">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<button name="action" value="accept-request" class="btn btn-primary">Accept request</button>
+<button name="action" value="decline-request" class="btn btn-surface">Decline request</button>
+</form>{% endif %}{% endif %}
+{% if request_status=='accepted' %}<h3>Sales chat</h3><p>{{ 'Chat closed.' if selected[4] or confirmation[0] and confirmation[1] else 'This chat closes when the seller ends it or both parties confirm the purchase.' }}</p>
+{% if not contact and not selected[4] and not (confirmation[0] and confirmation[1]) %}<p>Both accounts need compatible age and contact settings to exchange messages. <a href="/age-safety">Check my settings</a></p>{% endif %}{% endif %}
+<div id="sale-messages" aria-live="polite" data-peer="{{ peer or 'Unavailable account' }}" data-thread="{{ selected[0] }}" data-after="{{ messages[-1][0] if messages else 0 }}">{% for id,author,body in messages %}<article><strong>{{ 'You' if author==actor else peer or 'Unavailable account' }}</strong><p>{{ body }}</p></article>{% endfor %}</div>
+{% if terms_ok and can_confirm %}<details{% if confirmation[0] or confirmation[1] %} open{% endif %}><summary>Offsite purchase</summary><section><p>Both sides confirm the purchase before it counts on the listing.</p>
+{% if not confirmation[1 if actor==selected[2] else 0] %}<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><label><input type="checkbox" name="confirmed" value="1" required> I confirm this sale took place offsite.</label><button name="action" value="confirm-sale" class="btn btn-surface">Confirm purchase</button></form>
+{% elif confirmation[0] and confirmation[1] %}<p>Purchase confirmed by both parties.</p>
+{% if actor==selected[2] and review[1]==2 %}<p>Moderation deleted the review for this purchase.</p>
+{% elif actor==selected[2] %}<form method="post" id="purchase-review">
+<h3>{{ 'Edit your review' if confirmation[2] else 'Review your purchase' }}</h3>
+<p>Your rating and comments appear under “Verified buyer.” Keep personal details out of your review.</p>
+{% if review[1] %}<p>Moderation has hidden this review. You can edit it here.</p>{% endif %}
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label>Your rating<select name="stars" required><option value="">Choose stars</option>{% for n in range(1,6) %}<option value="{{ n }}" {% if n==confirmation[2] %}selected{% endif %}>{{ '★' * n }} ({{ n }}/5)</option>{% endfor %}</select></label>
+<label>Review (optional)<textarea name="review_text" maxlength="1200" rows="4">{{ review[0] }}</textarea></label>
+<button name="action" value="rate-sale" class="btn btn-primary">{{ 'Save changes' if confirmation[2] else 'Post review' }}</button>
+</form>
+{% elif item %}<p><a href="{{ url_for('sales_catalogue',pid=item[1],reviews=item[0]) }}">Manage listing reviews</a></p>{% endif %}
+{% else %}<p>Waiting for the other party to confirm.</p>{% endif %}</section></details>{% endif %}
+{% if contact %}<script defer src="/assets/sale-chat.js"></script><p id="sale-chat-status" role="status"></p><form method="post" id="sale-chat-compose"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Reply<textarea name="body" maxlength="1000" rows="3" required></textarea></label><div><button name="action" value="reply" class="btn btn-primary">Send reply</button></div></form>{% elif not request_status %}<p>Replies are unavailable.</p>{% endif %}
+{% if terms_ok and not selected[4] and ((request_status=='accepted' and actor==selected[3]) or (not request_status and contact)) %}<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-surface" name="action" value="close">Close chat</button></form>{% endif %}
+</section>{% endif %}
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "feature_page.html" %}{% block content %}
+<form method="get" class="card"><label>Search your portfolios <input class="input" type="search" id="search-portfolios"></label>
+<label>Portfolio <select class="input" name="portfolio" id="portfolio"><option value="">All my portfolios</option>{% for pid,name in choices.items() %}<option value="{{pid}}" {% if pid==selected %}selected{% endif %}>{{name}}</option>{% endfor %}</select></label>
+<button class="btn btn-primary">Show analytics</button></form>
+<p>Lifetime totals and the last 30 days in UTC. Likes and favourites show daily net changes recorded since activity tracking began.</p>
+{% for metric,values in series.items() %}
+<section class="card"><h2>{{ totals[metric] }} {{ metric }} <small>· lifetime</small></h2>
+{% set lo=([0]+values)|min %}{% set hi=([1]+values)|max %}
+<svg viewBox="0 0 300 75" width="100%" height="110" role="img" aria-label="Daily {{metric}} from {{dates[0]}} through {{dates[-1]}} UTC">
+<path stroke="currentColor" opacity=".25" d="M4 {{54-48*(0-lo)/(hi-lo)}}h290"/>
+<polyline fill="none" stroke="currentColor" stroke-width="2" points="{% for n in values %}{{4+loop.index0*10}},{{54-48*(n-lo)/(hi-lo)}} {% endfor %}"/><g fill="currentColor" font-size="8"><text x="4" y="69">{{dates[0]}}</text><text x="150" y="69" text-anchor="middle">{{dates[14]}}</text><text x="294" y="69" text-anchor="end">{{dates[-1]}}</text></g></svg>
+<small>Daily {{ "views" if metric=="views" else "net "+metric }} · last 30 days · UTC</small></section>{% endfor %}
+<details><summary>Daily figures</summary><table><thead><tr><th>Date</th><th>Views</th><th>Likes</th><th>Favourites</th></tr></thead><tbody>{% for day in dates %}{% set i=loop.index0 %}<tr><th>{{day}}</th>{% for values in series.values() %}<td>{{values[i]}}</td>{% endfor %}</tr>{% endfor %}</tbody></table></details>
+<script src="/assets/insights.js"></script>
+{% endblock %}

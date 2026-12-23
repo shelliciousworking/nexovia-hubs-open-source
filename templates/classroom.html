@@ -1,0 +1,14 @@
+{% extends "feature_page.html" %}{% block content %}
+<a href="/?portfolio={{ team|urlencode }}">Back to class workspace</a>
+{% if teacher %}<details class="card"><summary>Create an assignment · {{ roster|length }} students</summary><form method="post">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="assign">
+<label>Assignment title<input name="title" maxlength="120" required></label><label>Instructions<textarea name="brief" maxlength="4000"></textarea></label>
+<label>Deadline (UTC)<input type="datetime-local" name="due" required></label><fieldset><legend>Assign to students</legend>
+{% for id,name in roster.items() %}<label><input type="checkbox" name="students" value="{{ id }}" checked> {{ name }}</label>{% else %}<p>Add students as team members first.</p>{% endfor %}</fieldset><button class="btn btn-primary" {% if not roster %}disabled{% endif %}>Create assignment</button></form></details>{% endif %}
+{% for lesson in lessons %}<article class="card"><h2>{{ lesson.title }}</h2><p>{{ lesson.brief }}</p><small>Due {{ lesson.deadline }} · {{ 'Closed' if lesson.closed else 'Open' }}</small>
+{% if teacher %}<details><summary>Private gradebook · {{ lesson.finished }} of {{ lesson.results|length }} submitted</summary>{% endif %}
+{% for row in lesson.results %}<section>{% if teacher %}<strong>{{ row.name }}</strong> · {{ 'Submitted' if row.submitted else 'Pending' }}<p>{{ row.answer or '' }}</p>
+{% if row.submitted %}<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="lesson" value="{{ lesson.id }}"><input type="hidden" name="student" value="{{ row.id }}"><input type="hidden" name="action" value="grade"><label>Score out of 100<input type="number" name="score" min="0" max="100" required value="{{ row.score if row.score is not none else '' }}"></label><button class="btn btn-surface">Save score</button></form>{% endif %}
+{% else %}<p>{{ 'Submitted' if row.submitted else 'Awaiting your submission' }}</p>
+{% if lesson.closed %}<p>{{ row.answer or '' }}</p>{% else %}<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="lesson" value="{{ lesson.id }}"><input type="hidden" name="action" value="submit"><label>Your submission<textarea name="answer" required maxlength="12000">{{ row.answer or '' }}</textarea></label><button class="btn btn-primary">{{ 'Update submission' if row.submitted else 'Submit' }}</button></form>{% endif %}
+{% endif %}</section>{% endfor %}{% if teacher %}</details>{% endif %}</article>{% else %}<p class="card">Nothing added yet.</p>{% endfor %}{% endblock %}

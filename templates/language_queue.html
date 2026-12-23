@@ -1,0 +1,8 @@
+{% extends 'feature_page.html' %}{% block content %}
+<form><label>Search the current filter<input type="search" name="word" maxlength="60" value="{{ query }}"></label><button class="btn btn-surface">Find word</button></form>
+{% if query %}<p>{{ matches|join(', ') or 'No matching filter entry.' }}</p>{% endif %}
+{% for pid,version,kind,hits,notes,bg in rows %}<article class="card"><h2>{{ pid }}</h2><p>{{ kind }}</p>
+{% for word,text in hits.items() %}<strong>{{ word }}</strong><blockquote>{{ text }}</blockquote><p>{{ notes[word] }}</p>{% endfor %}
+{% if bg %}<p>Background supplied by the author: {{ bg }}</p>{% endif %}
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="pid" value="{{ pid }}"><input type="hidden" name="version" value="{{ version }}"><button class="btn btn-primary" name="decision" value="approved">Approve this version</button> <button class="btn btn-surface" name="decision" value="denied">Decline</button></form></article>
+{% else %}<p>No publication language requests are waiting.</p>{% endfor %}{% endblock %}

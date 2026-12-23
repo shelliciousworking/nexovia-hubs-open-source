@@ -1,0 +1,21 @@
+{% extends "schools/base.html" %}
+{% from "schools/forms.html" import form, quota_input with context %}
+{% block school %}
+<nav class="school-nav" aria-label="School management"><a href="/?management=Storage">Back to dashboard</a></nav>
+<a class="btn btn-surface" href="{{ url_for('schools.provision') }}">School applications</a>
+<p>Each school has its own agreed allowance. Check your database capacity before promising more storage.</p>
+<p><a href="/two-factor?return=school-management">Verify two-factor authentication</a> before updating a school allowance.</p>
+{% if updated %}<p role="status">School allowance updated.</p>{% endif %}
+{% for school in schools %}
+<details class="card">
+    <summary>{{ school.name }} · {{ storage_bytes(school.used) }} used of {{ storage_bytes(school.quota) }}</summary>
+    <p>{{ storage_bytes([school.quota-school.used,0]|max) }} available</p>
+    {% call form() %}
+    <input type="hidden" name="school" value="{{ school.id }}">
+    {{ quota_input('New pooled allowance',school.amount) }}
+    <label><input type="checkbox" name="confirmed" value="1" required> The school agreed to the revised allowance.</label>
+    <button>Update storage</button>
+    {% endcall %}
+</details>
+{% else %}<p>No school workspaces have been set up yet.</p>{% endfor %}
+{% endblock %}

@@ -1,0 +1,16 @@
+{% for key, label in focus_labels.items() %}
+  <div class="interest-group" data-interest-group="{{ key }}">
+    <label>
+      <input type="checkbox" name="focus" value="{{ key }}" data-interest-parent{% if filter_picker %} data-search-category="{{ loop.index0 }}"{% endif %}{% if key in chosen %} checked{% endif %}>
+      <span data-interest-icon="{{ key }}" aria-hidden="true"></span>{{ label }}
+    </label>
+    <details>
+      <summary aria-label="{{ label }} topics">Topics</summary>
+      <div class="interest-children">
+        {% for child, title in interest_groups[key].items() %}
+        <label><input type="checkbox" name="focus" value="{{ child }}" data-interest-child{% if filter_picker %} data-search-category="{{ child }}"{% endif %}{% if child in chosen %} checked{% endif %}>{{ title }}</label>
+        {% endfor %}
+      </div>
+    </details>
+  </div>
+{% endfor %}

@@ -1,0 +1,13 @@
+{% extends "feature_page.html" %}
+{% block content %}
+<p>{{ portfolio }}</p><a href="/?portfolio={{ pid|urlencode }}{% if editable %}&amp;view=editor{% endif %}">{{ "Back to editor" if editable else "Back to portfolio" }}</a>
+{% if publisher %}
+<h2>{{ 'Find creators' if editable else 'Featured creators' }}</h2>
+{% if editable %}<form><input type="hidden" name="portfolio" value="{{ pid }}"><label>Search public portfolios<input name="q" type="search" value="{{ query }}" placeholder="Name, writer, animator or manga"></label><button class="btn btn-surface">Search</button></form>{% endif %}
+{% for id,name,kind,featured in entries %}<article class="card"><h3><a href="/?portfolio={{ id|urlencode }}">{{ name }}</a></h3><p>{{ kind|replace('-',' ')|title }}{% if featured and editable %} · Featured{% endif %}</p>
+{% if editable %}<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="target" value="{{ id }}"><button class="btn btn-surface" name="action" value="{{ 'remove' if featured else 'feature' }}">{{ 'Remove from catalogue' if featured else 'Feature in catalogue' }}</button></form>{% endif %}</article>{% else %}<p>No matching portfolios.</p>{% endfor %}
+{% else %}
+<p>Opt in to make this portfolio discoverable by publishers when it is publicly listed. Publishers can feature a link in their catalogue. Your work and contact settings stay under your control.</p>
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-primary" name="action" value="{{ 'opt_out' if opted else 'opt_in' }}">{{ 'Turn off publisher discovery' if opted else 'Allow publishers to feature this portfolio' }}</button></form>
+{% endif %}
+{% endblock %}

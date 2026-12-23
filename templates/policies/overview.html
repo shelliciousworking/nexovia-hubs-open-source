@@ -1,0 +1,35 @@
+{% extends "feature_page.html" %}
+{% block metadata %}
+{% if policy_canonical %}<link rel="canonical" href="{{ policy_canonical }}"><meta name="description" content="{{ policy_description }}">{% endif %}
+{% endblock %}
+{% block content %}
+<div class="policy-layout">
+<nav class="policy-jumps" aria-label="Policy sections">
+<a href="#content">Content rules</a><a href="#content-reports">Reporting and appeals</a><a href="/terms-of-service">Terms of service</a><a href="/privacy-policy">Privacy policy</a><a href="#cookies">Cookies</a><a href="#connections">Integrations</a><a href="/report-illegal-content">Report illegal content</a><a href="/privacy-request">Submit a privacy request</a>
+</nav><div class="policy-sections">
+{% set terms_section %}
+<section id="terms">
+<h2>Terms of service</h2><p>Version {{ version }} · <a href="/platform-policy">Review agreement</a></p>
+<section class="policy-entry" id="copyright">
+<h3>Who owns what</h3>
+<p>© Nexovia Hub applies to original website code, design and materials we own. You keep the rights you hold in the work you publish. Uploading or publishing it gives Nexovia Hub permission to host, process and display it according to your visibility settings. Third-party material remains subject to its owners’ rights and any applicable licenses.</p>
+<p><a href="/report-illegal-content">Report a copyright concern</a></p>
+</section>
+{% for heading,body in sections %}<section class="policy-entry"><h3>{{ heading }}</h3><p>{{ body }}</p></section>{% endfor %}</section>
+{% endset %}
+{% set privacy_section %}
+<section id="privacy"><h2>Privacy policy</h2>
+<p>How Nexovia Hub uses your data, who can receive it, and how to exercise your privacy rights.</p>
+<p><a href="/privacy-request">Make a privacy request</a> · <a href="/data-retention">Data retention</a> · <a href="/security">Security and moderation</a> · <a href="#cookies">Cookie preferences</a> · <a href="#connections">Privacy policies for connected services</a></p>
+{% for heading,body in privacy_sections %}<section class="policy-entry"><h3>{{ heading }}</h3><p>{{ body }}</p></section>{% endfor %}</section>
+{% endset %}
+{% if first_section == 'terms' %}{{ terms_section }}{% elif first_section == 'privacy' %}{{ privacy_section }}{% endif %}
+<section id="content"><h2>Content rules</h2>{% include "policies/content_sections.html" %}</section>
+{% if first_section != 'terms' %}{{ terms_section }}{% endif %}
+{% if first_section != 'privacy' %}{{ privacy_section }}{% endif %}
+<section id="cookies"><h2>Cookies and browser preferences</h2>
+<p>Sign-in and security cookies let you stay signed in, protect forms and recognize a trusted device when you request it. Your browser can also remember your theme and whether you accepted the current terms. If you allow optional cookies, a 30-day cookie can fill in your creator username, public browsing email or school username on this browser. Owners can also choose to recognize a device for 30 days after two-factor verification. Choosing necessary cookies only in Cookie preferences revokes recognition on that browser. Remembering a sign-in name does not sign you in. You still need your password or a linked sign-in provider, along with any required Nexovia verification. <a href="/schools/cookie-preferences">Change cookie preferences</a>. Clear site data in your browser to remove these settings. This will sign you out and may require you to set your preferences again.</p>
+<p>Nexovia Hub does not ask you to accept optional tracking cookies here. Any future optional analytics or marketing cookies will require a separate choice before they are enabled.</p></section>
+<section id="connections"><h2>Integration policies</h2><p>External connections are optional. Each provider has its own permissions and terms. Use Contact us or report for issues within Nexovia Hub.</p>
+{% include "policies/google_signin_notice.html" %}
+{% for item in items %}<article class="card"><h3>{{ item.name }}</h3><p>{{ item.description }}</p><a href="{{ item.terms }}" rel="noreferrer">Service terms</a> · <a href="{{ item.privacy }}" rel="noreferrer">Privacy policy</a></article>{% endfor %}</section></div></div>{% endblock %}
