@@ -95,21 +95,17 @@
     </details>
     <details class="guide-requirements"><summary>Meet other FTC teams</summary>
     <p>Accept a team invitation to see FTC teams first in Discover. Member badges appear after team verification. Your tag reflects membership on Nexovia Hub. It does not certify your identity. Use normal order to browse all topics.</p>
-    <p>Team creators can open Captain, sponsors &amp; awards and request verification with an official team contact page. Staff check team registration and authority separately. Both teams need approval. Only public teams appear as destinations. Withdraw in the same menu to stop sharing through Nexovia Hub.</p>
-    <p>To invite sponsors, choose Captain, sponsors &amp; awards and enable the sponsor button. It is off by default. Visitors can confirm their email without an account. Team admins receive a read-only notice under Chats. Check the organisation with a coach before following up by email.</p>
+    <p>Team creators can open Captain &amp; awards and request verification with an official team contact page. Staff check team registration and authority separately. Both teams need approval. Only public teams appear as destinations. Withdraw in the same menu to stop sharing through Nexovia Hub.</p>
     <p>Contact opens another website. Keep personal details private and involve your coach. If your number is taken, use Report this claim and add your official team link.</p>
     </details>{% endif %}
     <p>{{ description }}</p>
     <details class="guide-requirements"><summary>Before you publish</summary>
       <p>Save your draft, check the audience and choose Publish. Only public work eligible for Discover can appear there. If a review is required, wait for a decision.</p>
-      {% if name in ('Sales Catalogue','Writer','Manga Artist','Education','Art & Creative','Music & Audio','Animator') %}
-      <p>For sales, accept the sales terms and activate your listing. Listings, commissions and photos can need separate approval. Staff check hosted payment links for suspicious destinations before buyers can use them. A replacement can wait for review while the approved link stays live for the same offer. Select “Take down the live link immediately” to withdraw it. A review cannot guarantee a safe transaction.</p>
-      {% endif %}
       {% if name in ('Writer','Manga Artist') %}<p>Choose who can read the full book and mark any sample pages you want visitors to see.</p>
       {% elif name=='Résumé' %}<p>Choose public or invitation-only access. Check contact details and file download permissions first.</p>
       {% elif program %}<p>Get permission to share team work and keep minors' identities and contact details private. Publishing here is independent of FIRST registration, judging and official submissions. Award counts appear after Nexovia review.</p>
       {% elif name=='Education' %}<p>Check course and resource visibility separately. Publishing a portfolio does not open private school workspaces.</p>
-      {% elif name=='Job Application' %}<p>Choose whether you are seeking work or hiring. Check the position and contact details before publishing.</p>
+      {% elif name=='Job Application' %}<p>Check that the projects, experience and contact details you want to share are visible to the intended audience.</p>
       {% endif %}
     </details>
     {% endif %}

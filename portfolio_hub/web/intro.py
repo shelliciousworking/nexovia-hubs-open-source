@@ -21,8 +21,8 @@ TOUR = (
         'Creator - collect media, projects and links',
     )),
     ('Art and audio', 'Share finished work or show how you made it.', (
-        'Art & Creative - share artwork, timelapses and commissions',
-        'Music & Audio - add tracks, projects and commissions',
+        'Art & Creative - share artwork, timelapses and works in progress',
+        'Music & Audio - share tracks, performances and projects',
         'Creator Team - work on shared projects, media and updates',
     )),
     ('Photography and video', 'Give each gallery, production or reel its own space.', (
@@ -54,11 +54,9 @@ TOUR = (
         'Freelancer - list services, past work and availability',
         'Consultant - explain your practice and client outcomes',
     )),
-    ('Business and opportunities', 'Help visitors find your services or take the next step.', (
-        'Business Profile - introduce your services and team',
+    ('Professional portfolios', 'Help visitors understand your work and experience.', (
         'Nonprofit - share your programs and how to get involved',
-        'Sales Catalogue - list items and receive private enquiries',
-        'Job Application - post openings or show you are seeking work',
+        'Job Application - present selected work and experience when applying for roles',
     )),
     ('Education and challenges', 'Choose a workspace for learning, research or competition.', (
         'Education - share resources and manage class assignments',

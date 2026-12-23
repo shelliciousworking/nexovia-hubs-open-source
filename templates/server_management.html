@@ -1,7 +1,7 @@
 {% extends "feature_page.html" %}
 {% block metadata %}<meta name="robots" content="noindex">{% endblock %}
 {% block content %}
-<nav aria-label="Server controls"><a href="/schools/provision">School setup</a> · <a href="/sales/company-verification">Company verification</a> · <a href="#activity">Activity</a> · <a href="#traffic-watch">Traffic watch</a> · <a href="#security-counters">Security counters</a> · <a href="#discord-community">Discord community</a> · <a href="#vault-usage">Vault activity</a> · <a href="#traffic">Traffic limits</a> · <a href="#uploads">Uploads</a> · <a href="#storage">Storage &amp; accounts</a> · <a href="#sessions">Sessions</a> · <a href="#cleanup">Cleanup</a> &middot; <a href="#encryption">Encryption</a> &middot; <a href="#launch-security">Launch security</a> · <a href="/management/security">Security review</a></nav>
+<nav aria-label="Server controls"><a href="/schools/provision">School setup</a> · <a href="#activity">Activity</a> · <a href="#traffic-watch">Traffic watch</a> · <a href="#security-counters">Security counters</a> · <a href="#discord-community">Discord community</a> · <a href="#vault-usage">Vault activity</a> · <a href="#traffic">Traffic limits</a> · <a href="#uploads">Uploads</a> · <a href="#storage">Storage &amp; accounts</a> · <a href="#sessions">Sessions</a> · <a href="#cleanup">Cleanup</a> &middot; <a href="#encryption">Encryption</a> &middot; <a href="#launch-security">Launch security</a> · <a href="/management/security">Security review</a></nav>
 <section class="card" id="launch-security" aria-labelledby="launch-security-title">
 <h2 id="launch-security-title">Launch security</h2>
 <ul>
@@ -101,7 +101,7 @@
 </section>
 <h3>Upload malware checks</h3>
 <p data-scanner-state>Checking configuration…</p>
-<p>Applies to portfolio uploads, school files, listing images, sales evidence, profession documents, spreadsheet previews and tour videos. Private vault text and encrypted backup inspections stay separate. Configuration does not confirm scanner health.</p>
+<p>Applies to portfolio uploads, school files, profession documents, spreadsheet previews and tour videos. Private vault text and encrypted backup inspections stay separate. Configuration does not confirm scanner health.</p>
 <h2>Private birthday encryption</h2>
 <p>A separate key can be provisioned for birthday records. Rotation moves at most 25 older records per batch. A completed migration waits until the configured key set changes.</p>
 {% if rotation.invalid %}<p role="alert">The configured birthday keys are invalid.</p>{% elif not rotation.configured %}<p>Separate key unavailable. Existing birthday encryption remains in use.</p>{% endif %}

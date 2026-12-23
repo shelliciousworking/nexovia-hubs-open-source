@@ -21,7 +21,6 @@
         ["hobbyist", "creative", "folder", "Hobbyist", "Personal interests and projects in progress.", ["My interests", "Works in progress"]],
         ["craftsman", "creative", "tools", "Craftsman", "Handmade work, techniques and materials.", ["Handmade work", "Materials and process"]],
         ["product-designer", "professional", "art", "Product Designer", "Product case studies, research and prototypes.", ["Case studies", "User research", "Prototypes"]],
-        ["business", "professional", "case", "Business Profile", "Introduce your business, services and people.", ["Business services", "Our work", "Contact"]],
         ["nonprofit", "professional", "users", "Nonprofit", "Programs, impact and ways to get involved.", ["Mission and programs", "Impact", "Get involved"]],
         ["publisher", "professional", "book", "Publisher", "A publishing catalogue and creator discovery.", ["Catalogue", "Submissions and guidelines", "About the imprint"]],
         ["animator", "creative", "video", "Animator", "Animation, storyboards and showreels.", ["Animation reel", "Storyboards"]],
@@ -37,8 +36,7 @@
         {key:'professional',section:'professional',icon:'case',name:'Professional',description:'Structured project documentation.'},
         {key:'professional-team',section:'professional',icon:'users',name:'Professional Team',description:'A shared workspace for project teams.',team:true},
         {key:'group',section:'professional',icon:'terminal',name:'Development Team',description:'Team workspace with a terminal-style banner.',team:true},
-        {key:'sales',section:'professional',icon:'case',name:'Sales Catalogue',description:'Display items and bundles, list EUR prices and receive private enquiries.'},
-        {key:'job-application',section:'professional',icon:'person',name:'Job Application',description:'Show that you’re seeking work, or list positions and manage applications.'},
+        {key:'job-application',section:'professional',icon:'person',name:'Job Application',description:'Present selected work and experience when applying for roles.'},
         {key:'education',section:'education',icon:'book',name:'Education',description:'A class workspace for resources, projects and tasks.',team:true},
         {key:'ftc-team',section:'challenges',icon:'tools',name:'FIRST Tech Challenge',description:'Team engineering portfolio, match history and reviewed awards.',team:true},
         {key:'ftc-archive',section:'challenges',icon:'book',name:'FTC season archive',description:'Free personal portfolio for past seasons. Record a team number without claiming it.'},
@@ -64,7 +62,7 @@
         if(roboticsCode(template)||template==='ftc-archive')return 'engineering';
         if(template==='student')return '';
         if(template==='writer')return 'writer';
-        if(['job-application','sales'].includes(template))return 'professional';
+        if(template==='job-application')return 'professional';
         return ['art','engineering','music','group','creator','education'].includes(template)?template:'';
     }
 
@@ -81,7 +79,6 @@
             const isWriter = template==='writer';
             const isDevelopment = template==='group';
             const isPhotography = template==='photography';
-            const hiring = template==='job-application' && overrides.jobMode==='hiring';
             const specialty=specialtyPresets.find(preset=>preset.key===template);
             const moduleNames=isPhotography?['Selected shoots']:isWriter?['Writing samples','Publications']:
                 (specialty?.modules||[]).filter(title=>title!=='Case studies');
@@ -119,7 +116,7 @@
                 writingSections.unshift({id:'custom_'+uid(),title:'Photo gallery',private:true,items:[],
                     photoGallery:{layout:'grid',width:1200,height:800,photos:[]}});
             }
-            const isProfessional = ['professional','professional-team','job-application','sales'].includes(template);
+            const isProfessional = ['professional','professional-team','job-application'].includes(template);
             const isLearning = ['education','student'].includes(template);
             const isCandidate = template==='job-application';
             const isGroup = templates.some(item=>item.key===template && item.team);
@@ -164,8 +161,8 @@
                     imagePos: 'center',
                     size: 'standard',
                     
-                    title: overrides.title || (specialty?specialty.name+' Portfolio':'') || ({'creator-team':'Our Creator Team',writer:'Writing Portfolio',education:'Class Workspace',student:'Student Portfolio','job-application':hiring?'Hiring Portfolio':'Application Portfolio',sales:'Sales Catalogue'}[template]) || (isGroup ? 'Our Development Team' : isArt ? 'My Art Studio' : isMusic ? 'My Music & Productions' : isCreator ? 'My Creator Portfolio' : 'My Engineering Portfolio'),
-                    subtitle: overrides.subtitle || specialty?.description || ({writer:'Writing samples, publications and work in progress.',education:'Class projects, resources and tasks.',student:'Coursework, projects and learning milestones.','job-application':hiring?'Open positions and information for applicants.':'Selected work, experience and credentials.',group:'Repository, milestones, tasks and releases.'}[template]) || (isGroup ? 'Building smart software, hardware, and creative projects together.' : 'Projects, progress, updates, and milestones all in one place.')
+                    title: overrides.title || (specialty?specialty.name+' Portfolio':'') || ({'creator-team':'Our Creator Team',writer:'Writing Portfolio',education:'Class Workspace',student:'Student Portfolio','job-application':'Application Portfolio'}[template]) || (isGroup ? 'Our Development Team' : isArt ? 'My Art Studio' : isMusic ? 'My Music & Productions' : isCreator ? 'My Creator Portfolio' : 'My Engineering Portfolio'),
+                    subtitle: overrides.subtitle || specialty?.description || ({writer:'Writing samples, publications and work in progress.',education:'Class projects, resources and tasks.',student:'Coursework, projects and learning milestones.','job-application':'Selected work, experience and credentials.',group:'Repository, milestones, tasks and releases.'}[template]) || (isGroup ? 'Building smart software, hardware, and creative projects together.' : 'Projects, progress, updates, and milestones all in one place.')
                 },
                 settings: {
                     themeMode: isProfessional||isLearning||isWriter||specialty?'light':'blend',
@@ -179,11 +176,9 @@
                     resources: isLearning,
                     art: isArt || isCreator || isWriter || template==='mangaka',
                     music: isMusic || isCreator,
-                    commissions: isArt || isMusic,
-                    jobs: isCandidate,
+                    jobs: false,
                     todos: !isBlank || isDevelopment || isCreator || isLearning
                 },
-                ...(isCandidate?{jobs:{seeking:!hiring,positions:hiring&&overrides.positionTitle?[{id:uid(),title:overrides.positionTitle,location:'',description:'',status:'private'}]:[]}}:{}),
                 finance: [], resources: [], financePrivate: true, resourcesPrivate: true,
                 todoSettings: { private: true },
                 customTitles: {},
@@ -201,7 +196,7 @@
                 profiles: isGroup ? [] : [{
                     id: uid(),
                     name: overrides.ownerName || 'Your Name',
-                    role: specialty?.name || (isWriter ? 'Writer' : isCandidate ? (hiring?'Hiring team':'Candidate') : isLearning ? 'Student' : isArt ? 'Digital Artist & Animator' : isMusic ? 'Music Producer & Sound Designer' : isCreator ? 'Content Creator' : 'Maker & Engineer'),
+                    role: specialty?.name || (isWriter ? 'Writer' : isCandidate ? 'Candidate' : isLearning ? 'Student' : isArt ? 'Digital Artist & Animator' : isMusic ? 'Music Producer & Sound Designer' : isCreator ? 'Content Creator' : 'Maker & Engineer'),
                     bio: isLearning||isCandidate||isWriter||specialty?'':'Welcome to my portfolio! Here I track my active projects, experiments, and finished creations.',
                     avatar: '',
                     links: isLearning||isCandidate||isWriter||specialty?[]:[
@@ -231,21 +226,6 @@
                 certs: [],
                 artworks: [],
                 musicTracks: [],
-                commissions: {
-                    status: 'open',
-                    pendingLimit: 50,
-                    currency: '€',
-                    contactEmail: '',
-                    terms: isDevelopment||isLearning||isCandidate?'':'50% upfront, 50% upon delivery. Includes 2 revision rounds.',
-                    tiers: isDevelopment||isLearning||isCandidate?[]:[
-                        { id: uid(), name: 'Basic Package', price: 35, turnaround: '3–5 days', description: 'Clean result for smaller commissions.' },
-                        { id: uid(), name: 'Extended Package', price: 85, turnaround: '1–2 weeks', description: 'Full production including source files.' }
-                    ],
-                    addons: isDevelopment?[]:[
-                        { id: uid(), name: 'Rush delivery (48h)', price: 20 },
-                        { id: uid(), name: 'Commercial use', price: 30 }
-                    ]
-                }
             };
         }
 
@@ -253,7 +233,7 @@
     function open({starter,api,ftcPilot=false,reportNumber,personalOnly=false,openModal,workspaceIcon,esc,statuses,saveCreation,focusFor,canCreateExamples=false}){
         const preset=[...templates,blank].find(t=>t.name===starter?.build&&(!ftcPilot||t.key!=='ftc-team')&&(!personalOnly||!t.team));
         const example=preset&&['0','1','2'].includes(starter.example)?Number(starter.example):0;
-        let fields={guide:preset&&['quick','detailed'].includes(starter.tutorial)?starter.tutorial:false,title:'',subtitle:'',category:'',ownerName:'',status:'active',jobMode:'candidate',positionTitle:'',firstProject:'',repository:'',teamNumber:'',resumeAudience:''};
+        let fields={guide:preset&&['quick','detailed'].includes(starter.tutorial)?starter.tutorial:false,title:'',subtitle:'',category:'',ownerName:'',status:'active',firstProject:'',repository:'',teamNumber:'',resumeAudience:''};
 
         function swatch(template){
             return `<span class="creation-swatch" data-creation-theme="${portfolioArtwork(template.key)}" data-swatch="${template.key}">${workspaceIcon(template.icon)}</span>`;
@@ -389,14 +369,6 @@
                     ${archive?'<p>Record a past season without claiming a number. This free archive counts as one personal portfolio. Matching verified teams link automatically when public if you are a current member or maker.</p>':''}
                     ${code?'<div class="field"><label for="np-team-number">'+code+' team number</label><input class="input" id="np-team-number" inputmode="numeric" pattern="[1-9][0-9]{0,5}" maxlength="6" required value="'+esc(fields.teamNumber)+'">'+(currentFTC?'<button type="button" class="btn btn-xs btn-surface" data-claim-help hidden>Is this wrong? Contact us</button><small role="status" data-ftc-check></small>':'')+'<small>'+(code==='FTC'?'':'One portfolio per number in this program. Experimental template. ')+'<a href="/guide#guide-'+code+'" target="_blank" rel="noopener">Read the team guide</a></small></div>':''}
                     ${template.key==='resume'?'<div class="field"><label for="np-resume-audience">Who can view your résumé after you publish?</label><select class="select" id="np-resume-audience" required><option value="">Choose an audience</option><option value="unlisted" '+(fields.resumeAudience==='unlisted'?'selected':'')+'>Invite only · anyone with your private sharing link</option><option value="public" '+(fields.resumeAudience==='public'?'selected':'')+'>Public · anyone can find it</option></select></div>':''}
-                    ${template.key==='job-application'?`
-                        <div class="field"><label for="np-job-mode">What are you here to do?</label>
-                        <select class="select" id="np-job-mode"><option value="candidate">Look for work</option>
-                            <option value="hiring" ${fields.jobMode==='hiring'?'selected':''}>Hire for an open role</option></select></div>
-                        <div class="field" data-hiring-position ${fields.jobMode==='hiring'?'':'hidden'}>
-                            <label for="np-position">First position title (optional)</label>
-                            <input class="input" id="np-position" maxlength="120" value="${esc(fields.positionTitle)}">
-                            <small>Starts private. Add details before opening applications.</small></div>`:''}
                     ${template.key==='group'?`
                         <div class="field"><label for="np-project">First project name (optional)</label>
                             <input class="input" id="np-project" maxlength="120" value="${esc(fields.firstProject)}"></div>
@@ -419,7 +391,7 @@
                         staffExample:fields.staffExample,
                         title:fields.title,subtitle:fields.subtitle||undefined,
                         category:fields.category||undefined,ownerName:fields.ownerName||undefined,
-                        status:fields.status,memberPortfolioIds:[], jobMode:fields.jobMode,positionTitle:fields.positionTitle,
+                        status:fields.status,memberPortfolioIds:[],
                         firstProject:fields.firstProject,repository:fields.repository,teamNumber:fields.teamNumber,resumeAudience:fields.resumeAudience
                     },body.querySelector('[data-creation-back]'),fields.guide&&{length:fields.guide,example:preset===template?example:0});
                 }
@@ -428,7 +400,6 @@
                 const value=id=>body.querySelector('#np-'+id)?.value.trim();
                 fields={staffExample:canCreateExamples&&body.querySelector('#np-example').checked,guide:body.querySelector('#np-guide').checked?value('length'):false,title:value('title'),subtitle:value('sub'),category:value('cat'),
                         ownerName:value('owner'),status:value('status'),
-                        jobMode:value('job-mode')??fields.jobMode,positionTitle:value('position')??fields.positionTitle,
                         firstProject:value('project')??fields.firstProject,repository:value('repo')??fields.repository,teamNumber:value('team-number')??fields.teamNumber,resumeAudience:value('resume-audience')??fields.resumeAudience};
             }
             if(currentFTC){
@@ -455,8 +426,6 @@
                 input.oninput();
             }
             body.querySelector('#np-guide').onchange=e=>{body.querySelector('#np-length-field').hidden=!e.target.checked;};
-            const jobMode=body.querySelector('#np-job-mode');
-            if(jobMode)jobMode.onchange=()=>{body.querySelector('[data-hiring-position]').hidden=jobMode.value!=='hiring';};
             body.querySelector('[data-creation-back]').onclick=()=>{
                 rememberFields();
                 chooseTemplate(template.key);

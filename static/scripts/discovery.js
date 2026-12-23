@@ -41,8 +41,6 @@
             if (hubFilter === 'individual' && pf.kind === 'group') return false;
             if (hubFilter === 'group' && pf.kind !== 'group') return false;
             if (selectedCategories.length && !(interestsOf?.(pf) || [categoryOf(pf)]).some(key => selectedCategories.includes(key))) return false;
-            if (special.includes('supporter') && !pf.supporter) return false;
-            if (special.includes('donor') && !pf.donor) return false;
             const hidden = pf.hiddenSections || [];
             const book=['writer','mangaka'].includes(pf.template);
             if(special.includes('books')&&!book)return false;
@@ -51,7 +49,6 @@
             if(special.includes('featured')&&!pf.showcased&&!pf.showcasedProjects)return false;
             if(special.includes('verified')&&!pf.verifiedCreator&&!pf.verifiedProfession)return false;
             const projects = pf.projects || [];
-            if (special.includes('open') && !(pf.modules?.commissions && !hidden.includes('commissions') && pf.commissions?.status === 'open')) return false;
             if (special.includes('active') && (hidden.includes('projects') || !projects.some(p => !['completed','archived'].includes(p.status)))) return false;
             if (special.includes('completed') && (hidden.includes('archive') || !projects.some(p => ['completed','archived'].includes(p.status)))) return false;
             const jobs = hidden.includes('jobs') ? null : (pf.jobs ?? (pf.template === 'job-application' ? {seeking:true} : null));

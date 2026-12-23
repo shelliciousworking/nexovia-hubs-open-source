@@ -60,7 +60,7 @@
             archive: 'Completed / Archive', goals: 'Goals', upcoming: 'Upcomings',
             interests: 'Interests & Skills', todos: 'To-do List',
             certs: 'Certificates & Studies', artworks: 'Art & Timelapses',
-            music: 'Music & Audio', commissions: 'Commissions',
+            music: 'Music & Audio',
             completed: 'Completed', archived: 'Archived', reopen: '↩ Reopen',
             finish: 'Finish', archiveBtn: 'Archive', moveArchive: 'Move to archive',
             noItems: 'Nothing added yet.', requiredField: 'Please enter a title or name first.',
@@ -71,7 +71,7 @@
         const {renderExternalLinks, toggleYouTubePlayer,
                  openIntegrationPolicies, openPrivateYouTubeAnalytics, openExternalApps} =
             window.PortfolioIntegrations.create({api, esc, safeUrl, renderSocialIcon, openModal, showToast, onProfileImported:()=>{refreshDiscovery().catch(()=>{});}});
-        const {openBugReports, openSupport, openSupporterInfo} =
+        const {openBugReports, openSupport} =
             window.PortfolioHelpdesk.create({api, esc, openModal, closeModal, setOnlineMenu, showToast, refreshTeamUnread});
 
         const portfolioJobs=window.NexoviaJobs.create({
@@ -251,7 +251,6 @@
             m.todoSettings = Object.assign({}, base.todoSettings, (raw && raw.todoSettings) || {});
             m.customTitles = Object.assign({}, (raw && raw.customTitles) || {});
             m.bioStats = Object.assign({}, base.bioStats, (raw && raw.bioStats) || {});
-            m.commissions = Object.assign({}, base.commissions, (raw && raw.commissions) || {});
             m.profiles = Array.isArray(m.profiles) ? m.profiles : [];
             m.projects = Array.isArray(m.projects) ? m.projects : [];
             m.goals = Array.isArray(m.goals) ? m.goals : [];
@@ -268,7 +267,7 @@
             m.resourcesPrivate = m.resourcesPrivate !== false;
             m.memberPortfolioIds = Array.isArray(m.memberPortfolioIds) ? m.memberPortfolioIds : [];
 
-            const requiredOrder = ['about', 'projects', 'artworks', 'music', 'certs', 'commissions', 'jobs', 'goals', 'upcoming', 'todos', 'interests', 'archive', 'finance', 'resources', 'community', 'courses'];
+            const requiredOrder = ['about', 'projects', 'artworks', 'music', 'certs', 'jobs', 'goals', 'upcoming', 'todos', 'interests', 'archive', 'finance', 'resources', 'community', 'courses'];
             m.hiddenSections=Array.isArray(m.hiddenSections)?m.hiddenSections.filter(key=>key!=='about'):[];
             m.customSections=Array.isArray(m.customSections)?m.customSections:[];
             requiredOrder.push(...m.customSections.map(s=>s.id));
@@ -287,21 +286,8 @@
         let exportPin = null;
         let favouriteIds=new Set(),favouriteBusy=false; let hubFilter = 'global'; let discoveryData=[],ownedIds=[],visibilityModes={},publicViewing=false;
         let discoverySignature='',discoveryBusy=false,creationDates={};
-        const worldNote=document.getElementById('world-growth-note');
-        try {
-            const started=sessionStorage.getItem('nexovia-session-start')||String(Date.now());
-            sessionStorage.setItem('nexovia-session-start',started);
-            fetch('/api/world-growth',{cache:'no-store'}).then(response=>response.ok?response.json():null).then(result=>{
-                const stamp=result?.announcement;
-                if(stamp && Number(started)>=stamp*1000 && sessionStorage.getItem('nexovia-world-seen')!==String(stamp)){
-                    worldNote.hidden=false;
-                    sessionStorage.setItem('nexovia-world-seen',String(stamp));
-                }
-            }).catch(()=>{});
-            worldNote.querySelector('button').onclick=()=>{worldNote.hidden=true;};
-        }catch(error){}
         let preferredFocus=[],focusOptions={},templateFocus={},interestTemplates={},reportCategories={};
-        let ftcTeams=[],ftcTargets=[],ftcFirst=true,sponsorTeams=[],firstPrograms=[],firstBadges=[],firstMember=false,ftcPilot=false,pilotMember=false;
+        let ftcTeams=[],ftcTargets=[],ftcFirst=true,firstPrograms=[],firstBadges=[],firstMember=false,ftcPilot=false,pilotMember=false;
         async function refreshDiscovery(){if(discoveryBusy)return;discoveryBusy=true;try{
             const workspace=owner||collaborator;
             const [d,v]=await Promise.all([
@@ -312,10 +298,10 @@
             const pilotLink=document.getElementById('pilot-link');
             if(pilotLink)pilotLink.hidden=!(ftcPilot&&(owner||pilotMember));
             firstPrograms=d.firstPrograms||[];firstBadges=d.firstBadges||[];firstMember=!!d.firstMember;
-            sponsorTeams=d.sponsorTeams||[];ftcTeams=d.ftcTeams||[];ftcTargets=d.ftcTargets||[];
+            ftcTeams=d.ftcTeams||[];ftcTargets=d.ftcTargets||[];
             const f={ids:d.favourites||[]};
             creationDates=d.dates??(await api('/api/creation-dates')).dates??{};
-            window.PortfolioDiscovery.setLanguageTerms(d.language_terms||[]);preferredFocus=d.preferences||[];focusOptions=d.focus||{};templateFocus=d.templates||{};interestTemplates=d.interest_templates||{};reportCategories=d.report_categories||{};window.renderSponsors?.(d.sponsors||[]);const signature=JSON.stringify([firstPrograms,firstBadges,firstMember,sponsorTeams,ftcTeams,ftcTargets,d.portfolios,v.owned.slice().sort(),v.modes,f.ids.slice().sort(),creationDates,preferredFocus,window.PortfolioDiscovery.recentlyAdded(d.portfolios).map(p=>p.id)]);if(signature===discoverySignature)return;discoveryData=d.portfolios.map(normalizePortfolio);ownedIds=v.owned;visibilityModes=v.modes;favouriteIds=new Set(f.ids);if(currentView==='hub'&&!portfolioTransitionRunning&&document.getElementById('modal-overlay').classList.contains('hidden')&&Date.now()-lastActivity>1200){const y=window.scrollY;renderHub();window.scrollTo(0,y);discoverySignature=signature;}else if(currentView!=='hub')discoverySignature=signature;}finally{discoveryBusy=false;}}
+            window.PortfolioDiscovery.setLanguageTerms(d.language_terms||[]);preferredFocus=d.preferences||[];focusOptions=d.focus||{};templateFocus=d.templates||{};interestTemplates=d.interest_templates||{};reportCategories=d.report_categories||{};const signature=JSON.stringify([firstPrograms,firstBadges,firstMember,ftcTeams,ftcTargets,d.portfolios,v.owned.slice().sort(),v.modes,f.ids.slice().sort(),creationDates,preferredFocus,window.PortfolioDiscovery.recentlyAdded(d.portfolios).map(p=>p.id)]);if(signature===discoverySignature)return;discoveryData=d.portfolios.map(normalizePortfolio);ownedIds=v.owned;visibilityModes=v.modes;favouriteIds=new Set(f.ids);if(currentView==='hub'&&!portfolioTransitionRunning&&document.getElementById('modal-overlay').classList.contains('hidden')&&Date.now()-lastActivity>1200){const y=window.scrollY;renderHub();window.scrollTo(0,y);discoverySignature=signature;}else if(currentView!=='hub')discoverySignature=signature;}finally{discoveryBusy=false;}}
 
         let refreshClicks=[],refreshBlockedUntil=0,manualRefreshBusy=false;
         function refreshCountdown(b,until){const tick=()=>{const left=Math.max(0,Math.ceil((until-Date.now())/1000));b.disabled=left>0;b.textContent=left?'Refresh in '+left+'s':'Refresh';if(!left)clearInterval(timer);};const timer=setInterval(tick,250);tick();}
@@ -839,28 +825,6 @@
             const d=await api('/api/owner-email'+(reveal?'?reveal=1':''));
             const hiddenAddress=(key)=>d.config['has_'+key]?'Verified email on file':'Not configured';
 const b=openModal({title:'Email & notifications',bodyHTML:`<p>${d.configured?'Mail provider configured':'Mail provider not configured'}. Verify again in <a href="/two-factor?return=dashboard&amp;tab=${encodeURIComponent(managementTab)}&amp;panel=owner-email">Two-factor authentication</a> before making changes.</p><label>Address type<select class="input" id="oe-kind"><option value="both">Security and backups</option><option value="security">Security</option><option value="backup">Backup</option></select></label><p id="oe-current">Security: ${esc(d.config.security||hiddenAddress('security'))}<br>Backup: ${esc(d.config.backup||hiddenAddress('backup'))}</p>${d.config.security||d.config.backup?'<button class="btn btn-surface" type="button" id="oe-hide">Hide email addresses</button>':d.config.has_security||d.config.has_backup?'<a class="btn btn-surface" href="/two-factor?return=account-email">Show email with 2FA</a>':''}<label>New address<input class="input" type="email" id="oe-address"></label><button class="btn btn-surface" id="oe-request">Send verification token</button><label>Verification token<input class="input" id="oe-token" autocomplete="off"></label><button class="btn btn-primary" id="oe-confirm">Confirm change</button><p id="oe-feedback" role="status"></p><hr><h3>Email connection test</h3><p id="et-status">Loading…</p><button class="btn btn-surface" id="et-send" disabled>Send one test email</button><label>Test token<input class="input" id="et-token" autocomplete="off"></label><button class="btn btn-primary" id="et-confirm" disabled>Confirm receipt</button><p id="et-feedback" role="status"></p><hr>${[['recovery','Recovery code used'],['backup_completed','Backup generated'],['backup_failed','Backup failed']].map(([k,l])=>`<label><input type="checkbox" data-oe="${k}" ${(d.config.events||[]).includes(k)?'checked':''}> ${l}</label>`).join('')}<button class="btn btn-primary" id="oe-save">Save preferences</button>`});b.querySelector('#oe-hide')?.addEventListener('click',openOwnerEmail);const send=async(action)=>{const feedback=b.querySelector('#oe-feedback');feedback.textContent='Working?';try{await api('/api/owner-email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,kind:b.querySelector('#oe-kind').value,address:b.querySelector('#oe-address').value,token:b.querySelector('#oe-token').value,events:[...b.querySelectorAll('[data-oe]:checked')].map(x=>x.dataset.oe)})});if(action==='confirm'){b.querySelector('#oe-token').value='';const fresh=await api('/api/owner-email');const summary=b.querySelector('#oe-current');summary.replaceChildren('Security: '+(fresh.config.security||'Not configured'),document.createElement('br'),'Backup: '+(fresh.config.backup||'Not configured'));}feedback.textContent=action==='request'?'Verification token sent. Check your inbox.':'Saved.';}catch(e){feedback.textContent=e.message;}};for(const [id,action] of [['request','request'],['confirm','confirm'],['save','preferences']])b.querySelector('#oe-'+id).onclick=()=>send(action);const refreshTest=async()=>{const t=await api('/api/owner-email-test');const labels={available:'One test available',sending:'Sending',pending:'Awaiting receipt',verified:'Delivery verified',expired:'Expired — next release only',failed:'Delivery failed — next release only'};b.querySelector('#et-status').textContent=labels[t.status]||t.status;b.querySelector('#et-send').disabled=t.status!=='available';b.querySelector('#et-confirm').disabled=t.status!=='pending';if(t.status==='pending'){const deadline=Date.now()+Math.max(0,t.expires-t.server_time)*1000;const tick=()=>{if(!b.isConnected||b.querySelector('#et-confirm').disabled)return;const left=Math.max(0,Math.ceil((deadline-Date.now())/1000));b.querySelector('#et-status').textContent='Awaiting receipt · '+left+' seconds';if(left)setTimeout(tick,1000);else refreshTest().catch(e=>showToast(e.message));};tick();}};const testAction=async(action)=>{const feedback=b.querySelector('#et-feedback');feedback.textContent='Working?';b.querySelector('#et-send').disabled=true;b.querySelector('#et-confirm').disabled=true;try{await api('/api/owner-email-test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token:b.querySelector('#et-token').value})});feedback.textContent=action==='send'?'Test email sent.':'Delivery verified.';}catch(e){feedback.textContent=e.message;}finally{await refreshTest().catch(e=>showToast(e.message));}};b.querySelector('#et-send').onclick=()=>testAction('send');b.querySelector('#et-confirm').onclick=()=>testAction('confirm');await refreshTest();}catch(e){showToast(e.message);}}
-async function openCheckoutSettings(){
-            /* billing:start */
-            try{
-                const data=await api('/api/owner-checkout');
-                const body=openModal({title:'Stripe payment links',bodyHTML:`<p>Verify <a href="/two-factor?return=dashboard&amp;tab=${encodeURIComponent(managementTab)}&amp;panel=checkout-settings">2FA</a> again before saving. Donation checkout uses a Stripe Payment Link. Plans use monthly Stripe subscriptions. Configure monthly price IDs and a billing portal in Railway before enabling checkout.</p><div class="card"><strong>Payment publication</strong><p>${data.published?'Payments are published.':'Earliest launch: June 1, 2027, Netherlands time.'}</p>${data.published?'':'<label class="toggle-row"><input type="checkbox" data-launch-ready> Business disclosures, tax, withdrawal and Stripe onboarding are complete.</label><button class="btn btn-primary" data-publish-payments>Publish payments once</button>'}</div><p>Payment alerts: ${data.webhook_configured?'Webhook signing configured':'Webhook signing secret required'} · ${data.pending} awaiting email</p>${data.donation_approved?'':'<p>One-time support checkout requires Stripe approval for Nexovia Hub’s specific setup.</p>'}<label>Checkout<select class="input" data-payment-kind>${['donation','basic','pro','creator','business','world'].map(k=>`<option value="${k}">${k}</option>`).join('')}</select></label><p data-checkout-state role="status"></p><label>Stripe Payment Link URL<input class="input" data-payment-url maxlength="220"></label><label>Stripe Payment Link ID<input class="input" data-payment-id maxlength="100" placeholder="plink_…"></label><label class="toggle-row"><input type="checkbox" data-billing-ready> I have checked Stripe approval, business disclosures, refunds, and cancellation for this checkout.</label><button class="btn btn-primary" data-payment-save>Save link with recent 2FA</button>`});
-                const kind=body.querySelector('[data-payment-kind]'),url=body.querySelector('[data-payment-url]'),id=body.querySelector('[data-payment-id]');
-                const ready=body.querySelector('[data-billing-ready]');
-                const publish=body.querySelector('[data-publish-payments]');
-                if(publish)publish.onclick=async()=>{try{await api('/api/owner-checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'publish',legal_ready:body.querySelector('[data-launch-ready]').checked})});await openCheckoutSettings();}catch(error){showToast(error.message);}};
-                const state=body.querySelector('[data-checkout-state]');const save=body.querySelector('[data-payment-save]');
-                kind.onchange=()=>{url.closest('label').hidden=kind.value!=='donation';id.closest('label').hidden=kind.value!=='donation';save.textContent=kind.value==='donation'?'Save donation link':data.enabled.includes(kind.value)?'Disable plan checkout':'Enable plan checkout';url.value=data.links[kind.value]?.url||'';id.value=data.links[kind.value]?.provider_id||'';ready.checked=false;state.textContent=kind.value!=='donation'&&!data.monthly_configured.includes(kind.value)?'Monthly Stripe configuration is missing':data.published&&(kind.value==='donation'?data.links[kind.value]?.active:data.enabled.includes(kind.value))?'Checkout configured for visitors':'Customer checkout unavailable';};kind.onchange();
-                body.querySelector('[data-payment-save]').onclick=async()=>{
-                    try{
-                        const selected=kind.value;
-                        if(selected!=='donation'){const enabled=!data.enabled.includes(selected);await api('/api/owner-checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'plan-ready',kind:selected,enabled,legal_ready:ready.checked})});data.enabled=enabled?[...data.enabled,selected]:data.enabled.filter(key=>key!==selected);kind.onchange();showToast('Plan checkout updated');return;}
-                        await api('/api/owner-checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:selected,url:url.value.trim(),provider_id:id.value.trim(),legal_ready:ready.checked})});
-                        data.links[selected]={url:url.value.trim(),provider_id:id.value.trim(),active:!!url.value.trim()&&!url.value.trim().split('/').pop().startsWith('test_')};kind.onchange();showToast('Payment link saved');
-                    }catch(error){showToast(error.message);}
-                };
-            }catch(error){showToast(error.message);}
-            /* billing:end */
-        }
         async function openProviderSecurity(filter=''){
             try{
                 const {hacked,providers}=await api('/api/provider-status');
@@ -1126,8 +1090,8 @@ async function openManagementDashboard(tab='Overview',returnPanel='',home=false,
             const audience=audienceKeys.filter(key=>Object.hasOwn(d.counts,key)).map(key=>[key,d.counts[key]]);
 
             const managementIcons={
-                finance:'stats','checkout-settings':'card-pay','provider-security':'shield','server-monitor-button':'server-pulse',
-                sponsors:'banknote','online-sync':'maintenance','account-moderation':'shield','creator-verification':'shield',
+                provider-security:'shield','server-monitor-button':'server-pulse',
+                'online-sync':'maintenance','account-moderation':'shield','creator-verification':'shield',
                 'platform-inbox':'shield','moderation-portfolios':'file','access-manage':'key','reader-manage':'users',
                 'planned-deletions':'clock','paid-storage':'storage','owner-activity':'clock','authentication-activity':'shield',
                 'audit-log':'file','owner-email':'bell','testing-centre':'bug','owner-maintenance':'server',
@@ -1137,20 +1101,20 @@ async function openManagementDashboard(tab='Overview',returnPanel='',home=false,
             const managementLabel=(label,icon)=>'<span class="management-action-label">'+actionIcon(icon)
                 +'<span class="management-action-text">'+esc(label)+'</span></span>';
             const groups={
-                Overview:d.school_only?[['school-approval','School applications','school'],['owner-costs','Hosting costs','stats']]:d.owner?[['creator-applications','Creator account applications','person'],['illegal-content-reports','Illegal content reports','shield'],['school-approval','School applications','school'],...(privatePreview?[]:[['finance','Finance']]),['sponsors','Sponsors']]:d.hosting_usage?[['owner-costs','Hosting costs','stats']]:[],
+                Overview:d.school_only?[['school-approval','School applications','school'],['owner-costs','Hosting costs','stats']]:d.owner?[['creator-applications','Creator account applications','person'],['illegal-content-reports','Illegal content reports','shield'],['school-approval','School applications','school'],]:d.hosting_usage?[['owner-costs','Hosting costs','stats']]:[],
                 Accounts:d.school_only?[['access-manage','Access keys & invitations']]:[['feature-requests','Feature requests','chat'],['public-website-reviews','Public website reviews','star'],['website-reviews','Private website feedback','chat'],['bug-reports','Bug reports','bug'],
                     ['message-reports','Reported messages','chat'],['showcase-reviews','Showcase requests','star'],
                     ['customer-review-reports','Customer review reports','star'],['ftc-awards','FIRST award reviews','file'],
                     ...(d.owner?[['support-queue','Open support requests','chat'],['ban-appeals','Account appeals','shield']]:[]),
-                    ['account-moderation','Account moderation'],['profile-safeguards','Profile safeguards','shield'],['offer-reviews','Offer publication reviews','coin'],['moderation-account-history','Search report history','search'],['external-sales','External sales proof','case'],['creator-requests','Creator verification requests','shield'],...(d.school_approval&&!d.owner?[['school-approval','School applications','school']]:[]),['platform-inbox','Moderation cases & reports'],
-                    ['moderation-portfolios','Review portfolios'],['team-limit-requests','Team limit requests','users'],['creator-verification','Creator verification'],['professional-reviews','Professional verification','shield'],['payment-reviews','Payment link reviews','shield'],
+                    ['account-moderation','Account moderation'],['profile-safeguards','Profile safeguards','shield'],['moderation-account-history','Search report history','search'],['creator-requests','Creator verification requests','shield'],...(d.school_approval&&!d.owner?[['school-approval','School applications','school']]:[]),['platform-inbox','Moderation cases & reports'],
+                    ['moderation-portfolios','Review portfolios'],['team-limit-requests','Team limit requests','users'],['creator-verification','Creator verification'],['professional-reviews','Professional verification','shield'],
                     ...(!d.owner&&d.security_review?[['access-manage','Access keys & invitations']]:[]),...(d.owner?[['age-safety-review','Age and parental controls','shield'],['access-manage','Access keys & invitations'],...(privatePreview?[]:[['reader-manage','Browsing accounts','users']]),
                                  ['planned-deletions','Planned deletions']]:[])],
                 Activity:[['owner-activity','Owner activity log'],['authentication-activity','Authentication activity'],['audit-log','Security and account audit log']],
                 Storage:[['storage-capacity','Storage allocation','storage'],['owner-costs','Hosting costs','stats'],['manage-schools','Manage schools','school'],['account-quotas','Account quota overrides'],
-                         ...(privatePreview?[]:[['paid-storage','Paid storage assignments']]),['online-backup','Database backup']],
+                         ['online-backup','Database backup']],
                 Server:[['owner-maintenance','Server management'],['server-monitor-button','Server diagnostics'],['online-sync','Synchronization settings']],
-                Settings:[...(privatePreview?[]:[['checkout-settings','Stripe payment links']]),['provider-security','External provider security'],['testing-centre','Testing centre'],['security-overview','Download security overview','shield'],['owner-email','Email & notifications']]
+                Settings:[['provider-security','External provider security'],['testing-centre','Testing centre'],['security-overview','Download security overview','shield'],['owner-email','Email & notifications']]
             };
             const queueGroups=[
                 ['Support & feedback','chat',['support-queue','feature-requests','bug-reports','website-reviews','public-website-reviews']],
@@ -1235,10 +1199,7 @@ async function openManagementDashboard(tab='Overview',returnPanel='',home=false,
                 else if(id==='age-safety-review')location.assign('/age-safety');
                 else if(id==='reader-manage')openBrowsingPanel(panel);
                 else if(id==='creator-verification')openVerification();
-                else if(id==='finance')document.getElementById('finance-workspace')?.click();
-                else if(id==='sponsors')location.href='/sponsors';
                 else if(id==='owner-costs')openOwnerCosts();
-                else if(id==='checkout-settings')openCheckoutSettings();
                 else if(id==='provider-security')openProviderSecurity();
                 else if(id==='online-sync')openSyncSettings();
                 else document.getElementById(id)?.click();
@@ -1360,7 +1321,7 @@ async function openManagementDashboard(tab='Overview',returnPanel='',home=false,
                 await b.querySelector('[data-dashboard-action="security-review"]')?.onclick();
                 if(returnPanel==='security-overview'&&inlinePanel)await runAction('security-overview');
             }
-            const panels={'account-keys':manageAccessKeys,'owner-email':openOwnerEmail,'provider-security':openProviderSecurity,'checkout-settings':openCheckoutSettings,'chat-word-filter':()=>b.querySelector('[data-dashboard-action="chat-word-filter"]')?.click(),'storage-capacity':()=>b.querySelector('[data-dashboard-action="storage-capacity"]')?.click()};
+            const panels={'account-keys':manageAccessKeys,'owner-email':openOwnerEmail,'provider-security':openProviderSecurity,'chat-word-filter':()=>b.querySelector('[data-dashboard-action="chat-word-filter"]')?.click(),'storage-capacity':()=>b.querySelector('[data-dashboard-action="storage-capacity"]')?.click()};
             if(Object.hasOwn(panels,returnPanel)&&(d.owner||returnPanel==='account-keys'&&d.security_review))await panels[returnPanel]();
         }catch(e){showToast(e.message);}}
         function addQueueRecordFilter(body){
@@ -1690,7 +1651,7 @@ async function openManagementDashboard(tab='Overview',returnPanel='',home=false,
                 'online-storage':'storage','team-notifications':'inbox','account-quotas':'storage','team-limits':'users',
                 'creator-insights':'chart','security-policy':'server','drawer-friend-add':'users',
                 'account-security':'shield','online-publish':'globe','online-backup':'download','portable-portfolios':'archive',
-                'online-logout':'logout','public-update-log':'file','public-support':'chat','sidebar-supporter':'heart',
+                'online-logout':'logout','public-update-log':'file','public-support':'chat',
                 'btn-hub-theme':'sun','drawer-policy-overview':'file','age-safety-link':'shield','showcase-link':'star','server-monitor-button':'server-pulse'
             };
             const ignoreDuplicates=id=>['team-notifications','online-requests'].includes(id);
@@ -1956,19 +1917,13 @@ async function openManagementDashboard(tab='Overview',returnPanel='',home=false,
                 {label:'Conversations',actions:[
                     action('inbox-chats','Chats','chat',()=>openTeamChat()),
                     action('inbox-staff','Staff conversations','shield',()=>location.assign('/staff-contact')),
-                    action('inbox-sales','Sales requests & enquiries'+(Number(document.querySelector('[data-sales-alert]')?.dataset.count)?' ('+document.querySelector('[data-sales-alert]').dataset.count+' unread)':''),'case',()=>location.assign('/sales/inquiries')),
                     ...(!owner?[action('inbox-friends','Friend requests','users',()=>openSocial('requests')),
                                 {...action('inbox-contacts','Manage contacts','person',()=>openSocial('friends')),aliases:'blocked accounts friends'}]:[])
                 ]},
                 {label:'Teams, work & account',actions:[
                     action('inbox-invites','Team invitations','users',()=>openTeamInvitations()),
                     action('inbox-announcements','Team notifications','bell',()=>openTeamNotifications()),
-                    action('inbox-commissions','Commission requests','case',openRequests),
-                    action('inbox-briefs','Client enquiries','chat',()=>location.assign('/client-briefs')),
-                    action('inbox-job-requests','Manage jobs','case',()=>{
-                        const jobs=openModal({title:'Manage jobs',bodyHTML:'<div class="support-actions"><button class="btn btn-surface" data-job-direction="sent">My job applications</button><button class="btn btn-surface" data-job-direction="received">Received applications</button></div>'});
-                        jobs.querySelectorAll('[data-job-direction]').forEach(button=>button.onclick=()=>portfolioJobs.manage(button.dataset.jobDirection==='sent'));
-                    }),
+
                     action('inbox-lifecycle','Ownership & account notices','file',openLifecycle),
                     ...(owner?[action('inbox-incidents','Authentication security incidents','shield',openAuthIncidents)]:[])
                 ]},
@@ -2166,7 +2121,6 @@ b.querySelector('#cc-revoke').onclick=async()=>{try{await send('revoke');openCon
             const groups=[
                 ['Content',['Portfolio reports','flag',platformInbox],['Publication language reviews','shield','/management/publication-language'],['Featured showcase','star','/showcase'],['Sensitive posts','shield','/sensitive-posts']],
                 ['Accounts & messages',['Account reports','users',openAccountReports],['Reported messages','chat',openMessageReports],...(owner?[['Chat word filter','shield',openChatWordFilter]]:[]),['Creator verification','person',openVerification],['Professional verification','shield','/management/professions']],
-                ['Marketplace',['Payment link reviews','shield','/management/payment-links'],['Sales review reports','star','/sales/review-queue'],['Product photo moderation','image','/sales/photo-queue']]
             ];
             const body=openModal({title:'Moderation reviews',bodyHTML:groups.map(([group,...actions],index)=>
                 `<section class="inbox-section"><h3>${esc(group)}</h3><div class="comm-inbox">${actions.map(([label,icon,target],i)=>
@@ -2482,7 +2436,7 @@ function personalBanner(p){return /^\/media\/image\/[a-f0-9]{40}\.(jpg|jpeg|png|
         }
         async function openPersonalProfile(account='',edit=false){try{const d=await api('/api/personal-profile'+(account?'?account='+encodeURIComponent(account):''));renderPersonalProfile(d,{account,edit});}catch(e){showToast(e.message);}}
         function renderPersonalProfile(d,{account='',edit=false,publicToken=''}={}){const p=d.profile;const b=openModal({title:d.editable?'My profile & library':d.name,wide:true,bodyHTML:`<div class="card personal-profile-header" style="${profileThemeStyle(p)}">${personalBanner(p)}<header class="profile-preview-title"><div class="mini-account">${miniAvatar(d.name,p)}<h3>${esc(d.name)}</h3></div>
-        ${d.editable&&!edit?`<button type="button" class="btn btn-surface" id="pp-edit">${actionIcon('edit')}Edit profile</button>`:''}</header>${p.pronouns?'<span class="badge">'+esc(p.pronouns)+'</span>':''}${d.special_trusted?'<span class="badge special-trusted-badge">Special Trusted User</span>':''}${(d.professions||[]).map(role=>`<span class="badge ${role.verified?'badge-success':''}">${esc(role.verified?(role.certified?'Certified ':'Verified ')+role.name+(role.reviewed?' · '+role.reviewed:''):role.name+' · self-declared')}</span>`).join(' ')}${d.editable?'<a class="btn btn-surface" href="/professions">My professions</a>':''}${d.business?`<p><span class="badge">${d.business.verified?'Verified business':'Business profile'}</span> · ${esc(d.business.products)} public listings · ${esc(d.business.sold)} public confirmed sales</p>`:''}${d.editable&&d.account!=='owner'?`<p>${esc(d.age)} · <a href="/age-safety">Edit birthday &amp; age verification</a></p>`:''}${d.sponsored?'<p><span class="badge">Sponsor</span></p>':''}${d.editable&&!edit?'<button type="button" class="btn btn-surface" id="pp-focus">Content preferences</button>':''}${!publicToken&&(d.editable||owner)?`<p><small>User ID: ${esc(d.account)}</small> ${presenceHTML(d.presence)}</p>`:''}${d.editable&&edit?`<label class="upload-btn">Change profile photo (max 10 MB)<input type="file" id="pp-avatar" accept="image/jpeg,image/png,image/webp,image/gif"></label>${p.avatar?'<button class="btn btn-surface" id="pp-avatar-remove">Remove photo</button>':''}`:''}${d.editable&&d.plan&&!privatePreview?`<a class="badge" href="${accountSettingsPath}">${esc(d.plan==='creator'?'Pro Creator':d.plan)} plan${d.plan!=='free'?' · Subscribed · Supporter':''}</a>`:''}${d.editable&&edit?`<section class="profile-editor-fields"><h3>Profile settings</h3><label class="upload-btn">Change profile banner (max 10 MB)<input type="file" id="pp-banner" accept="image/jpeg,image/png,image/webp,image/gif"></label>${p.banner?'<button class="btn btn-surface" id="pp-banner-remove">Remove banner</button>':''}<div class="field"><label for="pp-theme">Profile theme</label><input type="color" id="pp-theme" value="${profileAccent(p)}"><small data-profile-contrast aria-live="polite">${window.PortfolioUI.colorContrast(profileAccent(p)).ratio.toFixed(2)}:1 text contrast</small></div><div class="field"><label for="pp-headline">Headline</label><input class="input" id="pp-headline" maxlength="120" value="${esc(p.headline)}"></div><div class="field"><label for="pp-bio">Biography</label><textarea class="textarea" id="pp-bio" maxlength="2000">${esc(p.bio)}</textarea></div><div class="field"><label for="pp-skills">Skills and interests</label><textarea class="textarea" id="pp-skills" maxlength="500">${esc(p.skills)}</textarea></div><div class="field"><label for="pp-pronouns">Pronouns (optional)</label><select class="select" id="pp-pronouns"><option value="">Prefer not to say</option>${['she/her','he/him','they/them','other'].map(value=>`<option value="${value}" ${p.pronouns===value?'selected':''}>${value==='other'?'Other':value}</option>`).join('')}</select><label for="pp-visibility">Profile visibility</label><select class="select" id="pp-visibility">${['private','team','public'].map(v=>`<option ${p.visibility===v?'selected':''}>${v}</option>`).join('')}</select></div><label><input id="pp-business" type="checkbox" ${p.business?'checked':''}> Business profile · show my public listing and sales counts</label><label><input id="pp-show-support" type="checkbox" ${p.show_support?'checked':''}> Show supporter recognition on my public creations</label><details class="profile-feature-settings"><summary>Featured portfolios</summary>${d.library.map(x=>`<label class="toggle-row">${esc(x.title)}<input type="checkbox" data-feature="${esc(x.id)}" ${x.featured?'checked':''}></label>`).join('')}</details></section><div class="profile-save-row"><button class="btn btn-primary" id="pp-save">Save profile</button><button class="btn btn-surface" id="pp-cancel">Cancel</button></div>`:`<p>${esc(p.headline)}</p><p style="white-space:pre-wrap">${esc(p.bio)}</p><small>${esc(p.skills)}</small>`}</div><details class="card" open><summary>Portfolio folder (${d.library.length})</summary><div class="library-banner-grid">${d.library.slice().sort((a,b)=>Number(b.featured)-Number(a.featured)).map(libraryCard).join('')||'<p>No visible portfolios.</p>'}</div></details>${d.teams.length?'<h3>My teams</h3>'+'<div class="library-banner-grid">'+d.teams.map(libraryCard).join('')+'</div>':''}${d.editable?`<button class="btn btn-surface" id="pp-safety">Safety & Privacy</button><button class="btn btn-surface" id="pp-recycle">Recycle bin</button>`:''}`});b.querySelectorAll('[data-library]').forEach(x=>x.onclick=()=>{const id=x.dataset.library;openPortfolioReference(id,d.editable);});addProfileActions(b,d,category=>reportAccount(publicToken||d.account,Boolean(publicToken),category));if(d.editable&&!edit){const connections=document.createElement('section');connections.className='card';connections.innerHTML='<h3>Connected platforms</h3><p role="status">Loading connections…</p>';b.querySelector('.personal-profile-header').after(connections);const list=connections.querySelector('p');api('/api/my-connected-platforms').then(result=>{list.textContent=result.items.map(item=>item.provider+' · '+item.label).join(' • ')||'No connected platforms yet.';}).catch(()=>{list.textContent='Connections could not load.';});}if(account&&!d.editable&&(owner||collaborator)){const contact=document.createElement('button');contact.className='btn btn-surface';contact.textContent='Friendship & blocking';contact.onclick=()=>openSocialContact(account);b.prepend(contact);}const focusButton=b.querySelector('#pp-focus');if(focusButton)focusButton.onclick=openContentPreferences;const editButton=b.querySelector('#pp-edit');if(editButton)editButton.onclick=()=>openPersonalProfile('',true);const themeInput=b.querySelector('#pp-theme');if(themeInput){const preview=()=>{const header=b.querySelector('.personal-profile-header');const bg=validColor(themeInput.value);if(header&&bg){header.style.setProperty('--profile-accent',bg);const contrast=window.PortfolioUI.colorContrast(bg);header.style.setProperty('--profile-ink',contrast.ink);header.style.setProperty('--profile-outline',contrast.halo);header.querySelector('[data-profile-contrast]').textContent=contrast.ratio.toFixed(2)+':1 text contrast';}};themeInput.addEventListener('input',preview);themeInput.addEventListener('change',preview);}const banner=b.querySelector('#pp-banner');if(banner)banner.onchange=()=>changeAvatar(banner.files[0],'banner');const br=b.querySelector('#pp-banner-remove');if(br)br.onclick=async()=>{try{await api('/api/profile-banner',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({banner:''})});openPersonalProfile('',true);}catch(e){showToast(e.message);}};const av=b.querySelector('#pp-avatar');if(av)av.onchange=()=>changeAvatar(av.files[0]);const ar=b.querySelector('#pp-avatar-remove');if(ar)ar.onclick=async()=>{try{await api('/api/profile-avatar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({avatar:''})});openPersonalProfile('',true);}catch(e){showToast(e.message);}};const recycle=b.querySelector('#pp-recycle');if(recycle)recycle.onclick=openRecycle;const safety=b.querySelector('#pp-safety');if(safety)safety.onclick=openSafety;const cancel=b.querySelector('#pp-cancel');if(cancel)cancel.onclick=()=>openPersonalProfile();const save=b.querySelector('#pp-save');if(save)save.onclick=async()=>{try{await api('/api/personal-profile',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({theme:b.querySelector('#pp-theme').value,headline:b.querySelector('#pp-headline').value,bio:b.querySelector('#pp-bio').value,skills:b.querySelector('#pp-skills').value,pronouns:b.querySelector('#pp-pronouns').value,visibility:b.querySelector('#pp-visibility').value,business:b.querySelector('#pp-business').checked,show_support:b.querySelector('#pp-show-support').checked,featured:[...b.querySelectorAll('[data-feature]:checked')].map(x=>x.dataset.feature)})});refreshDrawerProfile();openPersonalProfile();}catch(e){showToast(e.message);}};}
+        ${d.editable&&!edit?`<button type="button" class="btn btn-surface" id="pp-edit">${actionIcon('edit')}Edit profile</button>`:''}</header>${p.pronouns?'<span class="badge">'+esc(p.pronouns)+'</span>':''}${d.special_trusted?'<span class="badge special-trusted-badge">Special Trusted User</span>':''}${(d.professions||[]).map(role=>`<span class="badge ${role.verified?'badge-success':''}">${esc(role.verified?(role.certified?'Certified ':'Verified ')+role.name+(role.reviewed?' · '+role.reviewed:''):role.name+' · self-declared')}</span>`).join(' ')}${d.editable?'<a class="btn btn-surface" href="/professions">My professions</a>':''}${d.editable&&d.account!=='owner'?`<p>${esc(d.age)} · <a href="/age-safety">Edit birthday &amp; age verification</a></p>`:''}${d.editable&&!edit?'<button type="button" class="btn btn-surface" id="pp-focus">Content preferences</button>':''}${!publicToken&&(d.editable||owner)?`<p><small>User ID: ${esc(d.account)}</small> ${presenceHTML(d.presence)}</p>`:''}${d.editable&&edit?`<label class="upload-btn">Change profile photo (max 10 MB)<input type="file" id="pp-avatar" accept="image/jpeg,image/png,image/webp,image/gif"></label>${p.avatar?'<button class="btn btn-surface" id="pp-avatar-remove">Remove photo</button>':''}`:''}${d.editable&&edit?`<section class="profile-editor-fields"><h3>Profile settings</h3><label class="upload-btn">Change profile banner (max 10 MB)<input type="file" id="pp-banner" accept="image/jpeg,image/png,image/webp,image/gif"></label>${p.banner?'<button class="btn btn-surface" id="pp-banner-remove">Remove banner</button>':''}<div class="field"><label for="pp-theme">Profile theme</label><input type="color" id="pp-theme" value="${profileAccent(p)}"><small data-profile-contrast aria-live="polite">${window.PortfolioUI.colorContrast(profileAccent(p)).ratio.toFixed(2)}:1 text contrast</small></div><div class="field"><label for="pp-headline">Headline</label><input class="input" id="pp-headline" maxlength="120" value="${esc(p.headline)}"></div><div class="field"><label for="pp-bio">Biography</label><textarea class="textarea" id="pp-bio" maxlength="2000">${esc(p.bio)}</textarea></div><div class="field"><label for="pp-skills">Skills and interests</label><textarea class="textarea" id="pp-skills" maxlength="500">${esc(p.skills)}</textarea></div><div class="field"><label for="pp-pronouns">Pronouns (optional)</label><select class="select" id="pp-pronouns"><option value="">Prefer not to say</option>${['she/her','he/him','they/them','other'].map(value=>`<option value="${value}" ${p.pronouns===value?'selected':''}>${value==='other'?'Other':value}</option>`).join('')}</select><label for="pp-visibility">Profile visibility</label><select class="select" id="pp-visibility">${['private','team','public'].map(v=>`<option ${p.visibility===v?'selected':''}>${v}</option>`).join('')}</select></div><details class="profile-feature-settings"><summary>Featured portfolios</summary>${d.library.map(x=>`<label class="toggle-row">${esc(x.title)}<input type="checkbox" data-feature="${esc(x.id)}" ${x.featured?'checked':''}></label>`).join('')}</details></section><div class="profile-save-row"><button class="btn btn-primary" id="pp-save">Save profile</button><button class="btn btn-surface" id="pp-cancel">Cancel</button></div>`:`<p>${esc(p.headline)}</p><p style="white-space:pre-wrap">${esc(p.bio)}</p><small>${esc(p.skills)}</small>`}</div><details class="card" open><summary>Portfolio folder (${d.library.length})</summary><div class="library-banner-grid">${d.library.slice().sort((a,b)=>Number(b.featured)-Number(a.featured)).map(libraryCard).join('')||'<p>No visible portfolios.</p>'}</div></details>${d.teams.length?'<h3>My teams</h3>'+'<div class="library-banner-grid">'+d.teams.map(libraryCard).join('')+'</div>':''}${d.editable?`<button class="btn btn-surface" id="pp-safety">Safety & Privacy</button><button class="btn btn-surface" id="pp-recycle">Recycle bin</button>`:''}`});b.querySelectorAll('[data-library]').forEach(x=>x.onclick=()=>{const id=x.dataset.library;openPortfolioReference(id,d.editable);});addProfileActions(b,d,category=>reportAccount(publicToken||d.account,Boolean(publicToken),category));if(d.editable&&!edit){const connections=document.createElement('section');connections.className='card';connections.innerHTML='<h3>Connected platforms</h3><p role="status">Loading connections…</p>';b.querySelector('.personal-profile-header').after(connections);const list=connections.querySelector('p');api('/api/my-connected-platforms').then(result=>{list.textContent=result.items.map(item=>item.provider+' · '+item.label).join(' • ')||'No connected platforms yet.';}).catch(()=>{list.textContent='Connections could not load.';});}if(account&&!d.editable&&(owner||collaborator)){const contact=document.createElement('button');contact.className='btn btn-surface';contact.textContent='Friendship & blocking';contact.onclick=()=>openSocialContact(account);b.prepend(contact);}const focusButton=b.querySelector('#pp-focus');if(focusButton)focusButton.onclick=openContentPreferences;const editButton=b.querySelector('#pp-edit');if(editButton)editButton.onclick=()=>openPersonalProfile('',true);const themeInput=b.querySelector('#pp-theme');if(themeInput){const preview=()=>{const header=b.querySelector('.personal-profile-header');const bg=validColor(themeInput.value);if(header&&bg){header.style.setProperty('--profile-accent',bg);const contrast=window.PortfolioUI.colorContrast(bg);header.style.setProperty('--profile-ink',contrast.ink);header.style.setProperty('--profile-outline',contrast.halo);header.querySelector('[data-profile-contrast]').textContent=contrast.ratio.toFixed(2)+':1 text contrast';}};themeInput.addEventListener('input',preview);themeInput.addEventListener('change',preview);}const banner=b.querySelector('#pp-banner');if(banner)banner.onchange=()=>changeAvatar(banner.files[0],'banner');const br=b.querySelector('#pp-banner-remove');if(br)br.onclick=async()=>{try{await api('/api/profile-banner',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({banner:''})});openPersonalProfile('',true);}catch(e){showToast(e.message);}};const av=b.querySelector('#pp-avatar');if(av)av.onchange=()=>changeAvatar(av.files[0]);const ar=b.querySelector('#pp-avatar-remove');if(ar)ar.onclick=async()=>{try{await api('/api/profile-avatar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({avatar:''})});openPersonalProfile('',true);}catch(e){showToast(e.message);}};const recycle=b.querySelector('#pp-recycle');if(recycle)recycle.onclick=openRecycle;const safety=b.querySelector('#pp-safety');if(safety)safety.onclick=openSafety;const cancel=b.querySelector('#pp-cancel');if(cancel)cancel.onclick=()=>openPersonalProfile();const save=b.querySelector('#pp-save');if(save)save.onclick=async()=>{try{await api('/api/personal-profile',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({theme:b.querySelector('#pp-theme').value,headline:b.querySelector('#pp-headline').value,bio:b.querySelector('#pp-bio').value,skills:b.querySelector('#pp-skills').value,pronouns:b.querySelector('#pp-pronouns').value,visibility:b.querySelector('#pp-visibility').value,featured:[...b.querySelectorAll('[data-feature]:checked')].map(x=>x.dataset.feature)})});refreshDrawerProfile();openPersonalProfile();}catch(e){showToast(e.message);}};}
         async function renderAccountMembers(sec,pid){const host=sec.querySelector('[data-account-members]');if(!host)return;try{const d=await api('/api/team-presentation?portfolio='+encodeURIComponent(pid));if(!host.isConnected||appData.id!==pid)return;host.innerHTML=d.members.map(m=>`<div class="card profile-card"><div class="profile-top"><div class="profile-avatar">${esc(m.name.slice(0,2).toUpperCase())}</div><div class="profile-meta"><h4>${m.profile?`<button class="btn btn-ghost" data-person="${esc(m.id)}">${esc(m.name)}</button>`:esc(m.name)}</h4><small>${esc(m.role)}</small><p>${esc(m.responsibility)}</p>${m.reason?`<p>${esc(m.reason)}</p>`:''}${m.portfolio&&(!publicViewing||actionAvailable(appData,'references'))?`<button type="button" class="link-chip" data-portfolio-reference="${esc(m.portfolio.id)}">${esc(m.portfolio.title)}</button>`:''}${(owner||collaborator)?`<button class="btn btn-ghost btn-xs" data-report-account="${esc(m.id)}">Report</button>`:''}${d.manage?`<button class="btn btn-ghost btn-xs" data-present="${esc(m.id)}">Edit presentation</button>`:''}</div></div></div>`).join('');host.querySelectorAll('[data-report-account]').forEach(x=>x.onclick=()=>reportAccount(x.dataset.reportAccount));host.querySelectorAll('[data-portfolio-reference]').forEach(x=>x.onclick=()=>openPortfolioReference(x.dataset.portfolioReference));host.querySelectorAll('[data-person]').forEach(x=>x.onclick=()=>openPersonalProfile(x.dataset.person));host.querySelectorAll('[data-present]').forEach(x=>x.onclick=async()=>{const m=d.members.find(m=>m.id===x.dataset.present);let lib=[];try{lib=(await api('/api/personal-profile?account='+encodeURIComponent(m.id))).library.filter(p=>p.published);}catch(e){}const b=openModal({title:'Member presentation',bodyHTML:`<div class="field"><label>Responsibility</label><input class="input" id="mp-resp" maxlength="120" value="${esc(m.responsibility)}"></div><div class="field"><label>Reason for selection (team only)</label><textarea class="textarea" id="mp-reason" maxlength="500">${esc(m.reason)}</textarea></div><div class="field"><label>Relevant published portfolio</label><select class="select" id="mp-link"><option value="">None</option>${lib.map(p=>`<option value="${esc(p.id)}" ${m.portfolio?.id===p.id?'selected':''}>${esc(p.title)}</option>`).join('')}</select></div>`,onSave:async()=>{try{await api('/api/team-presentation?portfolio='+encodeURIComponent(pid),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({account:m.id,data:{responsibility:b.querySelector('#mp-resp').value,reason:b.querySelector('#mp-reason').value,portfolio:b.querySelector('#mp-link').value}})});renderAccountMembers(sec,pid);}catch(e){showToast(e.message);return false;}}});});}catch(e){host.textContent='';}}
 
         async function refreshDrawerProfile(){
@@ -3405,7 +3359,6 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
                 const key=input.dataset.searchSpecial;
                 if(focus.length&&['pages','books'].includes(key))return focusParents.has('art');
                 if(focus.length&&key==='research')return focusParents.has('education');
-                if(key==='donor'||key==='supporter')return source.some(pf=>pf[key]);
                 return !focus.length||(['hiring','seeking'].includes(key)?focusParents.has('professional'):key!=='open'||[...focusParents].some(p=>['art','music','engineering','professional','general'].includes(p)));
             }).map(input=>input.dataset.searchSpecial);
             const people=hubFilter==='people';
@@ -3490,7 +3443,7 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
                 return `
                     <div class="hub-card" style="${hubCardTheme(pf)}" data-card-pf="${pf.id}">
                         <div class="hub-card-banner" role="button" tabindex="0" aria-label="Open ${esc(pf.banner.title||'portfolio')}" data-card-image="${hasImg?esc(pf.banner.image):''}" data-card-cover data-creation-theme="${pf.banner?.type==='blend'?portfolioArtwork(pf.template):''}" style="${bgStyle}">
-                            <span class="hub-banner-avatar hub-avatar">${avatar?`<img loading="lazy" src="${esc(avatarSrc)}" referrerpolicy="no-referrer" alt="">`:esc((mainProf.name||'P').slice(0,2).toUpperCase())}</span><div class="card-banner-badges">${(publicScopes.includes(hubFilter)?pf.siteExample:portfolioMeta[pf.id]?.example)?'<span>Example</span>':''}${pf.showcased?'<span>Featured</span>':pf.showcasedProjects?'<span>Featured project</span>':''}${pf.sponsored?'<span>Sponsor</span>':''}${isLastOpened?'<span>Last opened</span>':''}</div>
+                            <span class="hub-banner-avatar hub-avatar">${avatar?`<img loading="lazy" src="${esc(avatarSrc)}" referrerpolicy="no-referrer" alt="">`:esc((mainProf.name||'P').slice(0,2).toUpperCase())}</span><div class="card-banner-badges">${(publicScopes.includes(hubFilter)?pf.siteExample:portfolioMeta[pf.id]?.example)?'<span>Example</span>':''}${pf.showcased?'<span>Featured</span>':pf.showcasedProjects?'<span>Featured project</span>':''}${isLastOpened?'<span>Last opened</span>':''}</div>
                             <div class="hub-cover-copy">
                                 <strong class="hub-cover-title">${esc(pf.banner.title || 'Portfolio')}</strong>
                                 ${pf.banner.subtitle ? `<span class="hub-cover-subtitle">${esc(pf.banner.subtitle)}</span>` : ''}
@@ -3513,8 +3466,6 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
                                     <strong class="hub-profile-name">${esc(isGroup ? (pf.banner.title || 'Team') : mainProf.name)}</strong>
                                     <span class="hub-profile-role">${esc(isGroup ? `${memberCount} team members` : (mainProf.role || pf.category))}</span>
                                     <div class="hub-profile-badges">
-                                        ${pf.firstWorldSupporter?'<span class="badge badge-success">First World supporter</span>':pf.supporter?'<span class="badge">Supporter</span>':''}
-                                        ${pf.donor?'<span class="badge">Donor</span>':''}
                                         ${(Array.isArray(pf.firstBadges)?pf.firstBadges:[]).map(label=>'<span class="badge badge-success">'+esc(label)+'</span>').join('')}${pf.verifiedCreator?'<span class="badge badge-success" title="Verified Creator">Verified Creator</span>':''}${pf.specialTrustedUser?'<span class="badge special-trusted-badge">Special Trusted User</span>':''}${pf.adultOnly?'<span class="badge" title="Potentially distressing material, such as injury reporting. Sexual content is prohibited.">Sensitive · verified adults</span>':''}
                                     </div>
                                 </div>
@@ -3634,13 +3585,13 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
         function getVisibleSections() {
             const m = appData.modules;
             return appData.sectionOrder.filter(key => {
+                if (key === 'commissions') return false;
                 if ((appData.hiddenSections||[]).includes(key)) return false;
                 if(key.startsWith("custom_")) return (appData.customSections||[]).some(s=>s.id===key && (!isVisitorMode||!s.private));
                 if (['finance','resources','courses'].includes(key)) return !!m[key] && (!isVisitorMode || appData[key+'Private']===false);
                 if (key === 'certs' && !m.certs) return false;
                 if (key === 'artworks' && !m.art) return false;
                 if (key === 'music' && !m.music) return false;
-                if (key === 'commissions' && !m.commissions) return false;
                 if (key === 'jobs' && !m.jobs && appData.template!=='job-application' && !appData.jobs) return false;
                 if (key === 'todos') {
                     if (!m.todos) return false;
@@ -3704,7 +3655,6 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
             if (key === 'artworks') return appData.artworks.length;
             if (key === 'music') return appData.musicTracks.length;
             if (['finance','resources','courses'].includes(key)) return (appData[key]||[]).length;
-            if (key === 'commissions') return (appData.commissions.tiers || []).length;
             return '';
         }
 
@@ -3757,7 +3707,6 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
             document.getElementById('chk-mod-certs').checked = !!appData.modules.certs;
             document.getElementById('chk-mod-art').checked = !!appData.modules.art;
             document.getElementById('chk-mod-music').checked = !!appData.modules.music;
-            document.getElementById('chk-mod-comm').checked = !!appData.modules.commissions;
             document.getElementById('chk-mod-todo').checked = !!appData.modules.todos;
             document.getElementById('chk-todo-private').checked = !!appData.todoSettings.private;
             document.getElementById('row-todo-private').classList.toggle('hidden', !appData.modules.todos);
@@ -4105,16 +4054,16 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
             groups.push(['Documents',[['file-document','PDF document']]]);
             if(appData.template==='ftc-archive'||window.PortfolioCreation.roboticsCode(appData.template))groups[0][1]=groups[0][1].filter(([key])=>key!=='ftc-team');
             groups[2][1].unshift(['photo-gallery','Photo canvas']);
-            groups.unshift(['Professional workflows',[...Object.entries(window.NexoviaCreativeLibrary.labels),['commission-set','Commission packages']]]);
+            groups.unshift(['Professional workflows',[...Object.entries(window.NexoviaCreativeLibrary.labels)]]);
             if(appData.template==='researcher')groups[1][1].unshift(['dataset','Dataset versions']);
             if(appData.template==='architect')groups[1][1].unshift(['drawing','Drawing revisions']);
             const salesTemplate=hasCatalogue(appData);
             if(salesTemplate)groups.unshift(['Sales catalogue',[['sale-listing',isBookPortfolio(appData)?'Book listing':'Sales listing']]]);
             let selected='text';const built={finance:'finance',resources:'resources',artworks:'art',music:'music',community:null,jobs:'jobs',
-                courses:'courses',commissions:'commissions',projects:null,certs:'certs',goals:null,upcoming:null,todos:'todos',interests:null,archive:null};
+                courses:'courses',projects:null,certs:'certs',goals:null,upcoming:null,todos:'todos',interests:null,archive:null};
             groups.push(['Restore a built-in module',[
                 ['projects','Active projects'],['certs','Certificates and studies'],['goals','Goals'],['upcoming','Upcomings'],
-                ['todos','To-do list'],['interests','Interests and skills'],['archive','Completed projects'],['commissions','Main commissions']
+                ['todos','To-do list'],['interests','Interests and skills'],['archive','Completed projects']
             ]]);
             const shown=getVisibleSections();
             const restore=[];
@@ -4448,8 +4397,7 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
                     (ftcPilot&&data.program==='FTC'?pilotHelp:teamHelp+'<p>Choose an admin as captain. To invite a mentor, select a known account in Team members and choose Mentor. Only verified adults can accept. Team badges never unlock sensitive material such as distressing news. Sexual content is banned.</p>')+
                     (data.original?'<details class="creation-extras"><summary>Verified '+esc(data.program)+' Team Maker</summary><p>Staff check the original team maker and official team page. Approval gives the maker a combined 2 GB on the free plan, once per account. Members get a team badge. Use a public team page without personal details.</p>'+
                         (data.maker_status?'<p>Review status · '+esc(data.maker_status)+'</p>':'<label>Official team page<input class="input" type="url" maxlength="500" placeholder="https://" data-maker-source></label>'+(data.program==='FTC'?'<label>Team contact email<input class="input" type="email" data-review-email required autocomplete="off" maxlength="254"></label><label>Team Discord username (optional)<input class="input" data-review-discord maxlength="32" autocomplete="off" placeholder="Without @"></label><small>Use a team-managed address and handle. Only reviewers can see these fields. We clear them after the decision. You can publish before approval.</small>':'')+'<button class="btn btn-primary" data-maker-submit>Request team verification</button>')+'</details>':'')+
-                    (data.contact_owner?'<div class="card"><strong>Sponsor button · '+(data.offers?'On':'Off')+'</strong><p>Optional on your public FTC portfolio. Email-confirmed offers appear only in Chats for team admins. Verify organisations with a coach. Disabling clears these notices.</p>'+
-                        (data.offers||data.offer_allowed?'<button type="button" class="btn btn-surface" data-toggle-offers>'+(data.offers?'Disable and clear':'Enable sponsor button')+'</button>':'Unavailable under your contact settings.')+'</div>':'')+
+
                     (data.contact_owner?'<details class="creation-extras"><summary>FTC team contact · '+(data.contact_state||'off')+'</summary><p>Submit your official team contact page. Staff check registration and team authority. Approved FTC members can visit the page once your team is public. Do not share personal details.</p>'+
                         (data.contact_state?'<button type="button" data-stop-contact class="btn btn-surface">Withdraw team contact</button>':'<label>Team contact page<input class="input" type="url" maxlength="500" data-team-url placeholder="https://"></label><button type="button" class="btn btn-primary" data-enable-contact>Request verification</button>')+'</details>':'')+
                     (data.can_appoint?'<label>Team captain<select class="input" data-captain><option value="">No captain</option>'+data.admins.map(m=>'<option value="'+esc(m.id)+'" '+(data.captain===m.id?'selected':'')+'>'+esc(m.name)+'</option>').join('')+'</select></label><button class="btn btn-surface" data-save-captain>Save team captain</button>':'')+
@@ -4468,9 +4416,6 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
                     const email=form.querySelector('[data-review-email]');
                     if(email&&!email.reportValidity())return;
                     send({action:'maker',evidence:form.querySelector('[data-maker-source]').value.trim(),email:email?.value.trim(),discord:form.querySelector('[data-review-discord]')?.value.trim()});
-                });
-                form.querySelector('[data-toggle-offers]')?.addEventListener('click',()=>{
-                    if(!data.offers||confirm('Disable sponsorship enquiries and clear all sponsor notices?'))send({action:'offers',enabled:!data.offers});
                 });
                 form.querySelector('[data-enable-contact]')?.addEventListener('click',()=>send({action:'contact',evidence:form.querySelector('[data-team-url]').value.trim()}));
                 form.querySelector('[data-stop-contact]')?.addEventListener('click',()=>send({action:'withdraw_contact'}));
@@ -4663,12 +4608,6 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
 
             const root = document.getElementById('sections-root');
             root.innerHTML = engagementMarkup(appData,true);
-            if(appData.template==='ftc-team'&&sponsorTeams.includes(appData.id)){
-                const link=document.createElement('a');
-                link.className='btn btn-primary';link.href='/ftc/sponsor/'+encodeURIComponent(appData.id);
-                link.innerHTML=workspaceIcon('heart')+' Sponsor this team';
-                root.prepend(link);
-            }
             const network=appData.template==='publisher'||(!publicViewing&&(owner||ownedIds.includes(appData.id))&&['writer','journalist','animator','mangaka','art','creator'].includes(appData.template));
             if(hasCatalogue(appData))root.insertAdjacentHTML('beforeend',`<a class="btn btn-surface publishing-link" href="/sales/${encodeURIComponent(appData.id)}">${workspaceIcon('case')}${!publicViewing&&(owner||ownedIds.includes(appData.id))?(isBookPortfolio(appData)?'Manage book listings':'Manage sales catalogue'):(isBookPortfolio(appData)?'Browse books':'Browse sales catalogue')}</a>`);
             if(network)root.insertAdjacentHTML('beforeend',`<a class="btn btn-surface publishing-link" href="/publishing-network?portfolio=${encodeURIComponent(appData.id)}">${workspaceIcon('book')}${appData.template==='publisher'?'Publishing catalogue':'Publisher discovery'}</a>`);
@@ -4749,7 +4688,6 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
                 else if (key === 'certs') renderCertificatesSection(sec);
                 else if (key === 'artworks') renderArtworksSection(sec);
                 else if (key === 'music') renderMusicSection(sec);
-                else if (key === 'commissions') renderCommissionsSection(sec);
                 else if (key === 'jobs') {
                     const portfolio=appData;
                     portfolioJobs.render(sec,portfolio,{
@@ -6796,7 +6734,6 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
         async function openPublicPolicies(){if(currentView!=='hub')return;try{const d=await api('/api/platform-policy');if(currentView!=='hub')return;setOnlineMenu(false);openModal({title:'Platform policies',wide:true,bodyHTML:`<p>Version ${esc(d.version)}</p>${d.sections.map(([t,b])=>`<h3>${esc(t)}</h3><p>${esc(b)}</p>`).join('')}`});}catch(e){showToast(e.message);}}
         async function init() {
             document.addEventListener('click',toggleYouTubePlayer);
-            if(!privatePreview)document.getElementById('sidebar-supporter')?.addEventListener('click',()=>{setOnlineMenu(false);openSupporterInfo();});
             document.querySelectorAll('[data-suggest-idea]').forEach(button=>{
                 button.onclick=()=>openSupport(false,{subject:'Feature request',idea:true});
             });
@@ -6835,13 +6772,6 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
                     await openManagementDashboard(target);
                     await ownerAccountDetail(account);
                 }else openManagementDashboard(target,panel);
-            }
-            if(owner && returnUrl.searchParams.has('finance')){
-                const target=returnUrl.searchParams.get('finance');
-                returnUrl.searchParams.delete('finance');
-                history.replaceState(null,'',returnUrl.pathname+returnUrl.search+returnUrl.hash);
-                if(target==='checkout')openCheckoutSettings();
-                if(target==='costs')openOwnerCosts();
             }
             const afterAgreement=returnUrl.searchParams.get('welcome')==='1';
             if(afterAgreement){
@@ -6949,7 +6879,6 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
             document.getElementById('chk-mod-certs').onchange = e => { appData.modules.certs = e.target.checked; saveData(); renderAll(); };
             document.getElementById('chk-mod-art').onchange = e => { appData.modules.art = e.target.checked; saveData(); renderAll(); };
             document.getElementById('chk-mod-music').onchange = e => { appData.modules.music = e.target.checked; saveData(); renderAll(); };
-            document.getElementById('chk-mod-comm').onchange = e => { appData.modules.commissions = e.target.checked; saveData(); renderAll(); };
             document.getElementById('chk-mod-todo').onchange = e => { appData.modules.todos = e.target.checked; saveData(); renderAll(); };
             document.getElementById('chk-todo-private').onchange = e => { appData.todoSettings.private = e.target.checked; saveData(); renderAll(); };
 
@@ -7064,9 +6993,9 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
             if(discoveryError&&currentView==='hub'&&!discoveryData.length)startupFailure(discoveryError);
             else startup.remove();
             const supportTopic=returnUrl.searchParams.get('support');
-            if(['general','refund','download','sponsor','content','sales','feedback','company','student'].includes(supportTopic)){
+            if(['general','download','content','feedback'].includes(supportTopic)){
+                openSupport(false,supportTopic==='general'?null:supportTopic==='feedback'?{subject:'Website review'}:supportTopic==='content'?{subject:'Content rules or moderation',body:'Where the issue appears and what you want reviewed: '}:{subject:'Report a harmful download',body:'GitHub repository URL and what happened: '});
                 returnUrl.searchParams.delete('support');history.replaceState(null,'',returnUrl.pathname+returnUrl.search+returnUrl.hash);
-                openSupport(false,supportTopic==='general'?null:supportTopic==='student'?{subject:'Student Pro eligibility',body:'I would like to verify student eligibility for my account. Please send verification instructions. '}:supportTopic==='company'?{subject:'Company verification',body:'Company legal name, registration jurisdiction and number, official website, and your role: '}:supportTopic==='feedback'?{subject:'Website review'}:supportTopic==='sales'?{subject:'Sales catalogue support',body:'Catalogue link or listing name, and what happened. Leave out personal addresses and payment details: '}:supportTopic==='content'?{subject:'Content rules or moderation',body:'Where the issue appears and what you want reviewed: '}:supportTopic==='sponsor'?{subject:'Sponsorship inquiry',body:'Company name, contact email, and how you would like to support Nexovia Hub: '}:supportTopic==='refund'?{subject:'Donation refund request',body:'Stripe receipt reference and payment date (no card or bank details): '}: {subject:'Report a harmful download',body:'GitHub repository URL and what happened: '});
             }
             if(/^#mentor=[A-Za-z0-9_-]{32}$/.test(returnUrl.hash)){
                 history.replaceState(null,'',returnUrl.pathname+returnUrl.search);

@@ -192,7 +192,7 @@ def public_awards(connection,portfolios):
             portfolio['ftcAwardSummary']=awards[portfolio['id']]
 
 
-def register(app,db,profile_actor,portfolio_roles,actor_info,csrf,access_event,account_status,readonly,allow_offers,chat_tables):
+def register(app,db,profile_actor,portfolio_roles,actor_info,csrf,access_event,account_status,readonly):
     @app.get('/api/ftc-number')
     def number_status():
         with closing(db()) as c,c:
@@ -245,10 +245,9 @@ def register(app,db,profile_actor,portfolio_roles,actor_info,csrf,access_event,a
                     "SELECT name,amount,status FROM ftc_awards WHERE pid=? AND number=? AND status!='superseded' ORDER BY name",
                     (pid,number_key))]
                 return jsonify(original=original,maker_status=maker_row[0] if maker_row else '',program=program(portfolio),captain=captain[0] if captain and any(x['id']==captain[0] for x in admins) else '',
-                               offers=pid in outreach.enabled(connection,app.secret_key),offer_allowed=bool(contact and actor==owner[0] and allow_offers(connection,actor)),
                                admins=admins, can_appoint=can_appoint,awards=pending,contact_state=state[0] if state else '',contact_owner=bool(contact and owner[0]==actor and not ftc_pilot.enabled()))
             action=payload.get('action')
-            if ftc_pilot.enabled() and action in ('offers','contact'):abort(403)
+            if ftc_pilot.enabled() and action=='contact':abort(403)
             if action=='maker':
                 if not original or not info['number'] or account_status(connection,actor)!='Active':abort(403)
                 evidence=payload.get('evidence')
@@ -262,11 +261,6 @@ def register(app,db,profile_actor,portfolio_roles,actor_info,csrf,access_event,a
                 connection.execute("DELETE FROM ftc_awards WHERE pid=? AND number=? AND status='declined'",(pid,maker))
                 connection.execute('INSERT INTO ftc_awards VALUES (?,?,?,?,?,?,?)',
                     (review_id,pid,maker,'Team maker',1,evidence,'pending'))
-            elif action=='offers':
-                active=payload.get('enabled')
-                if not contact or owner[0]!=actor or type(active)!=bool or (active and not allow_offers(connection,actor)):abort(403)
-                chat_tables(connection)
-                outreach.toggle(connection,app.secret_key,pid,actor,active)
             elif action in ('contact','withdraw_contact'):
                 if not contact or owner[0]!=actor:abort(403)
                 if action=='withdraw_contact':

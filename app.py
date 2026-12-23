@@ -1,5 +1,4 @@
 ﻿from portfolio_hub.features import email_reveal
-from portfolio_hub.features.support_recognition import public_recognition
 from portfolio_hub.features.browser_preferences import browser_choice, sign_in_hint, save_hint, set_browser_choice
 from portfolio_hub.features import ftc_pilot, outreach, first_roles, ftc_challenges, media_downloads, project_locks, team_drafts, team_capacity
 from portfolio_hub.features.activation import activation_window, consume_activation, invitation_by_key, issue_invitation
@@ -14,20 +13,20 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from urllib.parse import parse_qs, urlsplit
 from portfolio_hub.features.youtube_integration import (
     STREAM_REFRESH_FASTEST, STREAM_REFRESH_SLOWEST, create_youtube_blueprint,
-    forget_youtube_analytics, stream_video_id,
+    forget_youtube_analytics,
 )
 from portfolio_hub.features import birthday_rotation, owner_guard, readers
 from portfolio_hub.features.reader_authenticator import register_reader_authenticator
 from portfolio_hub.database import SQLiteStore
 from portfolio_hub import erasure_register
 from portfolio_hub.features.commissions import (
-    commission_allowed, commission_rows, commission_scope as scoped_commissions, register_commission_routes, valid_commission_sets,
+    commission_allowed, commission_rows, commission_scope as scoped_commissions, valid_commission_sets,
 )
 from portfolio_hub.features import client_briefs, creative_library, moderation_queue, website_reviews
 from portfolio_hub.features.helpdesk import application_counts, bug_tables, new_bug_count, purge_reviewed_reports, register_helpdesk_routes, support_tables
-from portfolio_hub.features.jobs import action_available, job_tables, register_job_routes, sanitize_job_settings, valid_job_settings
+from portfolio_hub.features.jobs import action_available, job_tables, sanitize_job_settings, valid_job_settings
 from portfolio_hub.features import storage_capacity
-from portfolio_hub.features.storage_plans import register_storage_plan_routes, storage_plan_bonus, storage_plan_tables
+from portfolio_hub.features.storage_plans import storage_plan_bonus, storage_plan_tables
 from portfolio_hub.features import browsing_profiles, professions, seller_checkout, deletion_notices
 from portfolio_hub.features.verification import VERIFIED_CREATOR, register_verification_routes
 from portfolio_hub.features import external_sales, verification
@@ -36,10 +35,9 @@ from portfolio_hub.features.youtube_connections import remove_connection
 from portfolio_hub.features.policies import POLICY_VERSION, create_policy_blueprint, policy_accepted, policy_record
 from portfolio_hub.features.spreadsheets import register_spreadsheet_routes, valid_spreadsheet, valid_revision_module
 from portfolio_hub.features.testing_centre import register_testing_centre
-from portfolio_hub.features.monthly_billing import register_monthly_portal
 from portfolio_hub.features.upload_allowances import MEDIA_FILE_MAX_MB, UPLOAD_DEFAULTS, file_allowance
 from portfolio_hub.features import dropped_portfolios, upload_processing
-from portfolio_hub.features.membership import workspace_ceiling, COMBINED_PLANS, VERIFIED_CREATOR_POOL_BYTES, VERIFIED_CREATOR_POOL_MB, active_plan, at_creation_limit, includes_unlimited_workspaces, name_taken, plan_catalog, pooled_usage, register_memberships, storage_label
+from portfolio_hub.features.membership import workspace_ceiling, COMBINED_PLANS, VERIFIED_CREATOR_POOL_BYTES, active_plan, at_creation_limit, includes_unlimited_workspaces, name_taken, plan_catalog, pooled_usage, storage_label
 from portfolio_hub.features import reader_portfolios
 from portfolio_hub.features.publication_review import REPORT_CATEGORIES, active_showcase_ids, credential_location, review_tables, register_reviews, screen_publication
 from portfolio_hub.features.image_ocr import OCRUnavailable, image_text
@@ -47,8 +45,7 @@ from portfolio_hub.features.content_focus import (FOCUS, INTEREST_GROUPS, INTERE
     focus_status, normalize_preferences, portfolio_focus, portfolio_interests, read_preferences, write_preferences)
 from portfolio_hub.web.tour import register_tour
 from portfolio_hub.schools.portal import register_schools
-from portfolio_hub.features.marketplace import CATALOGUE_TEMPLATES, business_summary, delete_sales_data, register_marketplace
-from portfolio_hub.features.sponsors import public_sponsors, register_sponsors, sponsor_accounts
+from portfolio_hub.features.marketplace import CATALOGUE_TEMPLATES, delete_sales_data
 from portfolio_hub.features.staff_contact import register_staff_contact
 from portfolio_hub.features.publishing_network import register_publishing_network
 from portfolio_hub.features.polls import editable_after, mark_public_polls, publication_time
@@ -255,20 +252,16 @@ def visible_snapshot(c=None, discovery=False, *, library_index=None, metadata=No
     trusted={kid for kid, in c.execute('SELECT kid FROM trusted_creators')}
     public_avatars={}
     public_names={}
-    recognition_accounts=set()
     for kid,display,raw in c.execute("SELECT p.kid,k.display,p.data FROM personal_profiles p JOIN access_keys k ON k.id=p.kid WHERE k.status='active' AND (k.expires IS NULL OR k.expires>?) AND NOT EXISTS (SELECT 1 FROM moderation_holds h WHERE h.kid=k.id) AND NOT EXISTS (SELECT 1 FROM auth_incidents i WHERE i.kid=k.id AND i.restriction!='none')",(time.time(),)):
         profile=json.loads(raw)
         if profile.get('visibility')=='public' and not ftc_pilot.participant(c,kid):
             if display:public_names[kid]=display
             if profile.get('avatar'):public_avatars[kid]=profile['avatar']
-            if profile.get('show_support') is True:recognition_accounts.add(kid)
-    supporter_plans,donors,first_world=public_recognition(c,recognition_accounts,time.time())
     review_tables(c)
     featured=active_showcase_ids(c,time.time())
     flagged={r[0] for r in c.execute("SELECT pid FROM publication_flags UNION SELECT pid FROM public_review_holds")}
     commission_review=offer_review.settings(c)['commission']
     commission_decisions=offer_review.decisions(c,'commission') if commission_review else {}
-    sponsors=sponsor_accounts(c)
     if metadata is None:metadata=discovery_portfolio_metadata(c)
     example_staff={'owner':True}
     data['portfolios']=[p for p in data['portfolios'] if p['id'] not in flagged]
@@ -296,10 +289,6 @@ def visible_snapshot(c=None, discovery=False, *, library_index=None, metadata=No
         if metadata.get(p['id'],{}).get('staff_example') is True and p['id'] in owners:
             if kid not in example_staff:example_staff[kid]=website_manager(c,kid)
             if example_staff[kid]:p['siteExample']=True
-        p['sponsored']=kid in sponsors
-        p['supporter']=kid in supporter_plans
-        p['donor']=kid in donors
-        p['firstWorldSupporter']=kid==first_world
         p['showcasedProjects']=any(project['showcased'] for project in p.get('projects',[]))
         p['moderationProtected']=p['id'] in protected
         p['verifiedCreator']=kid in verified
@@ -400,9 +389,8 @@ def discovery(workspace=False):
             mfa_tables(c)
             readers.record_activity(c,readers.signed_in(c))
         public_ids={p['id'] for p in data['portfolios']}
-        extra={'sponsorTeams':[pid for pid in outreach.enabled(c,app.secret_key) if pid in public_ids]}
+        extra={}
         if ftc_pilot.enabled():
-            extra['sponsorTeams']=[]
             extra['pilot']=True
             extra['pilotMember']=ftc_pilot.participant(c,actor)
         if workspace:
@@ -422,7 +410,7 @@ def discovery(workspace=False):
                 public_ids.update(workspace_roles)
         # A link grant may include unlisted work. Keep its dates on the original route.
         extra['dates']=None if session.get('portfolio_grants') else creation_date_map(public_ids,meta)
-        return jsonify(**extra,language_terms=public_language.rules(c),report_categories=REPORT_CATEGORIES,portfolios=data['portfolios'],preferences=read_preferences(c,actor or reader),focus=FOCUS,templates=TEMPLATE_FOCUS,interest_templates=INTEREST_TEMPLATES,sponsors=public_sponsors(c))
+        return jsonify(**extra,language_terms=public_language.rules(c),report_categories=REPORT_CATEGORIES,portfolios=data['portfolios'],preferences=read_preferences(c,actor or reader),focus=FOCUS,templates=TEMPLATE_FOCUS,interest_templates=INTEREST_TEMPLATES)
 
 def ftc_network(c,actor,identity,public,roles=None):
     if roles is None:roles=portfolio_roles(c,identity) if identity else {}
@@ -1673,7 +1661,7 @@ def notification_counts():
         special=outreach_rooms(c,actor,roles)
         if special:
             counts=c.execute('''SELECT s.pid,COUNT(*) FROM staff_chat s LEFT JOIN staff_chat_reads r ON r.pid=s.pid AND r.kid=?
-                WHERE (s.pid LIKE 'review:%' OR s.pid LIKE 'offer:%') AND s.kid!=? AND s.id>COALESCE(r.last_id,0)
+                WHERE s.pid LIKE 'review:%' AND s.kid!=? AND s.id>COALESCE(r.last_id,0)
                 GROUP BY s.pid''',(actor,actor))
             chats.update({room:n for room,n in counts if room in special})
         for pid in teams:
@@ -1772,9 +1760,8 @@ def chat_word_filter():
 
 def outreach_rooms(c,actor,roles):
     social_tables(c);moderation_chat_tables(c)
-    rooms=outreach.rooms(c,app.secret_key,actor,'inbox' in actor_info(c)[2],roles,
+    return outreach.rooms(c,app.secret_key,actor,'inbox' in actor_info(c)[2],roles,
                           lambda:actor!='owner' and guardian_restriction(c,actor,'contact'))
-    return {k:v for k,v in rooms.items() if not k.startswith('offer:')} if ftc_pilot.enabled() else rooms
 
 
 @app.route('/api/private-room',methods=['GET','POST'])
@@ -1788,15 +1775,11 @@ def private_room():
         room=request.args.get('room','')
         info=outreach_rooms(c,actor,roles).get(room)
         if not info:abort(403)
-        notice=room.startswith('offer:')
         if request.method=='GET':
             messages=[]
             for mid,kid,author,body,created in c.execute('SELECT id,kid,author,body,created FROM staff_chat WHERE pid=? ORDER BY id DESC LIMIT 100',(room,)):
-                if notice:
-                    try:body=outreach.cipher(app.secret_key).decrypt(body.encode(),ttl=30*86400).decode()
-                    except outreach.InvalidToken:continue
                 messages.append(dict(id=mid,account='owner',author=author,body=body,created=created,own=kid==actor,remove=False))
-            return jsonify(items=messages,disabled=notice,remaining=0,manage=False,private_room=True),200,{'Cache-Control':'private, no-store'}
+            return jsonify(items=messages,disabled=False,remaining=0,manage=False,private_room=True),200,{'Cache-Control':'private, no-store'}
         if not secrets.compare_digest(request.headers.get('X-CSRF-Token','').encode(),csrf().encode()):abort(403)
         q=request.get_json(silent=True)
         if not isinstance(q,dict):abort(400)
@@ -1804,7 +1787,7 @@ def private_room():
             last=q.get('last')
             if type(last)!=int or not c.execute('SELECT 1 FROM staff_chat WHERE pid=? AND id=?',(room,last)).fetchone():abort(400)
             c.execute('INSERT INTO staff_chat_reads VALUES (?,?,?) ON CONFLICT(pid,kid) DO UPDATE SET last_id=MAX(last_id,excluded.last_id)',(room,actor,last))
-        elif q.get('action')=='post' and not notice:
+        elif q.get('action')=='post':
             body=q.get('body')
             if not isinstance(body,str) or not 1<=len(body.strip())<=1000:abort(400)
             if c.execute('SELECT 1 FROM staff_chat WHERE pid=? AND kid=? AND created>?',(room,actor,time.time()-2)).fetchone():abort(429)
@@ -2356,25 +2339,26 @@ def personal_profile():
             q=request.get_json(silent=True)
             if isinstance(q,dict) and any(isinstance(v,str) and not safe_text(v) for v in q.values()):
                 return jsonify(error='Use plain text without active markup.'),400
-            if not isinstance(q,dict) or set(q)-{'bio','headline','skills','visibility','featured','theme','show_support','business','pronouns'} or ('business' in q and type(q['business']) is not bool) or ('show_support' in q and type(q['show_support']) is not bool) or not {'bio','headline','skills','visibility','featured'}<=set(q) or ('theme' in q and (not isinstance(q['theme'],str) or not re.fullmatch(r'#[0-9a-fA-F]{6}',q['theme']))) or any(not isinstance(q[k],str) or len(q[k])>n for k,n in [('bio',2000),('headline',120),('skills',500)]) or q['visibility'] not in ('private','team','public') or not isinstance(q['featured'],list) or len(q['featured'])>10 or any(not isinstance(x,str) or x not in owned for x in q['featured']): return jsonify(error='Invalid profile settings'),400
+            if not isinstance(q,dict) or set(q)-{'bio','headline','skills','visibility','featured','theme','pronouns'} or not {'bio','headline','skills','visibility','featured'}<=set(q) or ('theme' in q and (not isinstance(q['theme'],str) or not re.fullmatch(r'#[0-9a-fA-F]{6}',q['theme']))) or any(not isinstance(q[k],str) or len(q[k])>n for k,n in [('bio',2000),('headline',120),('skills',500)]) or q['visibility'] not in ('private','team','public') or not isinstance(q['featured'],list) or len(q['featured'])>10 or any(not isinstance(x,str) or x not in owned for x in q['featured']): return jsonify(error='Invalid profile settings'),400
             if q['visibility']=='public' and any(public_language.blocked_text(c,q[field]) for field in ('bio','headline','skills')):
                 return jsonify(error='Remove restricted wording before making this profile public.'),422
             old=profile_data(c,kid)
             q.setdefault('pronouns',old.get('pronouns',''))
             if q['pronouns'] not in ('','she/her','he/him','they/them','other'):
                 return jsonify(error='Choose pronouns from the available options.'),400
-            q.setdefault('business',old.get('business',False));q['avatar']=old.get('avatar','');q['banner']=old.get('banner','');q.setdefault('theme',old.get('theme','#3A6B7C'));q.setdefault('show_support',old.get('show_support',False));c.execute('INSERT OR REPLACE INTO personal_profiles VALUES (?,?)',(kid,json.dumps(q)));return jsonify(ok=True)
+            q['avatar']=old.get('avatar','');q['banner']=old.get('banner','');q.setdefault('theme',old.get('theme','#3A6B7C'));c.execute('INSERT OR REPLACE INTO personal_profiles VALUES (?,?)',(kid,json.dumps(q)));return jsonify(ok=True)
         data=profile_data(c,kid);visible=mine if actor in (kid,'owner') else profile_library(c,kid,public)
         library=[{'id':p['id'],'title':p.get('banner',{}).get('title','Portfolio'),'kind':p.get('kind','individual'),'featured':p['id'] in data['featured'],'banner':library_banner(p),'published':any(x['id']==p['id'] for x in public.get('portfolios',[]))} for p in visible]
         data={**data,'featured':[x for x in data['featured'] if x in {p['id'] for p in visible}]}
-        if actor!=kid:data.pop('show_support',None)
+        data.pop('business',None)
+        data.pop('show_support',None)
         teams=[]
         if actor in (kid,'owner'):
             target=c.execute('SELECT id,display,portfolios,edit_projects FROM access_keys WHERE id=?',(kid,)).fetchone()
             roles=portfolio_roles(c,target) if target else {pid:'Owner' for pid in owned}
             teams=[{'id':p['id'],'title':p.get('banner',{}).get('title','Team'),'role':roles[p['id']],'banner':library_banner(p)} for p in draft.get('portfolios',[]) if p.get('kind')=='group' and p['id'] in roles]
         protection=profile_review.protection_expiry(c,kid)
-        return jsonify(report_protected=bool(protection),report_protection_expires=protection if actor in (kid,'owner') else None,scout_token=public_person_token(kid) if actor==kid and kid!='owner' and data.get('visibility')=='public' else None,special_trusted=profile_review.trusted(c,kid),professions=professions.badges(c,kid),business=business_summary(c,kid,data,public),age=contact_age(c,kid) if actor and (actor==kid or policy_accepted(c,kid)) else None,sponsored=kid in sponsor_accounts(c),plan=active_plan(c,kid) if actor==kid else None,friend=is_friend(c,actor,kid),can_report=bool(actor and actor!=kid and kid!='owner'),account=kid,presence=account_presence(c,kid) if actor in (kid,'owner') else None,name=profile_name(c,kid),profile=data,library=library,teams=teams,editable=actor==kid)
+        return jsonify(report_protected=bool(protection),report_protection_expires=protection if actor in (kid,'owner') else None,scout_token=public_person_token(kid) if actor==kid and kid!='owner' and data.get('visibility')=='public' else None,special_trusted=profile_review.trusted(c,kid),professions=professions.badges(c,kid),age=contact_age(c,kid) if actor and (actor==kid or policy_accepted(c,kid)) else None,friend=is_friend(c,actor,kid),can_report=bool(actor and actor!=kid and kid!='owner'),account=kid,presence=account_presence(c,kid) if actor in (kid,'owner') else None,name=profile_name(c,kid),profile=data,library=library,teams=teams,editable=actor==kid)
 
 def valid_position(c,name):
     return (isinstance(name,str) and len(name)<=120 and safe_text(name) and not public_language.blocked_text(c,name)
@@ -5970,8 +5954,8 @@ def public_person(token=None):
             if request.endpoint=='scout_page':
                 return render_template('scouting.html',report_protected=report_protected,title=name,profile=d,work=library,badges=professions.badges(c,kid),special_trusted=profile_review.trusted(c,kid)),200,{'Cache-Control':'private, no-store'}
             actor,_=profile_actor(c)
-            return jsonify(name=name,report_protected=report_protected,special_trusted=profile_review.trusted(c,kid),professions=professions.badges(c,kid),business=business_summary(c,kid,d,public),profile={k:d.get(k,'') for k in ('avatar','banner','theme','headline','bio','skills','pronouns')},
-                           library=library,teams=[],editable=False,sponsored=kid in sponsor_accounts(c),
+            return jsonify(name=name,report_protected=report_protected,special_trusted=profile_review.trusted(c,kid),professions=professions.badges(c,kid),profile={k:d.get(k,'') for k in ('avatar','banner','theme','headline','bio','skills','pronouns')},
+                           library=library,teams=[],editable=False,
                            contact_account=kid if actor and actor!=kid and not kid.startswith('reader_') else None,
                            friend=is_friend(c,actor,kid),can_report=bool(actor and actor!=kid and kid!='owner'))
     abort(404)
@@ -6146,7 +6130,7 @@ def mfa_tables(c):
 def mfa_cipher():
     return Fernet(base64.urlsafe_b64encode(hmac.new(app.secret_key.encode(),b'portfolio-mfa-encryption-v1',hashlib.sha256).digest()))
 
-from portfolio_hub.features.finance import finance_role, register_finance
+from portfolio_hub.features.finance import finance_role
 from portfolio_hub.features.account_directory import search_accounts
 from portfolio_hub.features.text_search import Search
 from portfolio_hub.features.server_management import SERVER_FIELDS, server_form_values
@@ -7459,7 +7443,7 @@ def private_preview_gate():
     if request.endpoint=='two_factor' and session.get('reader_session'):
         abort(404)
     if owner_recovery_request() or request.endpoint in (
-        'sponsor_offer','frontend_asset','service_status','stripe_webhook','signed_provider_incident',
+        'frontend_asset','service_status','stripe_webhook','signed_provider_incident',
         'access_login','create_account','creator_invitation','creator_providers','creator_invite_check','creator_application','school_application','two_factor','ban_appeal','robots_file','illegal_content_notice',
         'account_deletion','compromise_recovery','guardian_signin','guardian_portal','sso_gate','sso_finish','github_return','google_signin_start','google_signin_callback','google_signin_finish',
         'schools.login','schools.setup','schools.verify','schools.join',
@@ -7502,15 +7486,14 @@ ftc_pilot.register(app,db,profile_actor,owner_recent,csrf,account_status,guardia
 @app.before_request
 def pilot_gate():
     if not ftc_pilot.enabled():return
-    if request.endpoint in ('sponsor_offer','ftc_contact'):abort(403)
+    if request.endpoint=='ftc_contact':abort(403)
     if request.path.startswith(('/api/requests','/api/contact-code')):
         with closing(db()) as c,c:
             actor,_=profile_actor(c)
             if actor and ftc_pilot.participant(c,actor):abort(403)
 
 ftc_challenges.register(app,db,profile_actor,portfolio_roles,actor_info,csrf,access_event,
-                        account_status,lambda c,kid:account_preset(c,kid)=='readonly',
-                        lambda c,kid:kid=='owner' or not guardian_restriction(c,kid,'contact'),moderation_chat_tables)
+                        account_status,lambda c,kid:account_preset(c,kid)=='readonly')
 with closing(db()) as publication_db,publication_db:
     publication_db.execute('BEGIN IMMEDIATE')
     access_tables(publication_db)
@@ -7527,7 +7510,6 @@ with closing(db()) as publication_db,publication_db:
     for existing_portfolio in public_snapshot.get('portfolios',[]):
         screen_publication(publication_db,existing_portfolio,None,False)
 register_staff_contact(app,db,profile_actor,profile_name,staff_access,csrf,access_event)
-outreach.register(app,db,csrf,visible_snapshot,lambda *args:mail_send(*args),valid_mail_address,moderation_chat_tables,storage_capacity.pause_writes)
 register_classrooms(app,db,profile_actor,portfolio_roles,csrf,profile_name)
 register_publishing_network(app,db,profile_actor,profile_owned,visible_snapshot,csrf)
 register_helpdesk_routes(app,db=db,profile_actor=profile_actor,is_owner=is_owner,staff_access=staff_access,can_review_feedback=lambda c: "inbox" in actor_info(c)[2],csrf=csrf,policy_accepted=policy_accepted,review_urgent_notice=review_urgent_notice)

@@ -1,7 +1,7 @@
 {% extends "feature_page.html" %}{% block content %}
 {% if login %}<p>Connected as <strong>{{login}}</strong>.</p>
 {% if provider=='twitch' %}<p><a href="/external/twitch/analytics">Open private stream performance</a></p><p>Portfolio and project modules can share your public Twitch channel link.</p>
-{% elif provider=='linkedin' %}<p>In your Business Profile portfolio, open <strong>Edit profile → Import from LinkedIn</strong>. Choose your name or photo, review the profile and save.</p>
+{% elif provider=='linkedin' %}<p>In your professional portfolio, open <strong>Edit profile → Import from LinkedIn</strong>. Choose your name or photo, review the profile and save.</p>
 {% else %}<p>Open <strong>Manage External Apps → Discord → Import Discord profile</strong> to preview your display name and avatar.</p>{% endif %}
 {% elif error %}<p role="alert">{{error}}</p>
 {% elif code and state %}<form method="post" action="/external/{{provider}}/finish"><input type="hidden" name="code" value="{{code}}"><input type="hidden" name="state" value="{{state}}"><button class="btn btn-primary">Finish connecting</button></form>

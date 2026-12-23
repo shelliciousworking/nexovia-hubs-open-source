@@ -23,7 +23,7 @@
                 refreshTeamUnread(true);await openSupport(review,null,pending,application);
             }catch(e){showToast(e.message);}finally{if(button)button.disabled=false;}};
             function edit(r,defaults){
-                const categories=['Account and access','Safety or content','Payments and plans','School workspace','Company verification','Website review','Feature request','Technical issue','Other'];
+                const categories=['Account and access','Safety or content','School workspace','Website review','Feature request','Technical issue','Other'];
                 form.innerHTML=`
                     <label>Category<select class="input" id="support-category">${categories.map(label=>'<option>'+label+'</option>').join('')}</select></label>
                     <label>Subject<input class="input" maxlength="120" id="support-subject" value="${esc(r?.subject??defaults?.subject??'')}"></label>
@@ -102,15 +102,7 @@
             }catch(e){showToast(e.message);}
         }
 
-        function openSupporterInfo(){
-            /* billing:start */
-            const body=openModal({title:'Support Nexovia Hub',bodyHTML:`
-                <p>Support helps cover hosting and storage for the projects people share here.</p>
-                <a class="btn btn-primary" href="/donate">Make a one-time donation</a>`});
-            /* billing:end */
-        }
-
-        return {openBugReports, openSupport, openSupporterInfo};
+        return {openBugReports, openSupport};
     }
 
     window.PortfolioHelpdesk = Object.freeze({create});

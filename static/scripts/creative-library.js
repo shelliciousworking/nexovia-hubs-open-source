@@ -3,7 +3,7 @@
 
     const labels = {
         book:'Book library', showreel:'Showreel', animation:'Animation projects',
-        'visual-design':'Brand case studies', 'product-design':'Product case studies', 'client-brief':'Client brief'
+        'visual-design':'Visual design case studies', 'product-design':'Product design case studies'
     };
     const designFields = {
         'visual-design': {context:'Brief and visual identity', print:'Print applications', web:'Web applications',

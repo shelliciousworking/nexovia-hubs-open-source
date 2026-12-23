@@ -39,7 +39,7 @@
     </div>
     <button class="btn btn-primary hidden" id="personal-workspace">My profile &amp; library</button>
     <button type="button" class="btn btn-surface hidden" id="manage-external-apps"><span class="ui-icon" data-ui-icon="attach" aria-hidden="true"></span>Manage External Apps</button>
-    <button class="btn btn-surface hidden" id="online-requests">Requests</button><button class="btn btn-surface" id="access-login">Account login</button>{% if not private_preview and session.get('reader_session') %}<a class="btn btn-surface" href="/public-account">My browsing account</a>{% endif %}<button class="btn btn-surface hidden" id="draft-recovery">Download unsaved draft</button><button class="btn btn-primary hidden" id="management-dashboard">Management dashboard</button><a class="btn btn-surface hidden" id="owner-verify" href="/two-factor?return=dashboard"><span class="ui-icon" data-ui-icon="shield" aria-hidden="true"></span>Verify owner 2FA</a><button type="button" class="btn btn-surface hidden" id="platform-inbox">Moderation inbox</button><button class="btn btn-surface hidden" id="moderation-portfolios">Show hidden portfolios</button><button class="btn btn-surface hidden" id="access-manage">Manage access keys</button><button class="btn btn-surface hidden" id="planned-deletions">Planned deletions</button><button class="btn btn-surface hidden" id="online-storage">Global storage — loading…</button><button class="btn btn-surface hidden" id="team-notifications">Team notifications</button><button class="btn btn-surface hidden" id="team-limits">Team limits</button><button class="btn btn-surface hidden" id="creator-insights">Creator analytics</button><button class="btn btn-surface hidden" id="security-policy">Server management</button><button type="button" class="btn btn-surface hidden quick-search-button" id="drawer-quick-search"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span>Quick Search</span></button><div class="contact-quick hidden" id="drawer-contact-quick"><button type="button" class="btn btn-surface" id="drawer-friend-add">Friends &amp; preferences</button></div><button class="btn btn-surface hidden" id="account-security">Account &amp; security</button><button class="btn btn-surface hidden" id="online-publish">My publication manager</button><button class="btn btn-surface hidden" id="online-backup">Database backup</button><button type="button" class="btn btn-surface" id="sidebar-supporter"{% if private_preview %} disabled{% endif %}><span class="ui-icon" data-ui-icon="heart" aria-hidden="true"></span>Support Nexovia Hub{% if private_preview %} · unavailable{% endif %}</button>
+    <button class="btn btn-surface hidden" id="online-requests">Requests</button><button class="btn btn-surface" id="access-login">Account login</button>{% if not private_preview and session.get('reader_session') %}<a class="btn btn-surface" href="/public-account">My browsing account</a>{% endif %}<button class="btn btn-surface hidden" id="draft-recovery">Download unsaved draft</button><button class="btn btn-primary hidden" id="management-dashboard">Management dashboard</button><a class="btn btn-surface hidden" id="owner-verify" href="/two-factor?return=dashboard"><span class="ui-icon" data-ui-icon="shield" aria-hidden="true"></span>Verify owner 2FA</a><button type="button" class="btn btn-surface hidden" id="platform-inbox">Moderation inbox</button><button class="btn btn-surface hidden" id="moderation-portfolios">Show hidden portfolios</button><button class="btn btn-surface hidden" id="access-manage">Manage access keys</button><button class="btn btn-surface hidden" id="planned-deletions">Planned deletions</button><button class="btn btn-surface hidden" id="online-storage">Global storage — loading…</button><button class="btn btn-surface hidden" id="team-notifications">Team notifications</button><button class="btn btn-surface hidden" id="team-limits">Team limits</button><button class="btn btn-surface hidden" id="creator-insights">Creator analytics</button><button class="btn btn-surface hidden" id="security-policy">Server management</button><button type="button" class="btn btn-surface hidden quick-search-button" id="drawer-quick-search"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><span>Quick Search</span></button><div class="contact-quick hidden" id="drawer-contact-quick"><button type="button" class="btn btn-surface" id="drawer-friend-add">Friends &amp; preferences</button></div><button class="btn btn-surface hidden" id="account-security">Account &amp; security</button><button class="btn btn-surface hidden" id="online-publish">My publication manager</button><button class="btn btn-surface hidden" id="online-backup">Database backup</button>
     <button class="btn btn-surface hidden" id="account-quotas" type="button"><span id="account-quota-label">Personal storage — loading…</span></button>
     <nav class="drawer-policy-links" aria-label="Help and policies">
         <a href="/guide">How to use Nexovia Hub</a>
@@ -72,7 +72,6 @@
             <button class="btn btn-primary" value="review">Publish globally</button>
         </form>
     </dialog>
-    <aside class="card world-growth-note" id="world-growth-note" hidden role="status"><strong>More storage for everyone!</strong><p>The first confirmed World purchase raised every plan’s storage allowance and helps fund future server upgrades.</p><button class="btn btn-surface" type="button">Dismiss</button></aside>
     <!-- ================= MAIN MENU (NEXOVIA HUB) ================= -->
     <div id="hub-view" class="hub-view">
         <div class="hub-inner">
@@ -162,8 +161,6 @@
                                 <label><input type="checkbox" data-search-special="seeking"><span class="ui-icon" data-ui-icon="search" aria-hidden="true"></span><span>Seeking work</span></label>
                                 {% for key,icon,label in [('books','book','Writing & manga'),('pages','file','Has book pages'),('research','book','Research portfolios'),('featured','star','Featured work'),('verified','shield','Verified or certified only')] %}
                                 <label><input type="checkbox" data-search-special="{{ key }}"><span class="ui-icon" data-ui-icon="{{ icon }}" aria-hidden="true"></span><span>{{ label }}</span></label>{% endfor %}
-                                <label><input type="checkbox" data-search-special="donor"><span>Donors</span></label>
-                                <label><input type="checkbox" data-search-special="supporter"><span>Paid supporters</span></label>
                             </div>
                         </fieldset>
                     </div>
@@ -246,10 +243,6 @@
                 <label class="toggle-row">
                     <span>Music & Audio</span>
                     <input type="checkbox" id="chk-mod-music">
-                </label>
-                <label class="toggle-row">
-                    <span>Commissions</span>
-                    <input type="checkbox" id="chk-mod-comm">
                 </label>
                 <label class="toggle-row">
                     <span>To-do List</span>

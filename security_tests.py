@@ -33,6 +33,8 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         cls.tmp.cleanup()
     def setUp(self):
         self.client=self.m.app.test_client()
+        self.m.monitor.resume()
+        self.m.monitor.running=True
         removed_commerce_tests={
             'test_account_email_reveal_requires_a_dedicated_single_use_2fa_check',
             'test_account_security_email_add_and_change_with_verification',
@@ -59,7 +61,6 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
             'test_sales_items_bundles_notice_and_private_replies',
             'test_seller_checkouts_require_review_and_current_public_offer',
             'test_signed_security_hold_and_paid_event',
-            'test_sponsors_are_owner_reviewed_and_public_accounts_are_tagged',
             'test_verified_student_pro_checkout_uses_discounted_price',
         }
         if self._testMethodName in removed_commerce_tests:
@@ -1145,7 +1146,7 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
             self.assertIn(b'Anyone can explore published work and public creator profiles without an account.',about.data)
             self.assertIn(b'There is no public launch date.',about.data)
             self.assertNotIn(b'before 2028',about.data)
-            self.assertIn(b'We acknowledge sponsors who help improve Nexovia Hub for you.',self.client.get('/').data)
+            self.assertNotIn(b'We acknowledge sponsors who help improve Nexovia Hub for you.',self.client.get('/').data)
             for path in ('/integration-policies','/policies'):
                 policy=self.client.get(path)
                 self.assertEqual(policy.status_code,200)
@@ -1160,8 +1161,9 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         page=self.client.get('/policies')
         self.assertEqual(page.status_code,200)
         content=page.data.split(b'<section id="content">',1)[1].split(b'<section id="terms">',1)[0]
-        for heading in (b'Publish responsibly',b'Terms of Sale',b'content-reports',b'International copyright and US DMCA',b'Messaging and safety'):
+        for heading in (b'Publish responsibly',b'content-reports',b'International copyright and US DMCA',b'Messaging and safety'):
             self.assertIn(heading,content)
+        self.assertNotIn(b'Terms of Sale',content)
         self.assertIn(b'International copyright and US DMCA',self.client.get('/content-terms').data)
 
     def test_privacy_policy_url_opens_the_shared_overview(self):
@@ -3676,25 +3678,12 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         self.assertIn('art/manga',tags[manga['id']])
         self.assertEqual(tags[photo['id']],['art','art/photography'])
 
-    def test_sponsors_are_owner_reviewed_and_public_accounts_are_tagged(self):
-        m=self.m
-        kid='sponsored-fixture'
-        creator=self.make_creator_session(kid)
-        self.seed(True)
-        self.addCleanup(m.put,'public',m.get('public') or {'portfolios':[]})
-        m.put('public',{'portfolios':[{'id':'sponsor-fixture-work','template':'art','banner':{'title':'Manga'} ,'projects':[]}]})
-        with m.closing(m.db()) as c,c:
-            m.visibility_tables(c)
-            c.execute("INSERT INTO portfolio_visibility VALUES ('sponsor-fixture-work','public','')")
-            c.execute("INSERT INTO portfolio_owners VALUES ('sponsor-fixture-work',?)",(kid,))
-        form={'action':'save','name':'Example Sponsor','url':'https://example.com','account':kid,'active':'1'}
-        self.assertEqual(creator.post('/sponsors',data={**form,'csrf':kid+'-csrf'}).status_code,403)
-        self.assertEqual(self.client.post('/sponsors',data={**form,'url':'javascript:alert(1)','csrf':'test-csrf'}).status_code,400)
-        self.assertEqual(self.client.post('/sponsors',data={**form,'csrf':'test-csrf'}).status_code,303)
-        public=m.app.test_client().get('/api/discovery').json
-        listed=next(x for x in public['sponsors'] if x['name']==form['name'])
-        self.assertTrue(next(x for x in public['portfolios'] if x['id']=='sponsor-fixture-work')['sponsored'])
-        self.assertEqual(self.client.post('/sponsors',data={'action':'remove','id':listed['id'],'csrf':'test-csrf'}).status_code,303)
+    def test_sponsor_listings_are_not_available(self):
+        guest=self.m.app.test_client()
+        self.assertEqual(guest.get('/sponsors').status_code,404)
+        discovery=guest.get('/api/discovery').json
+        self.assertNotIn('sponsors',discovery)
+        self.assertFalse(any('sponsored' in portfolio for portfolio in discovery['portfolios']))
 
     def test_safety_report_can_pause_public_access_without_deleting_draft(self):
         m=self.m
@@ -3853,7 +3842,7 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         self.assertNotIn(b'tour-video-showcase',intro.data)
         self.assertIn(b'FIRST Tech Challenge',intro.data)
         self.assertIn(b'srclang="en"',intro.data)
-        self.assertIn(b'Terms of Sale',self.client.get('/content-terms').data)
+        self.assertNotIn(b'Terms of Sale',self.client.get('/content-terms').data)
         with self.client.get('/intro-video',headers={'Range':'bytes=0-31'}) as video:
             self.assertEqual(video.status_code,206)
             self.assertIn(b'ftyp',video.data)
@@ -6441,8 +6430,8 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         self.assertEqual(maker.put('/api/own-portfolio',json=dict(portfolio=dict(team,id='blockedother'),revision='new'),
             headers={'X-CSRF-Token':'pilot-maker-csrf'}).status_code,403)
         self.assertEqual(post(maker,'maker','team-activation-key',portfolio=pid,preset='collaborator',label='Test').status_code,403)
-        self.assertEqual(maker.get('/ftc/sponsor/'+pid).status_code,403)
-        self.assertEqual(maker.get('/sales/'+pid).status_code,403)
+        self.assertEqual(maker.get('/ftc/sponsor/'+pid).status_code,404)
+        self.assertEqual(maker.get('/sales/'+pid).status_code,404)
         self.assertEqual(appoint().status_code,403)
         with m.closing(m.db()) as c,c:
             c.execute("INSERT INTO age_profiles(kid,adult) VALUES ('pilot-coach',1)")
@@ -6580,58 +6569,37 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
             for table in ('ftc_awards','portfolio_members','portfolio_owners'):
                 c.execute("DELETE FROM "+table+" WHERE pid IN ('network111','network222')")
 
-    def test_guest_sponsor_proof_replay_and_admin_scope(self):
-        import re
-        m=self.m
+    def test_ftc_sponsorship_is_disabled(self):
         creator=self.make_creator_session('offer-creator')
-        member=self.make_creator_session('offer-member')
-        guest=m.app.test_client()
-        self.addCleanup(m.put,'draft',m.get('draft') or {})
-        self.addCleanup(m.put,'public',m.get('public') or {})
-        team=dict(id='offerteam',kind='group',template='ftc-team',banner={'title':'Team Alpha'},
-            customSections=[dict(ftcTeam=dict(number='31231',season='Season',summary='Robot',pdf=''))])
-        m.put('draft',dict(portfolios=[team]))
-        m.put('public',dict(portfolios=[team]))
-        with m.closing(m.db()) as c,c:
-            m.visibility_tables(c)
+        guest=self.m.app.test_client()
+        self.assertEqual(guest.get('/ftc/sponsor/offerteam').status_code,404)
+        self.assertEqual(guest.get('/sponsors').status_code,404)
+        self.assertNotIn('sponsors',guest.get('/api/discovery').json)
+        self.assertNotIn('sponsorTeams',guest.get('/api/discovery').json)
+        team=dict(id='offerteam',kind='group',template='ftc-team',
+                  customSections=[dict(ftcTeam=dict(number='31231',season='Season',summary='Robot',pdf=''))])
+        self.addCleanup(self.m.put,'draft',self.m.get('draft') or {'portfolios':[]})
+        self.m.put('draft',{'portfolios':[team]})
+        with self.m.closing(self.m.db()) as c,c:
             c.execute("INSERT INTO portfolio_owners VALUES ('offerteam','offer-creator')")
-            c.execute("INSERT INTO portfolio_members VALUES ('offerteam','offer-member','Collaborator','[]')")
-            c.execute("INSERT INTO portfolio_visibility VALUES ('offerteam','public','')")
-        url='/ftc/sponsor/offerteam'
-        def toggle(client,kid,enabled=True):
-            return client.post('/api/ftc-team',headers={'X-CSRF-Token':kid+'-csrf'},
-                json={'portfolio':'offerteam','action':'offers','enabled':enabled})
-        self.assertEqual(guest.get(url).status_code,404)
-        self.assertEqual(toggle(member,'offer-member').status_code,403)
-        self.assertEqual(toggle(creator,'offer-creator').status_code,200)
-        page=guest.get(url)
-        self.assertEqual(page.status_code,200,page.data[:100])
-        fields=dict(csrf=re.search('name="csrf" value="([^"]+)',page.text).group(1),email='Example+team@example.test',
-                    organisation='Test Sponsor',topic='Equipment',consent='1')
-        with patch.object(m,'mail_send') as send:
-            result=guest.post(url,data=fields)
-            self.assertEqual(result.status_code,200,result.data[:100])
-            token=re.search('name="token" value="([^"]+)',result.text).group(1)
-            code=re.search('[0-9]{8}',send.call_args.args[2]).group()
-            proof=dict(csrf=fields['csrf'],token=token,code=code)
-            room=next(r['id'] for r in creator.get('/api/team-notifications').json['special'] if r['id'].startswith('offer:'))
-            address='/api/private-room?room='+room
-            self.assertEqual(creator.get(address).json['items'],[])
-            self.assertEqual(guest.post(url,data=dict(proof,code='oops')).status_code,400)
-            self.assertEqual(guest.post(url,data=proof).status_code,200)
-            self.assertEqual(guest.post(url,data=proof).status_code,429)
-            self.assertEqual(guest.post(url,data=dict(fields,email='example@example.test')).status_code,429)
-            self.assertEqual(send.call_count,1)
-            self.assertEqual(member.get(address).status_code,403)
-            items=creator.get(address).json['items']
-            self.assertEqual(len(items),1)
-            self.assertIn(fields['email'],items[0]['body'])
-            self.assertEqual(toggle(creator,'offer-creator',False).status_code,200)
-            self.assertEqual(creator.get(address).status_code,403)
-        with m.closing(m.db()) as c,c:
-            for table in ('portfolio_members','portfolio_owners','portfolio_visibility'):
-                c.execute("DELETE FROM "+table+" WHERE pid='offerteam'")
-            c.execute("DELETE FROM state WHERE name='sponsor-windows'")
+        response=creator.get('/api/ftc-team?portfolio=offerteam')
+        self.assertEqual(response.status_code,200)
+        self.assertNotIn('offers',response.json)
+        self.assertEqual(creator.post('/api/ftc-team',
+            headers={'X-CSRF-Token':'offer-creator-csrf'},
+            json={'portfolio':'offerteam','action':'offers','enabled':True}).status_code,400)
+
+    def test_profile_api_does_not_expose_business_or_supporter_controls(self):
+        creator=self.make_creator_session('profile-sharing-only')
+        response=creator.get('/api/personal-profile')
+        self.assertEqual(response.status_code,200)
+        for field in ('business','sponsored','plan','show_support'):
+            self.assertNotIn(field,response.json)
+        invalid=creator.put('/api/personal-profile',json={
+            'visibility':'private','headline':'','bio':'','skills':'','featured':[],
+            'business':True,
+        },headers={'X-CSRF-Token':'profile-sharing-only-csrf'})
+        self.assertEqual(invalid.status_code,400)
 
     def test_report_threads_are_separate_and_close_on_resolution(self):
         m=self.m
