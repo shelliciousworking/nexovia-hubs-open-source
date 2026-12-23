@@ -7,22 +7,18 @@
         {key:'challenges',label:'Challenges',icon:'star'},
     ];
     const specialtyPresets=[
-        ["photography", "creative", "image", "Photography", "Photo series, client work and shoots.", ["Photo series", "Selected shoots"]],
+        ["photography", "creative", "image", "Photography", "Photo series, selected work and shoots.", ["Photo series", "Selected shoots"]],
         ["researcher", "education", "book", "Researcher", "Research, publications and methods.", ["Research interests", "Papers and datasets", "Methods"]],
-        ["freelancer", "professional", "case", "Freelancer", "Services, case studies and availability.", ["Services", "Case studies", "Availability"]],
         ["designer", "creative", "art", "Designer", "Visual systems, design work and process.", ["Selected design work", "Design process"]],
         ["software-developer", "professional", "terminal", "Developer", "Applications, code and technical decisions.", ["Software projects", "Code samples", "Open source", "Technical notes"]],
         ["resume", "professional", "person", "Résumé", "Experience, skills and education.", ["Experience", "Education", "Skills and credentials"]],
         ["architect", "professional", "folder", "Architect", "Built projects, concepts and site studies.", ["Built projects", "Concepts", "Site studies"]],
-        ["consultant", "professional", "case", "Consultant", "Practice areas, outcomes and engagements.", ["Practice areas", "Client outcomes", "Engagements"]],
-        ["videographer", "creative", "video", "Videographer", "Showreels, productions and services.", ["Showreel", "Productions", "Services"]],
+        ["videographer", "creative", "video", "Videographer", "Showreels, productions and process.", ["Showreel", "Productions", "Process"]],
         ["journalist", "creative", "edit", "Journalist", "Reporting, bylines and beats.", ["Selected reporting", "Bylines", "Coverage areas"]],
         ["game-developer", "creative", "terminal", "Creative Developer", "Software, experiments and code samples.", ["Projects and prototypes", "Code samples", "Development notes"]],
         ["hobbyist", "creative", "folder", "Hobbyist", "Personal interests and projects in progress.", ["My interests", "Works in progress"]],
         ["craftsman", "creative", "tools", "Craftsman", "Handmade work, techniques and materials.", ["Handmade work", "Materials and process"]],
         ["product-designer", "professional", "art", "Product Designer", "Product case studies, research and prototypes.", ["Case studies", "User research", "Prototypes"]],
-        ["nonprofit", "professional", "users", "Nonprofit", "Programs, impact and ways to get involved.", ["Mission and programs", "Impact", "Get involved"]],
-        ["publisher", "professional", "book", "Publisher", "A publishing catalogue and creator discovery.", ["Catalogue", "Submissions and guidelines", "About the imprint"]],
         ["animator", "creative", "video", "Animator", "Animation, storyboards and showreels.", ["Animation reel", "Storyboards"]],
         ["mangaka", "creative", "art", "Manga Artist", "Manga projects, samples and process.", ["Manga samples", "Current projects"]],
     ].map(([key,section,icon,name,description,modules])=>({key,section,icon,name,description,modules}));
@@ -36,7 +32,6 @@
         {key:'professional',section:'professional',icon:'case',name:'Professional',description:'Structured project documentation.'},
         {key:'professional-team',section:'professional',icon:'users',name:'Professional Team',description:'A shared workspace for project teams.',team:true},
         {key:'group',section:'professional',icon:'terminal',name:'Development Team',description:'Team workspace with a terminal-style banner.',team:true},
-        {key:'job-application',section:'professional',icon:'person',name:'Job Application',description:'Present selected work and experience when applying for roles.'},
         {key:'education',section:'education',icon:'book',name:'Education',description:'A class workspace for resources, projects and tasks.',team:true},
         {key:'ftc-team',section:'challenges',icon:'tools',name:'FIRST Tech Challenge',description:'Team engineering portfolio, match history and reviewed awards.',team:true},
         {key:'ftc-archive',section:'challenges',icon:'book',name:'FTC season archive',description:'Free personal portfolio for past seasons. Record a team number without claiming it.'},
@@ -62,14 +57,13 @@
         if(roboticsCode(template)||template==='ftc-archive')return 'engineering';
         if(template==='student')return '';
         if(template==='writer')return 'writer';
-        if(template==='job-application')return 'professional';
         return ['art','engineering','music','group','creator','education'].includes(template)?template:'';
     }
 
     function discoveryCategory(portfolio){
         const byTemplate={'creator-team':'Art & Creative',art:'Art & Creative',music:'Music & Audio',engineering:'Engineering & Maker','ftc-team':'Engineering & Maker','ftc-archive':'Engineering & Maker','frc-team':'Engineering & Maker','fll-team':'Engineering & Maker',writer:'Art & Creative',
                           education:'Education',student:'Education',professional:'Professional',
-                          'professional-team':'Professional','job-application':'Professional'};
+                          'professional-team':'Professional'};
         const specialty=specialtyPresets.find(preset=>preset.key===portfolio.template);
         if(specialty)return {creative:'Art & Creative',professional:'Professional',education:'Education'}[specialty.section];
         return byTemplate[portfolio.template]||(portfolio.kind==='group'?'Development Team':'General');
@@ -88,9 +82,6 @@
                 writingSections.push({id:'custom_'+uid(),title:dataset?'Dataset versions':'Drawing revisions',private:true,items:[],
                     revisionKind:dataset?'dataset':'drawing',versions:[]});
             }
-            if(['freelancer','consultant'].includes(template)){
-                writingSections.unshift({id:'custom_'+uid(),title:'Case study',private:true,items:caseStudyItems()});
-            }
             if(roboticsCode(template)||template==='ftc-archive'){
                 writingSections.unshift({id:'custom_'+uid(),title:template==='ftc-archive'?'FTC season archive':roboticsCode(template)+' team portfolio',private:false,items:[],
                     ftcTeam:{number:overrides.teamNumber,season:'',summary:'',pdf:'',participations:0,history:'',matches:'',allowDownload:false}});
@@ -106,7 +97,7 @@
                 );
             }
             const workflow = {writer:'book',mangaka:'book',videographer:'showreel',animator:'animation',
-                designer:'visual-design','product-designer':'product-design',freelancer:'client-brief'}[template];
+                designer:'visual-design','product-designer':'product-design'}[template];
             if(workflow){
                 const library=window.NexoviaCreativeLibrary;
                 writingSections.unshift({id:'custom_'+uid(),title:library.labels[workflow],private:true,items:[],
@@ -116,9 +107,8 @@
                 writingSections.unshift({id:'custom_'+uid(),title:'Photo gallery',private:true,items:[],
                     photoGallery:{layout:'grid',width:1200,height:800,photos:[]}});
             }
-            const isProfessional = ['professional','professional-team','job-application'].includes(template);
+            const isProfessional = ['professional','professional-team'].includes(template);
             const isLearning = ['education','student'].includes(template);
-            const isCandidate = template==='job-application';
             const isGroup = templates.some(item=>item.key===template && item.team);
             const isArt = template === 'art';
             const isMusic = template === 'music';
@@ -126,7 +116,7 @@
             const isBlank = template === 'blank' || isDevelopment || isCreator || isProfessional || isLearning || isWriter || Boolean(specialty);
 
             const catMap = {
-                education:'Education', student:'Education', 'job-application':'Professional',
+                education:'Education', student:'Education',
                 writer:'Art & Creative',
                 engineering: 'Engineering & Maker',
                 art: 'Art & Creative',
@@ -161,8 +151,8 @@
                     imagePos: 'center',
                     size: 'standard',
                     
-                    title: overrides.title || (specialty?specialty.name+' Portfolio':'') || ({'creator-team':'Our Creator Team',writer:'Writing Portfolio',education:'Class Workspace',student:'Student Portfolio','job-application':'Application Portfolio'}[template]) || (isGroup ? 'Our Development Team' : isArt ? 'My Art Studio' : isMusic ? 'My Music & Productions' : isCreator ? 'My Creator Portfolio' : 'My Engineering Portfolio'),
-                    subtitle: overrides.subtitle || specialty?.description || ({writer:'Writing samples, publications and work in progress.',education:'Class projects, resources and tasks.',student:'Coursework, projects and learning milestones.','job-application':'Selected work, experience and credentials.',group:'Repository, milestones, tasks and releases.'}[template]) || (isGroup ? 'Building smart software, hardware, and creative projects together.' : 'Projects, progress, updates, and milestones all in one place.')
+                    title: overrides.title || (specialty?specialty.name+' Portfolio':'') || ({'creator-team':'Our Creator Team',writer:'Writing Portfolio',education:'Class Workspace',student:'Student Portfolio'}[template]) || (isGroup ? 'Our Development Team' : isArt ? 'My Art Studio' : isMusic ? 'My Music & Productions' : isCreator ? 'My Creator Portfolio' : 'My Engineering Portfolio'),
+                    subtitle: overrides.subtitle || specialty?.description || ({writer:'Writing samples, publications and work in progress.',education:'Class projects, resources and tasks.',student:'Coursework, projects and learning milestones.',group:'Repository, milestones, tasks and releases.'}[template]) || (isGroup ? 'Building smart software, hardware, and creative projects together.' : 'Projects, progress, updates, and milestones all in one place.')
                 },
                 settings: {
                     themeMode: isProfessional||isLearning||isWriter||specialty?'light':'blend',
@@ -172,14 +162,13 @@
                     color2: isLearning?'#315B59':isWriter?'#70503a':isProfessional?'#304B64':isArt ? '#F97316' : isMusic ? '#38BDF8' : isGroup ? '#38B2AC' : '#3A6B7C'
                 },
                 modules: {
-                    certs: template === 'engineering' || isGroup || isLearning || isCandidate,
+                    certs: template === 'engineering' || isGroup || isLearning,
                     resources: isLearning,
                     art: isArt || isCreator || isWriter || template==='mangaka',
                     music: isMusic || isCreator,
-                    jobs: false,
                     todos: !isBlank || isDevelopment || isCreator || isLearning
                 },
-                finance: [], resources: [], financePrivate: true, resourcesPrivate: true,
+                resources: [], resourcesPrivate: true,
                 todoSettings: { private: true },
                 customTitles: {},
                 hiddenSections: isWriter||template==='mangaka'?['community','artworks']:['community'], customSections: writingSections,
@@ -196,10 +185,10 @@
                 profiles: isGroup ? [] : [{
                     id: uid(),
                     name: overrides.ownerName || 'Your Name',
-                    role: specialty?.name || (isWriter ? 'Writer' : isCandidate ? 'Candidate' : isLearning ? 'Student' : isArt ? 'Digital Artist & Animator' : isMusic ? 'Music Producer & Sound Designer' : isCreator ? 'Content Creator' : 'Maker & Engineer'),
-                    bio: isLearning||isCandidate||isWriter||specialty?'':'Welcome to my portfolio! Here I track my active projects, experiments, and finished creations.',
+                    role: specialty?.name || (isWriter ? 'Writer' : isLearning ? 'Student' : isArt ? 'Digital Artist & Animator' : isMusic ? 'Music Producer & Sound Designer' : isCreator ? 'Content Creator' : 'Maker & Engineer'),
+                    bio: isLearning||isWriter||specialty?'':'Welcome to my portfolio! Here I track my active projects, experiments, and finished creations.',
                     avatar: '',
-                    links: isLearning||isCandidate||isWriter||specialty?[]:[
+                    links: isLearning||isWriter||specialty?[]:[
                         { id: uid(), label: 'GitHub', url: 'https://github.com', icon: 'github' }
                     ]
                 }],
@@ -230,8 +219,8 @@
         }
 
 
-    function open({starter,api,ftcPilot=false,reportNumber,personalOnly=false,openModal,workspaceIcon,esc,statuses,saveCreation,focusFor,canCreateExamples=false}){
-        const preset=[...templates,blank].find(t=>t.name===starter?.build&&(!ftcPilot||t.key!=='ftc-team')&&(!personalOnly||!t.team));
+    function open({starter,api,reportNumber,personalOnly=false,openModal,workspaceIcon,esc,statuses,saveCreation,focusFor,canCreateExamples=false}){
+        const preset=[...templates,blank].find(t=>t.name===starter?.build&&(!personalOnly||!t.team));
         const example=preset&&['0','1','2'].includes(starter.example)?Number(starter.example):0;
         let fields={guide:preset&&['quick','detailed'].includes(starter.tutorial)?starter.tutorial:false,title:'',subtitle:'',category:'',ownerName:'',status:'active',firstProject:'',repository:'',teamNumber:'',resumeAudience:''};
 
@@ -260,7 +249,7 @@
                             <h3 id="creation-heading-${item.key}" tabindex="-1">${item.label}</h3>
                             ${item.key==='professional'?'<div class="creation-kind" role="group" aria-label="Professional workspace type">'+['All','Individual','Team'].map((name,i)=>'<button type="button" class="btn btn-surface" aria-pressed="'+(i===0)+'" data-creation-kind="'+name.toLowerCase()+'">'+name+'</button>').join('')+'</div>':''}
                             ${(['education','challenges'].includes(item.key)?[null]:[false,true]).map(team=>{
-                                const matches=templates.filter(t=>(!ftcPilot||t.key!=='ftc-team')&&(!personalOnly||!t.team)&&t.section===item.key && (team===null||!!t.team===team));
+                                const matches=templates.filter(t=>(!personalOnly||!t.team)&&t.section===item.key && (team===null||!!t.team===team));
                                 return matches.length?'<div data-template-kind="'+(team?'team':'individual')+'">'+(team===null?'':'<h4>'+(team?'Teams':'Individual portfolios')+'</h4>')+'<div class="template-grid creation-grid">'+matches.map(card).join('')+'</div></div>':'';
                             }).join('')}
                         </section>`).join('')}

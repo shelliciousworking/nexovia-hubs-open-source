@@ -18,7 +18,7 @@
     // Published snapshots are replaced on refresh. Editable drafts can change in place.
     const publicTextIndex = new WeakMap();
 
-    function searchText(pf, jobs, cache) {
+    function searchText(pf, cache) {
         if (cache && publicTextIndex.has(pf)) return publicTextIndex.get(pf);
         const fields = [pf.banner?.title, pf.banner?.subtitle, pf.category, pf.creatorDisplayName];
         for (const project of pf.projects || []) {
@@ -26,9 +26,6 @@
             for (const block of project.blocks || []) fields.push(block.title, block.text);
         }
         for (const profile of pf.profiles || []) fields.push(profile.name, profile.role);
-        for (const job of jobs?.positions || []) {
-            if (job.status !== 'private') fields.push(job.title, job.location, job.description);
-        }
         const text = normalizeSearch(fields.filter(Boolean).join(' '));
         if (cache) publicTextIndex.set(pf, text);
         return text;
@@ -51,11 +48,8 @@
             const projects = pf.projects || [];
             if (special.includes('active') && (hidden.includes('projects') || !projects.some(p => !['completed','archived'].includes(p.status)))) return false;
             if (special.includes('completed') && (hidden.includes('archive') || !projects.some(p => ['completed','archived'].includes(p.status)))) return false;
-            const jobs = hidden.includes('jobs') ? null : (pf.jobs ?? (pf.template === 'job-application' ? {seeking:true} : null));
-            if (special.includes('seeking') && !jobs?.seeking) return false;
-            if (special.includes('hiring') && (pf.privateActions?.includes('apply') || !jobs?.positions?.some(job => job.status === 'open'))) return false;
             if (!terms.length) return true;
-            const text = searchText(pf, jobs, publicSnapshot);
+            const text = searchText(pf, publicSnapshot);
             const rank=window.PortfolioUI.searchRank(query,text,true);
             if(!Number.isFinite(rank))return false;
             ranks.set(pf,rank);

@@ -1,5 +1,0 @@
-{% extends "feature_page.html" %}{% block content %}
-<p>Review the private support request. Independently confirm the registration and the applicant’s authority before approving a company. The verified name appears on its business listings.</p><p><a href="/two-factor">Verify owner 2FA</a></p>
-<form class="card" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Account ID<input name="kid" maxlength="100" required></label><label>Verified legal name<input name="name" maxlength="120" required></label><label><input type="checkbox" name="confirmed" value="1" required> I independently verified the company and its representative.</label><button class="btn btn-primary">Verify company</button></form>
-{% for id,name in companies %}<form class="card" method="post"><strong>{{ name }}</strong><small>{{ id }}</small><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kid" value="{{ id }}"><button name="action" value="revoke" class="btn btn-danger">Revoke verification</button></form>{% endfor %}
-{% endblock %}

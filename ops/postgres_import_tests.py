@@ -12,7 +12,6 @@ import psycopg
 from psycopg import sql
 
 from ops.postgres_import import migrate
-from portfolio_hub.features.payments import CLAIM_RECEIPT_NOTICE
 from portfolio_hub.schools.auth import CLAIM_INVITE
 
 
@@ -75,19 +74,15 @@ class PostgresImportTests(unittest.TestCase):
         self.target.execute(path)
         self.target.execute("""INSERT INTO school_invites(digest,class,label,kind,capacity)
                                VALUES ('invite','c','Example','class',1)""")
-        self.target.execute("""INSERT INTO stripe_receipts(session,kind,cents,currency)
-                               VALUES ('example','donation',100,'eur')""")
-        for statement, values in ((CLAIM_INVITE, ('invite',1000)),
-                                  (CLAIM_RECEIPT_NOTICE, (-1000,'example',-940))):
-            barrier = Barrier(2,timeout=10)
-            def claim():
-                with psycopg.connect(connect_timeout=5) as connection:
-                    connection.execute(path)
-                    barrier.wait()
-                    return connection.execute(statement.replace('?', '%s'),values).rowcount
-            with ThreadPoolExecutor(max_workers=2) as pool:
-                results = [pool.submit(claim) for _ in range(2)]
-                self.assertEqual(sorted(job.result() for job in results), [0,1])
+        barrier = Barrier(2,timeout=10)
+        def claim():
+            with psycopg.connect(connect_timeout=5) as connection:
+                connection.execute(path)
+                barrier.wait()
+                return connection.execute(CLAIM_INVITE.replace('?', '%s'),('invite',1000)).rowcount
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = [pool.submit(claim) for _ in range(2)]
+            self.assertEqual(sorted(job.result() for job in results), [0,1])
         self.assertEqual(self.target.execute('SELECT used FROM school_invites').fetchone(),(1,))
 
     def test_recover_portable_backup(self):

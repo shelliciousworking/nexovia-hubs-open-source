@@ -75,7 +75,7 @@ def statement(query):
                 raise ValueError(f'Missing PostgreSQL upsert key for {table}')
             q += ' ON CONFLICT ('+','.join(keys)+') DO '
             q += 'UPDATE SET '+','.join(f'{name}=excluded.{name}' for name in rest) if rest else 'NOTHING'
-        if table in ('moderation_cases','sale_listings','sale_enquiries','sponsors') and 'RETURNING' not in q.upper():
+        if table == 'moderation_cases' and 'RETURNING' not in q.upper():
             q += ' RETURNING id'
             generated = True
         q = q.replace('MAX(last_id,excluded.last_id)',f'GREATEST({table}.last_id,excluded.last_id)')
@@ -197,7 +197,7 @@ class PostgresStore:
             raise
 
     def apply_schema_updates(self):
-        versions = ('002_review_workflows.sql', '003_website_reviews.sql', '004_publication_language.sql')
+        versions = ('002_review_workflows.sql', '004_publication_language.sql')
         migration = '\n'.join(BASELINE.with_name(name).read_text(encoding='utf-8') for name in versions)
         required = re.findall(r'^CREATE TABLE IF NOT EXISTS (\w+)', migration, re.MULTILINE)
         with closing(self.raw()) as conn,conn.transaction():

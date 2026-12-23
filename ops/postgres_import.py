@@ -88,7 +88,7 @@ def migrate(source, target, schema, apply=False):
         target.execute(sql.SQL('CREATE SCHEMA {}').format(sql.Identifier(schema)))
         target.execute(sql.SQL('SET LOCAL search_path TO {}, pg_catalog').format(sql.Identifier(schema)))
         target.execute(BASELINE.read_text(encoding='utf-8'))
-        for migration in ('002_review_workflows.sql', '003_website_reviews.sql', '004_publication_language.sql'):
+        for migration in ('002_review_workflows.sql', '004_publication_language.sql'):
             target.execute(BASELINE.with_name(migration).read_text(encoding='utf-8'))
         column_rows = target.execute("""
             SELECT table_name,column_name,is_identity FROM information_schema.columns

@@ -112,7 +112,7 @@ def register_verification_routes(app, *, db, access_tables, platform_tables, act
                     (kid,evidence,time.time()))
                 return redirect(request.path,303)
             row=connection.execute('SELECT state,note FROM creator_qualification WHERE kid=?',(kid,)).fetchone()
-            from .membership import VERIFIED_CREATOR_POOL_MB
+            from .account_limits import VERIFIED_CREATOR_POOL_MB
             return render_template('creator_qualification.html',title='Creator verification',verified=verified,
                                    storage_gb=VERIFIED_CREATOR_POOL_MB//1000, pending=not verified and row and row[0]=='pending',state=row,token=csrf()),200,{'Cache-Control':'private, no-store'}
 

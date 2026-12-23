@@ -1570,7 +1570,7 @@ input[type=color]{appearance:none;-webkit-appearance:none;width:44px!important;h
 .course-card{display:grid;align-content:start;gap:.65rem;min-width:0;overflow-wrap:anywhere}
 .course-card p{white-space:pre-wrap;margin:0}
 .course-card .media-video{width:100%}
-.course-card :is(.course-checkout,[data-expand-video]){justify-self:start}
+.course-card [data-expand-video]{justify-self:start}
 .course-card small{color:var(--text-muted)}
 
 .password-eye,#home-theme{display:inline-grid;place-items:center;min-height:44px;min-width:44px;border-radius:.65rem;background:var(--surface-alt);color:var(--text);border:1px solid var(--border);cursor:pointer}

@@ -64,8 +64,8 @@ def move_legacy_domain(application):
         if not LEGACY_HOST or request.host.partition(':')[0].lower().rstrip('.') != LEGACY_HOST:
             return application(environ, start_response)
 
-        # Existing signed provider deliveries can finish during the migration.
-        if request.method == 'POST' and request.path in ('/stripe/webhook', '/security/provider-incident'):
+        # Existing signed security-provider deliveries can finish during the migration.
+        if request.method == 'POST' and request.path == '/security/provider-incident':
             return application(environ, start_response)
 
         origin = public_origin()

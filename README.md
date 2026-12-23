@@ -7,8 +7,14 @@ This repository contains software, not a centrally operated hosted service. Each
 instance is independently configured and operated by its owner.
 
 Commerce, payment processing, paid plans, sponsorship, sales, commissions, jobs,
-and paid storage features are not part of the supported sharing experience. Some
-dormant legacy code and data-compatibility paths may remain in the repository.
+and business verification are outside this project's scope. These features are
+removed from the application and fresh-install schemas. Limited compatibility
+handling may remain to safely process older user data or support account deletion
+and data export.
+
+Optional adult-supervised group sharing is described in
+[SUPERVISED_SHARING.md](SUPERVISED_SHARING.md). Each instance operator is
+responsible for enabling it, confirming moderators and setting local safety rules.
 
 ## License
 
@@ -43,7 +49,7 @@ Keep these local files private and outside version control:
 Run the available isolated unit suites:
 
 ```powershell
-py -m unittest security_tests school_tests image_ocr_tests -q
+py -m unittest -q security_tests privacy_tests school_tests image_ocr_tests vault_tests
 ```
 
 Tests use disposable databases and synthetic identities. Read [TESTING.md](TESTING.md)

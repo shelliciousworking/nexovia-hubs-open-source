@@ -1,4 +1,4 @@
-﻿"""Isolated regression tests. Run in a fresh Python process, never production."""
+"""Isolated regression tests. Run in a fresh Python process, never production."""
 import os, tempfile, unittest, time, secrets
 from unittest.mock import patch
 from werkzeug.security import generate_password_hash
@@ -13,7 +13,7 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         cls.tmp=tempfile.TemporaryDirectory()
         # Windows OpenSSL needs SystemRoot to access the OS entropy provider.
         system_root=os.environ.get("SystemRoot")
-        cls.env=patch.dict(os.environ, {'NEXOVIA_FTC_PILOT':'0','NEXOVIA_PRIVATE_PREVIEW':'0','DATA_DIR':cls.tmp.name,'LOCAL_DEV':'1','SECRET_KEY':secrets.token_hex(32),'OWNER_PASSWORD_HASH':generate_password_hash('isolated-test-password'),'OWNER_EMERGENCY_PORTAL_PATH':'isolated-test-portal-for-regression-1234','OWNER_LOGIN_FALLBACK':'0'},clear=True)
+        cls.env=patch.dict(os.environ, {'NEXOVIA_SUPERVISED_SHARING':'0','NEXOVIA_PRIVATE_PREVIEW':'0','DATA_DIR':cls.tmp.name,'LOCAL_DEV':'1','SECRET_KEY':secrets.token_hex(32),'OWNER_PASSWORD_HASH':generate_password_hash('isolated-test-password'),'OWNER_EMERGENCY_PORTAL_PATH':'isolated-test-portal-for-regression-1234','OWNER_LOGIN_FALLBACK':'0'},clear=True)
         cls.env.start()
         if system_root:os.environ["SystemRoot"]=system_root
         # SQLite may need a temporary file for VACUUM on larger Windows fixtures.
@@ -35,36 +35,6 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         self.client=self.m.app.test_client()
         self.m.monitor.resume()
         self.m.monitor.running=True
-        removed_commerce_tests={
-            'test_account_email_reveal_requires_a_dedicated_single_use_2fa_check',
-            'test_account_security_email_add_and_change_with_verification',
-            'test_book_templates_share_sales_and_review_workflow',
-            'test_browsing_buy_requests_and_sales_review_moderation',
-            'test_commission_modules_require_separate_review_and_request_scope',
-            'test_closed_ftc_pilot',
-            'test_donation_checkout_requires_agreement_and_allowed_host',
-            'test_external_sales_proof_is_deleted_and_approval_counts_once',
-            'test_existing_creator_can_open_google_setup_without_using_sso',
-            'test_finance_access_is_owner_granted_and_read_only',
-            'test_freelance_client_brief_and_private_status_tracker',
-            'test_frontend_assets',
-            'test_funding_pause_explains_outage_and_preserves_support_page',
-            'test_github_identity_and_guest_plans',
-            'test_job_applications_are_scoped_and_private',
-            'test_listing_photo_requires_terms_and_moderation',
-            'test_membership_page_and_refund_window',
-            'test_monthly_checkout_and_webhook_renew_access_once',
-            'test_owner_challenge_assets_during_login_and_maintenance',
-            'test_paid_storage_requires_owner_confirmation',
-            'test_preview_public_copy_and_google_disclosures_agree',
-            'test_private_preview_limits_access_and_pauses_new_payments',
-            'test_sales_items_bundles_notice_and_private_replies',
-            'test_seller_checkouts_require_review_and_current_public_offer',
-            'test_signed_security_hold_and_paid_event',
-            'test_verified_student_pro_checkout_uses_discounted_price',
-        }
-        if self._testMethodName in removed_commerce_tests:
-            self.skipTest('Removed from the sharing/portfolio-only build')
     def seed(self, verified=False, expired=False):
         m=self.m; sid=secrets.token_hex(32)
         m.put('owner_session',{'sid':sid,'expires':time.time()+(-1 if expired else 3600)})
@@ -322,7 +292,7 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
             send.assert_not_called()
             alert.assert_called_once_with('security_overview_denied')
 
-    def test_private_preview_limits_access_and_pauses_new_payments(self):
+    def test_preview_mode_keeps_public_pages_and_signin_available(self):
         creator=self.make_creator_session('private-preview-creator')
         with patch.dict(self.m.app.config, PRIVATE_PREVIEW=True):
             landing=self.client.get('/')
@@ -527,7 +497,7 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
             self.assertIn(b'Verified email on file',client.get(route).data)
 
     def test_account_email_reveal_requires_a_dedicated_single_use_2fa_check(self):
-        from portfolio_hub.features.membership import tables
+        from portfolio_hub.features.account_limits import tables
         m=self.m
         route='/account-settings?section=email'
         kid='account-email-reveal-fixture'
@@ -566,7 +536,7 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
     def test_creator_self_deletion_requires_email_code_and_closes_account(self):
         import re
         m=self.m
-        from portfolio_hub.features.membership import tables
+        from portfolio_hub.features.account_limits import tables
         from portfolio_hub.features.deletion_notices import deliver_due
         kid='self-deletion-fixture'
         client=self.make_creator_session(kid)
@@ -685,7 +655,7 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
 
     def test_corroborated_safety_hold_and_edit_ends_report_abuse_protection(self):
         m=self.m
-        from portfolio_hub.features.membership import tables
+        from portfolio_hub.features.account_limits import tables
         author='safety-author-fixture'
         author_client=self.make_creator_session(author)
         reporters={kid:self.make_creator_session(kid) for kid in
@@ -789,16 +759,6 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
             c.execute('DELETE FROM private_birthdays WHERE kid=?',(kid,))
             c.execute('DELETE FROM state WHERE name IN (?,?)',(birthday_rotation.CONFIG,birthday_rotation.PROGRESS))
 
-    def test_stripe_checkout_destination_accepts_only_official_session_urls(self):
-        from portfolio_hub.features.plan_checkout import verified_checkout_url
-        self.assertTrue(verified_checkout_url('https://checkout.stripe.com/c/pay/cs_live_fixture#fid-safe'))
-        for address in ('https://checkout.stripe.com.example.test/c/pay/id',
-                        'https://checkout.stripe.com@example.test/c/pay/id',
-                        'https://checkout.stripe.com/c/pay/id/extra',
-                        'https://checkout.stripe.com/c/pay/id?redirect=https://example.test',
-                        'https://checkout.stripe.com/c/pay/id%2fextra'):
-            self.assertFalse(verified_checkout_url(address))
-
     def test_dmca_declarations_and_counter_notice(self):
         for mode in ('dmca','counter'):
             path='/report-illegal-content?procedure='+mode
@@ -863,7 +823,7 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         with self.client.get('/') as page:
             self.assertEqual(page.status_code,200)
             self.assertIn("script-src 'self'",page.headers['Content-Security-Policy'])
-            script_names = ('ui.js', 'discovery.js', 'jobs.js', 'layout-geometry.js', 'section-layout.js', 'photo-gallery.js', 'workspace_tools.js', 'integrations.js', 'helpdesk.js', 'creation.js', 'app.js')
+            script_names = ('ui.js', 'discovery.js', 'layout-geometry.js', 'section-layout.js', 'photo-gallery.js', 'workspace_tools.js', 'integrations.js', 'helpdesk.js', 'creation.js', 'app.js')
             script_positions = [page.data.index(f'src="/assets/{name}"'.encode()) for name in script_names]
             self.assertEqual(script_positions, sorted(script_positions))
             for name in ('site.css', 'landing.css', 'creation.css', 'section-layout.css', *script_names):
@@ -1192,23 +1152,18 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         terms=self.client.get('/api/platform-policy')
         self.assertEqual(terms.get_json()['version'],self.m.POLICY_VERSION)
         catalog=self.client.get('/api/integration-policies')
-        self.assertEqual({item['key'] for item in catalog.json['items']},{'youtube','github','twitch','linkedin','discord','spotify','stripe'})
+        self.assertEqual({item['key'] for item in catalog.json['items']},{'youtube','github','twitch','linkedin','discord','spotify'})
         self.assertEqual(self.client.get('/api/youtube-analytics').status_code,403)
 
-    def test_media_plan_and_account_upload_allowances(self):
+    def test_media_and_account_upload_allowances(self):
         from portfolio_hub.features.upload_allowances import file_allowance
         from io import BytesIO
         m=self.m
         limits={'all':95,'image':20,'audio':50,'video':95,'pdf':0}
-        self.assertEqual(file_allowance(limits,'free')['limits']['image'],20)
-        self.assertEqual(file_allowance(limits,'basic')['limits']['video'],150)
-        for plan in ('pro','creator','business','world'):
-            result=file_allowance(limits,plan)
-            self.assertEqual(result['limits']['video'],1000)
-            self.assertEqual(result['limits']['pdf'],0)
-            self.assertEqual(result['label'],'Limit increased by plan')
-        self.assertEqual(file_allowance(limits,'world',120)['label'],'Limit increased by owner')
-        self.assertEqual(file_allowance(limits,'world',10)['label'],'Custom limit set by owner')
+        self.assertEqual(file_allowance(limits)['limits'],{'image':20,'audio':50,'video':95,'pdf':0})
+        self.assertEqual(file_allowance(limits,120)['limits'],{'image':120,'audio':120,'video':120,'pdf':0})
+        self.assertEqual(file_allowance(limits,120)['label'],'Limit increased by operator')
+        self.assertEqual(file_allowance(limits,10)['label'],'Custom limit set by operator')
         client=self.make_creator_session('upload-override-test')
         with m.closing(m.db()) as c,c:
             m.account_overrides(c,'upload-override-test')
@@ -1252,15 +1207,9 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         self.assertEqual(response.status_code,400)
         self.assertEqual(m.UPLOAD_PROCESSING.status(),(0,0))
 
-    def test_owner_upload_override_is_independent_from_creator_plan(self):
-        from portfolio_hub.features.membership import tables
+    def test_owner_upload_override_uses_operator_default(self):
         m=self.m
-        creator=self.make_creator_session('upload-new-paid-plan')
-        stamp=time.time()
-        with m.closing(m.db()) as c,c:
-            tables(c)
-            c.execute('INSERT INTO subscription_payments(ref,kid,plan,paid,expires) VALUES (?,?,?,?,?)',
-                ('upload-paid-fixture','upload-new-paid-plan','basic',stamp-60,stamp+3600))
+        creator=self.make_creator_session('upload-default-fixture')
         self.seed(True)
         path='/server-management'
         initial=m.get('upload_limits')
@@ -1271,7 +1220,8 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         with m.closing(m.db()) as c,c:
             self.assertEqual(m.account_upload_allowance(c,'owner')['limits']['video'],500)
         response=creator.get('/api/account-quota').json['upload_limits']
-        self.assertEqual((response['plan'],response['limits']['video']),('basic',150))
+        self.assertEqual(response['limits']['video'],m.UPLOAD_DEFAULTS['video'])
+        self.assertEqual(response['source'],'global')
         self.assertEqual(m.get('upload_limits'),initial)
         with self.client.session_transaction() as state:
             state['mfa_at']=time.time()-400
@@ -1652,73 +1602,6 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         self.assertEqual(recent()[team['id']],first)
 
 
-    def test_job_applications_are_scoped_and_private(self):
-        from copy import deepcopy
-        m=self.m
-        route='/api/job-applications'
-        account='job-candidate'
-        sid=secrets.token_urlsafe(24)
-        positions=[
-            dict(id='designer',title='Designer',location='Remote',description='Design team',status='open'),
-            dict(id='editor',title='Editor',location='',description='',status='open'),
-            dict(id='private',title='Private opening',location='',description='Private work',status='private'),
-        ]
-        portfolio={'id':'hiring-test','kind':'individual','onlinePublic':True,'banner':{'title':'Hiring test'},
-                   'jobs':{'seeking':True,'positions':positions}}
-        closed={'id':'hidden-apply-test','kind':'individual','onlinePublic':True,'privateActions':['apply'],
-                'jobs':{'seeking':False,'positions':positions[:1]}}
-        with m.closing(m.db()) as c,c:
-            m.access_tables(c); m.idle_tables(c); m.visibility_tables(c)
-            c.execute('INSERT INTO access_keys(id,digest,label,display,used,created,hours,portfolios) VALUES (?,?,?,?,?,?,?,?)',
-                      (account,secrets.token_hex(32),'Candidate','Test candidate',1,time.time(),1,'[]'))
-            c.execute('INSERT INTO access_sessions VALUES (?,?,?)',(sid,account,time.time()+3600))
-            c.execute('INSERT INTO session_activity VALUES (?,?,0)',(sid,time.time()))
-            for pid in (portfolio['id'],closed['id']):
-                c.execute('INSERT INTO portfolio_visibility VALUES (?,?,?)',(pid,'public',''))
-            m.policy_record(c,account);m.policy_record(c,'owner')
-        self.addCleanup(m.put,'draft',m.get('draft') or {})
-        self.addCleanup(m.put,'public',m.get('public') or {})
-        self.assertTrue(m.valid_draft({'portfolios':[portfolio,closed]}))
-        invalid=deepcopy(portfolio)
-        invalid['jobs']['positions'].append(positions[0])
-        self.assertFalse(m.valid_draft({'portfolios':[invalid]}))
-        private_preview=deepcopy(portfolio)
-        public=deepcopy([portfolio,closed])
-        m.sanitize_public(public,{portfolio['id'],closed['id']})
-        m.put('draft',{'portfolios':[private_preview,closed]})
-        m.put('public',{'portfolios':public})
-        self.assertNotIn(b'Private opening', self.client.get('/api/discovery').data)
-        self.assertEqual(self.client.get(route+'?mine=1').status_code,403)
-        candidate=m.app.test_client()
-        with candidate.session_transaction() as state:
-            state.update(access_sid=sid,csrf='candidate-csrf')
-        def apply(pid, position):
-            return candidate.post(route,headers={'X-CSRF-Token':'candidate-csrf'},
-                                  json={'action':'apply','portfolio':pid,'position':position,
-                                        'message':'Private application note','consent':True})
-        self.assertEqual(apply(portfolio['id'],'private').status_code,404)
-        self.assertEqual(apply(closed['id'],'designer').status_code,404)
-        self.assertEqual(apply(portfolio['id'],'designer').status_code,201)
-        self.assertEqual(apply(portfolio['id'],'editor').status_code,201)
-        self.assertEqual(apply(portfolio['id'],'designer').status_code,409)
-        self.assertEqual(candidate.get(route+'?portfolio=hiring-test').status_code,404)
-        self.assertNotIn(b'Private application note', candidate.get('/api/discovery').data)
-        self.seed(True)
-        items=self.client.get(route+'?portfolio=hiring-test').json['items']
-        self.assertEqual({row['position'] for row in items},{'designer','editor'})
-        item=next(row for row in items if row['position']=='designer')
-        change={'action':'status','id':item['id'],'revision':item['revision'],'status':'reviewing'}
-        self.assertEqual(candidate.post(route,json=change,headers={'X-CSRF-Token':'candidate-csrf'}).status_code,404)
-        manager_headers={'X-CSRF-Token':'test-csrf'}
-        self.assertEqual(self.client.post(route,json=change,headers=manager_headers).status_code,200)
-        self.assertEqual(self.client.post(route,json=change,headers=manager_headers).status_code,409)
-        updated=next(row for row in candidate.get(route+'?mine=1').json['items'] if row['id']==item['id'])
-        self.assertEqual(updated['status'],'reviewing')
-        withdraw={'action':'withdraw','id':item['id'],'revision':updated['revision']}
-        self.assertEqual(candidate.post(route,json=withdraw,headers={'X-CSRF-Token':'candidate-csrf'}).status_code,200)
-        result=next(row for row in self.client.get(route+'?portfolio=hiring-test').json['items'] if row['id']==item['id'])
-        self.assertEqual((result['status'],result['message']),('withdrawn',''))
-
     def make_creator_session(self,kid,permissions=()):
         import json
         m=self.m
@@ -1998,18 +1881,17 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
             self.assertEqual(c.execute('SELECT COUNT(*) FROM access_audit WHERE kid=? AND event=?',
                                       (creator,'team administrator appointed '+team+' '+member)).fetchone()[0],1)
 
-    def test_courses_validate_checkout_and_public_visibility(self):
+    def test_courses_validate_and_preserve_public_visibility(self):
         from copy import deepcopy
         m=self.m
         entry=dict(id='course-one',title='Drawing fundamentals',description='A short lesson',
-                   video='/media/video/'+'a'*40+'.mp4',checkout='https://checkout.example/products/drawing')
+                   video='/media/video/'+'a'*40+'.mp4')
         portfolio=dict(id='course-portfolio',modules={'courses':True},courses=[entry],coursesPrivate=False)
         self.assertTrue(m.valid_draft({'portfolios':[portfolio]}))
-        for bad in ('javascript:alert(1)','http://checkout.example/','https://user@checkout.example/',
-                    'https://checkout.example:1234/','https://bad\\\\host.example/'):
-            invalid=deepcopy(portfolio)
-            invalid['courses'][0]['checkout']=bad
-            self.assertFalse(m.valid_draft({'portfolios':[invalid]}))
+        legacy=deepcopy(portfolio)
+        legacy['courses'][0]['checkout']='https://checkout.example/products/drawing'
+        self.assertTrue(m.valid_draft({'portfolios':[legacy]}))
+        self.assertNotIn('checkout',legacy['courses'][0])
         for settings in ({'coursesPrivate':True},{'hiddenSections':['courses']},{'modules':{}}):
             snapshot={**deepcopy(portfolio),**settings}
             m.sanitize_public([snapshot],{portfolio['id']})
@@ -2019,7 +1901,7 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         refs=set()
         m.media_refs(snapshot,refs)
         self.assertEqual(refs,{'a'*40+'.mp4'})
-        self.assertEqual(snapshot['courses'][0]['checkout'],'')
+        self.assertNotIn('checkout',snapshot['courses'][0])
 
     def test_classroom_requires_membership_and_keeps_submissions_private(self):
         from datetime import datetime, timedelta, timezone
@@ -2049,21 +1931,6 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
             c.execute('UPDATE lessons SET due=? WHERE id=?',(time.time()-1,lesson))
         self.assertEqual(student.post(path,data=dict(csrf='class-student-csrf',action='submit',lesson=lesson,answer='Late')).status_code,409)
 
-    def test_membership_page_and_refund_window(self):
-        from portfolio_hub.features.membership import tables
-        m=self.m
-        customer=self.make_creator_session('monthly-customer')
-        route='/membership'
-        self.assertIn(b'54 TB',customer.get(route+'?plan=world').data)
-        self.assertIn(b'48-hour',customer.post(route,data=dict(action='refund',ref='missing',csrf='monthly-customer-csrf')).data)
-        with m.closing(m.db()) as c,c:
-            tables(c)
-            c.execute("INSERT INTO subscription_payments(ref,kid,plan,paid,expires) VALUES (?,?,?,?,?)",
-                      ('fake-provider-payment','monthly-customer','basic',time.time()-30,time.time()+90000))
-        self.assertIn(b'Paid access',customer.get(route).data)
-        self.assertEqual(customer.post(route,data=dict(action='refund',ref='fake-provider-payment',csrf='monthly-customer-csrf')).status_code,303)
-        self.assertEqual(customer.post(route,data=dict(action='refund',ref='fake-provider-payment',csrf='monthly-customer-csrf')).status_code,409)
-
     def test_storage_capacity_reserves_invitations_and_rolls_back_overages(self):
         m=self.m
         from portfolio_hub.features import storage_capacity
@@ -2088,14 +1955,7 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
             self.assertEqual(defaults[field]['increase_mb'],0)
             self.assertEqual(defaults[field]['max_mb'],defaults[field]['current_mb'])
         self.assertEqual(defaults['verified_pool']['recipients'],old['default_estimates']['verified_pool']['recipients'])
-        paid={row['plan']:row['allowances'] for row in after['plan_estimates']}
-        self.assertEqual(tuple(paid),('basic','pro','creator','business','world'))
-        self.assertEqual(tuple(paid['world']),('combined',))
-        for allowances in paid.values():
-            for row in allowances.values():
-                if not row['recipients']:
-                    self.assertIsNone(row['increase_mb'])
-                    self.assertIsNone(row['max_mb'])
+        self.assertNotIn('plan_estimates',after)
         self.assertEqual(self.client.post('/api/access-keys',headers=headers,json=body).status_code,409)
         aid=made.json['id']
         self.assertEqual(self.client.post('/api/account-quota',headers=headers,json={'account':aid,'mb':1000}).status_code,409)
@@ -2105,15 +1965,6 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
             custom=storage_capacity.summary(c)['default_estimates']
             self.assertEqual(custom['standard_personal']['recipients'],defaults['standard_personal']['recipients']-1)
             self.assertEqual(custom['standard_shared']['recipients'],defaults['standard_shared']['recipients'])
-            from portfolio_hub.features import membership
-            membership.tables(c)
-            ref='storage-estimate-'+aid
-            now=time.time()
-            c.execute('INSERT INTO subscription_payments VALUES (?,?,?,?,?,?)',(ref,aid,'basic',now,now+3600,''))
-            basic=next(row['allowances'] for row in storage_capacity.summary(c)['plan_estimates'] if row['plan']=='basic')
-            self.assertEqual(basic['shared']['recipients'],paid['basic']['shared']['recipients']+1)
-            self.assertEqual(basic['personal']['recipients'],paid['basic']['personal']['recipients'])
-            c.execute('DELETE FROM subscription_payments WHERE ref=?',(ref,))
             c.execute('UPDATE activation_keys SET expires=0 WHERE kid=?',(aid,))
         restored=self.client.get('/api/storage-capacity').json['media']
         self.assertGreater(restored['headroom'],0)
@@ -2177,24 +2028,18 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         safe=confirm(media_amount='8',media_unit='PB',resume=True)
         self.assertEqual(safe.status_code,200)
         self.assertFalse(safe.json['paused'])
-        self.assertNotIn('schools',safe.json)
-        self.assertFalse(safe.json['world']['ready'])
-        self.assertIsNone(safe.json['world']['funding'])
+        self.assertEqual(set(safe.json),{'media','paused'})
+        self.assertFalse(safe.json['media']['over'])
         low_host=confirm(media_amount='8',media_unit='PB',host_amount='60',host_unit='TB')
         self.assertEqual(low_host.status_code,200)
         limited=low_host.json
         self.assertEqual(limited['media']['host_target'],54_000_000_000_000)
-        self.assertGreaterEqual(limited['world']['projected'],60_000_000_000_000)
-        self.assertFalse(limited['world']['ready'])
-        with self.assertRaises(Conflict):
-            storage_capacity.require_world_capacity({**limited['media'],'over':limited['world']['gap']})
+        self.assertEqual(limited['media']['limit'],54_000_000_000_000)
         high_host=confirm(media_amount='8',media_unit='PB',host_amount='8',host_unit='PB')
         self.assertEqual(high_host.status_code,200)
-        self.assertTrue(high_host.json['world']['ready'])
-        self.assertEqual(high_host.json['world']['projected'],limited['world']['projected'])
+        self.assertEqual(high_host.json['media']['limit'],6_400_000_000_000_000)
 
     def test_combined_team_reservations(self):
-        from portfolio_hub.features import membership
         m=self.m
         kid='pool-fixture'
         client=self.make_creator_session(kid)
@@ -2202,68 +2047,32 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         self.addCleanup(m.put,'draft',m.get('draft') or {})
         m.put('draft',{'portfolios':[{'id':'pool-a','kind':'group'},{'id':'pool-b','kind':'group'}]})
         with m.closing(m.db()) as c,c:
-            membership.tables(c)
             m.workspace_tables(c)
             c.executemany('INSERT INTO portfolio_owners VALUES (?,?)',[('pool-a',kid),('pool-b',kid)])
-            c.execute('INSERT INTO subscription_payments VALUES (?,?,?,?,?,?)',('pool-order',kid,'pro',time.time(),time.time()+900,''))
+            c.execute('INSERT OR REPLACE INTO account_presets VALUES (?,?)',(kid,m.VERIFIED_CREATOR))
             c.execute('INSERT INTO account_media(name,kid,size,created,team) VALUES (?,?,?,?,?)',('pool-file',kid,1500001,time.time(),'pool-a'))
-            total=membership.plan_catalog(c)[0]['pro'][3]*1000000
-            self.assertIn(total,(270_000_000_000,300_000_000_000))
         def save(team,amount):
             return client.post('/api/team-reservation',json=dict(team=team,mb=amount),headers={'X-CSRF-Token':kid+'-csrf'})
         self.assertEqual(save('pool-a',1).status_code,409)
         self.assertEqual(save('pool-a',200).status_code,200)
-        self.assertEqual(save('pool-b',total//1000000).status_code,409)
+        self.assertEqual(save('pool-b',1801).status_code,409)
+        self.assertEqual(save('pool-b',1800).status_code,200)
         self.assertEqual(other.post('/api/team-reservation',json=dict(team='pool-a',mb=2),headers={'X-CSRF-Token':'pool-other-csrf'}).status_code,403)
         with m.closing(m.db()) as c,c:
-            self.assertEqual(m.account_quota(c,kid),total-200000000)
+            self.assertEqual(m.account_quota(c,kid),0)
             self.assertEqual(m.team_quota_mb(c,'pool-a'),200)
-            self.assertEqual(m.team_quota_mb(c,'pool-b'),total//1000000-200)
+            self.assertEqual(m.team_quota_mb(c,'pool-b'),1800)
         personal=dict(team='',personal=True,mb=100)
         headers={'X-CSRF-Token':kid+'-csrf'}
+        self.assertEqual(client.post('/api/team-reservation',json=personal,headers=headers).status_code,409)
+        self.assertEqual(save('pool-b',None).status_code,200)
         self.assertEqual(client.post('/api/team-reservation',json=personal,headers=headers).status_code,200)
         with m.closing(m.db()) as c,c:
-            self.assertEqual(m.account_quota(c,kid),total-200000000)
-            self.assertEqual(m.team_quota_mb(c,'pool-b'),total//1000000-300)
-        self.assertEqual(save('pool-b',total//1000000-299).status_code,409)
+            self.assertEqual(m.account_quota(c,kid),1_800_000_000)
+            self.assertEqual(m.team_quota_mb(c,'pool-b'),1_700)
         self.assertEqual(client.post('/api/team-reservation',json=dict(personal,mb=None),headers=headers).status_code,200)
         self.assertEqual(save('pool-a',None).status_code,200)
-        self.assertEqual(client.get('/api/team-limits').json['combined']['free'],total-1500001)
-
-    def test_paid_storage_requires_owner_confirmation(self):
-        import json
-        m=self.m
-        account='storage-candidate'
-        customer=self.make_creator_session(account)
-        team={'id':'storage-team','kind':'group'}
-        self.addCleanup(m.put,'draft',m.get('draft') or {})
-        m.put('draft',{'portfolios':[team]})
-        with m.closing(m.db()) as c,c:
-            m.policy_record(c,'owner')
-            m.workspace_tables(c)
-            c.execute('INSERT INTO portfolio_owners VALUES (?,?)',(team['id'],account))
-        self.seed(True)
-        route='/api/storage-plans'
-        plans=[dict(id='plus',name='Plus',price='€5',mb=250,checkout='https://checkout.example/plus'),
-               dict(id='bad',name='Invalid',price='€5',mb=250,checkout='http://checkout.example/plus')]
-        personal=dict(action='assign',kind='personal',target=account,plan='plus',confirmed=True)
-        with patch.dict(os.environ,{'STORAGE_PLANS_JSON':json.dumps(plans)}):
-            self.assertEqual([x['id'] for x in customer.get(route).json['plans']],['plus'])
-            self.assertEqual(customer.post(route,json=personal,headers={'X-CSRF-Token':account+'-csrf'}).status_code,403)
-            self.assertEqual(customer.post('/api/team-storage-requests',json={'action':'request'},
-                                           headers={'X-CSRF-Token':account+'-csrf'}).status_code,410)
-            headers={'X-CSRF-Token':'test-csrf'}
-            self.assertEqual(self.client.post(route,json=dict(personal,confirmed=False),headers=headers).status_code,400)
-            self.assertEqual(self.client.post(route,json=personal,headers=headers).status_code,200)
-            self.assertEqual(self.client.post(route,json=personal,headers=headers).status_code,200)
-            self.assertEqual(self.client.post(route,json=dict(personal,kind='team',target=team['id']),headers=headers).status_code,200)
-        with m.closing(m.db()) as c:
-            self.assertEqual(m.account_quota(c,account),340_000_000)
-            self.assertEqual(m.team_quota_mb(c,team['id']),750)
-        self.assertEqual(len(customer.get(route).json['assignments']),2)
-        self.assertEqual(self.client.post(route,json=dict(personal,action='remove'),headers=headers).status_code,200)
-        with m.closing(m.db()) as c:
-            self.assertEqual(m.account_quota(c,account),90_000_000)
+        self.assertEqual(client.get('/api/team-limits').json['combined']['free'],1_998_499_999)
 
     def test_reviewed_customer_report_is_deleted_unless_requested(self):
         m=self.m
@@ -2284,37 +2093,6 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
             self.assertEqual(closed.status_code,200)
             rows=author.get('/api/support').json['items']
             self.assertEqual(bool(rows),keep)
-
-    def test_external_sales_proof_is_deleted_and_approval_counts_once(self):
-        from io import BytesIO
-        from PIL import Image
-        from werkzeug.datastructures import FileStorage
-        from portfolio_hub.features import external_sales, marketplace
-        m=self.m
-        stream=BytesIO()
-        Image.new('RGB',(16,16),'white').save(stream,'PNG')
-        stream.seek(0)
-        with m.closing(m.db()) as c,c:
-            marketplace.sales_tables(c)
-            listing=c.execute("""INSERT INTO sale_listings(portfolio,seller,title,description,cents,seller_type,kind,items,active)
-                VALUES ('proof-fixture','proof-seller','Product','Proof fixture',100,'individual','item','[]',1)""").lastrowid
-            external_sales.submit(c,listing,'proof-seller','Product','https://shop.example.test/product?tracking=1',
-                                  100_000,FileStorage(stream,filename='proof.png'))
-            claim=c.execute('SELECT id FROM external_sales_claims WHERE listing=?',(listing,)).fetchone()[0]
-            self.assertEqual(external_sales.totals(c,'proof-fixture','proof-seller'),{})
-        route='/management/sales-counts/evidence/'+claim
-        self.assertIn(self.client.get(route).status_code,(403,404))
-        self.seed(True)
-        self.assertEqual(self.client.get(route).mimetype,'image/jpeg')
-        form={'csrf':'test-csrf','claim':claim,'decision':'approved','note':'Count checked'}
-        self.assertEqual(self.client.post('/management/sales-counts',data=form).status_code,303)
-        self.assertEqual(self.client.get(route).status_code,404)
-        self.assertEqual(self.client.post('/management/sales-counts',data=form).status_code,409)
-        with m.closing(m.db()) as c,c:
-            self.assertEqual(external_sales.totals(c,'proof-fixture','proof-seller'),{listing:100_000})
-            self.assertIsNone(c.execute('SELECT 1 FROM external_sales_evidence WHERE claim=?',(claim,)).fetchone())
-            self.assertEqual(external_sales.badge(10_000),'Popular choice')
-            self.assertEqual(external_sales.badge(100_000),'Top choice')
 
     def test_verified_creator_shares_two_gb_and_cannot_select_basic(self):
         from portfolio_hub.features.verification import basic_available
@@ -2338,8 +2116,8 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         self.assertEqual(member.put('/api/personal-profile',json=fields,
                                     headers={'X-CSRF-Token':kid+'-csrf'}).status_code,200)
         application=member.get('/account/creator-verification')
-        self.assertIn(b'Create unlimited portfolios and teams',application.data)
-        self.assertIn(b'share 2 GB',application.data)
+        self.assertNotIn(b'unlimited portfolios',application.data)
+        self.assertIn(b'shared 2 GB media pool',application.data)
         with m.closing(m.db()) as c,c:
             m.workspace_tables(c)
             m.profile_review.tables(c)
@@ -2351,12 +2129,11 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
             self.assertTrue(m.at_creation_limit(c,kid,{'kind':'group'},draft))
             self.assertTrue(m.at_creation_limit(c,kid,{'kind':'individual'},draft))
             c.execute('INSERT INTO account_presets VALUES (?,?)',(kid,m.VERIFIED_CREATOR))
-            self.assertGreater(m.team_limits(c,kid)['memberships'],8)
-            self.assertEqual(m.team_limits(c,kid)['created'],10000)
-            self.assertEqual(m.workspace_ceiling('business'),1000000)
-            self.assertFalse(m.at_creation_limit(c,kid,{'kind':'group'},draft))
-            self.assertFalse(m.at_creation_limit(c,kid,{'kind':'individual'},draft))
-            self.assertTrue(m.includes_unlimited_workspaces(c,'paid-fixture','pro'))
+            self.assertEqual(m.team_limits(c,kid)['memberships'],8)
+            self.assertEqual(m.team_limits(c,kid)['created'],8)
+            self.assertTrue(m.at_creation_limit(c,kid,{'kind':'group'},draft))
+            self.assertTrue(m.at_creation_limit(c,kid,{'kind':'individual'},draft))
+            self.assertEqual(m.account_quota(c,kid),2_000_000_000)
             expires=time.time()+7*86400
             c.execute('INSERT INTO profile_report_protection VALUES (?,?,?)',(kid,'owner',expires))
         profile=member.get('/api/personal-profile').json
@@ -2402,7 +2179,7 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
 
         limited=store()
         self.assertEqual(limited.status_code,413)
-        self.assertIn(b'host storage for two teams',limited.data)
+        self.assertIn(b'allocate shared storage to two teams',limited.data)
         with m.closing(m.db()) as c,c:
             c.execute('INSERT INTO account_presets VALUES (?,?)',(kid,m.VERIFIED_CREATOR))
         with patch.object(FileStorage,'save'):
@@ -2472,39 +2249,6 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
             self.assertEqual(self.client.post(route,data={'csrf':token,'agree':'1'}).status_code,404)
             self.assertEqual(lookup.call_count,3)
         self.assertEqual(self.client.get('/api/github-repository?repo=../x').status_code,404)
-
-    def test_donation_checkout_requires_agreement_and_allowed_host(self):
-        client=self.client
-        self.assertIn(b'checkout is unavailable',client.get('/donate').data)
-        with client.session_transaction() as state:token=state['csrf']
-        self.assertEqual(client.post('/donate',data={'csrf':token,'agree':'donation-v2'}).status_code,503)
-        self.seed(True)
-        m=self.m
-        with m.closing(m.db()) as c,c:m.policy_record(c,'owner')
-        headers={'X-CSRF-Token':'test-csrf'}
-        body={'kind':'donation','url':'https://buy.stripe.com.test/path','provider_id':'plink_example','legal_ready':True}
-        self.assertEqual(client.post('/api/owner-checkout',headers=headers,json=body).status_code,400)
-        body['url']='https://buy.stripe.com/livefixture'
-        with client.session_transaction() as state:state['mfa_at']=time.time()-301
-        self.assertEqual(client.post('/api/owner-checkout',headers=headers,json=body).status_code,403)
-        with client.session_transaction() as state:state['mfa_at']=time.time()
-        from portfolio_hub.features import monthly_billing
-        with patch.object(monthly_billing,'stripe_billing',return_value={'active':False}):
-            self.assertEqual(client.post('/api/owner-checkout',headers=headers,json=body).status_code,409)
-        with patch.object(monthly_billing,'stripe_billing',return_value=dict(id=body['provider_id'],url=body['url'],active=True,livemode=True)):
-            self.assertEqual(client.post('/api/owner-checkout',headers=headers,json=body).status_code,200)
-        self.addCleanup(client.post,'/api/owner-checkout',headers=headers,json={'kind':'donation'})
-        self.assertEqual(client.post('/donate',data={'csrf':'test-csrf'}).status_code,403)
-        self.assertEqual(client.post('/donate',data={'csrf':'test-csrf','agree':'donation-v2'}).status_code,503)
-        self.assertEqual(client.post('/api/owner-checkout',headers=headers,json={'action':'publish','legal_ready':True}).status_code,409)
-        from portfolio_hub.features import payments
-        with patch.object(payments,'PAYMENTS_START',time.time()-10),patch.dict(os.environ,{'STRIPE_WEBHOOK_SECRET':'whsec_fixture','STRIPE_DONATION_APPROVED':'1'}):
-            try:
-                self.assertEqual(client.post('/api/owner-checkout',headers=headers,json={'action':'publish','legal_ready':True}).status_code,200)
-                self.assertEqual(client.post('/api/owner-checkout',headers=headers,json={'action':'publish','legal_ready':True}).status_code,409)
-                self.assertEqual(client.post('/donate',data={'csrf':'test-csrf','agree':'donation-v2'}).location,body['url'])
-            finally:
-                with m.closing(m.db()) as c,c:c.execute('DELETE FROM payment_publication')
 
     def test_storage_override_clear_restores_verified_creator_shared_quota(self):
         m=self.m
@@ -2698,153 +2442,6 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         self.assertTrue(preview['school_approval'])
         self.assertTrue(preview['security_review'])
         self.assertNotIn('authentication-activity',preview['moderation'])
-
-    def test_signed_security_hold_and_paid_event(self):
-        import hashlib,hmac,json
-        m=self.m
-        self.seed(True)
-        with m.closing(m.db()) as c,c:m.policy_record(c,'owner')
-        headers={'X-CSRF-Token':'test-csrf'}
-        def signed(endpoint,header,body):
-            raw=json.dumps(body).encode()
-            stamp=str(int(time.time()))
-            digest=hmac.new(b'fixture-secret',stamp.encode()+b'.'+raw,hashlib.sha256).hexdigest()
-            return self.client.post(endpoint,data=raw,content_type='application/json',headers={header:f't={stamp},v1={digest}','Origin':'https://provider.example'})
-        signal={'provider':'github','id':'sample-alert','status':'confirmed_compromise'}
-        with patch.dict(os.environ,{'PROVIDER_INCIDENT_SECRET':'fixture-secret'}):
-            self.assertEqual(signed('/security/provider-incident','Nexovia-Incident-Signature',signal).status_code,200)
-            self.assertIn('github',self.client.get('/api/provider-status').json['hacked'])
-            self.assertEqual(self.client.get('/api/github-connection').status_code,503)
-            self.assertEqual(self.client.post('/api/owner-provider-status',headers=headers,json={'provider':'github','hacked':False}).status_code,200)
-            self.assertEqual(signed('/security/provider-incident','Nexovia-Incident-Signature',signal).status_code,200)
-            self.assertNotIn('github',self.client.get('/api/provider-status').json['hacked'])
-        self.client.post('/api/owner-checkout',headers=headers,json={'kind':'pro','provider_id':'plink_test','url':'https://buy.stripe.com/test_link','legal_ready':True})
-        self.addCleanup(self.client.post,'/api/owner-checkout',headers=headers,json={'kind':'pro'})
-        previous=m.get('owner_email')
-        self.addCleanup(m.put,'owner_email',previous)
-        m.put('owner_email',{'security':'owner@example.test'})
-        payload={'type':'checkout.session.completed','livemode':True,'data':{'object':{'id':'cs_live_fixture','payment_link':'plink_test','payment_status':'paid','amount_total':1999,'currency':'eur','subscription':'sub_fixture'}}}
-        with patch.dict(os.environ,{'STRIPE_WEBHOOK_SECRET':'fixture-secret'}),patch.object(m,'mail_send') as send:
-            self.assertEqual(self.client.post('/stripe/webhook',json=payload).status_code,400)
-            self.assertEqual(signed('/stripe/webhook','Stripe-Signature',payload).status_code,200)
-            self.assertEqual(signed('/stripe/webhook','Stripe-Signature',payload).status_code,200)
-            send.assert_called_once()
-            renewal={'type':'invoice.paid','livemode':True,'data':{'object':{'id':'in_fixture','status':'paid','billing_reason':'subscription_cycle','amount_paid':1999,'currency':'eur','parent':{'subscription_details':{'subscription':'sub_fixture'}}}}}
-            self.assertEqual(signed('/stripe/webhook','Stripe-Signature',renewal).status_code,200)
-            self.assertEqual(signed('/stripe/webhook','Stripe-Signature',renewal).status_code,200)
-            self.assertEqual(send.call_count,2)
-
-    def test_monthly_checkout_and_webhook_renew_access_once(self):
-        import hashlib, hmac, json
-        from portfolio_hub.features import payments,plan_checkout,monthly_billing,membership
-        m=self.m
-        client=self.make_creator_session('plan-guard')
-        now=int(time.time())
-        with m.closing(m.db()) as c,c:
-            payments.payment_tables(c)
-            membership.tables(c)
-            c.execute("INSERT INTO account_email(kid,address) VALUES ('plan-guard','user@example.test')")
-            c.execute('INSERT INTO payment_publication VALUES (1,?)',(now,))
-            for kind in ('basic','pro'):
-                c.execute('INSERT OR REPLACE INTO plan_checkout_enabled VALUES (?,1)',(kind,))
-        self.addCleanup(self.clear_test_publication)
-        def checkout(plan='basic'):
-            return client.post('/membership/checkout',data={'csrf':'plan-guard-csrf','accept':'1','immediate':'1','plan':plan})
-        self.assertEqual(checkout().status_code,503)
-        self.seed(True)
-        self.assertEqual(self.client.post('/membership/checkout',data={'csrf':'test-csrf','accept':'1','immediate':'1','plan':'basic'}).status_code,403)
-        monthly={'livemode':True,'active':True,'currency':'eur','unit_amount':799,'tax_behavior':'inclusive',
-                 'recurring':{'interval':'month','interval_count':1,'usage_type':'licensed'}}
-        self.assertEqual(client.post('/membership/checkout',data={
-            'csrf':'plan-guard-csrf','accept':'1','plan':'basic'}).status_code,400)
-        checkout_response={'id':'cs_live_basic','url':'https://checkout.stripe.com/c/pay/basic'}
-        def signed(event_type,payload):
-            event=json.dumps({'type':event_type,'livemode':True,'data':{'object':payload}}).encode()
-            stamp=str(int(time.time()))
-            signature=hmac.new(b'billing-test-secret',stamp.encode()+b'.'+event,hashlib.sha256).hexdigest()
-            return self.client.post('/stripe/webhook',data=event,content_type='application/json',headers={'Stripe-Signature':'t='+stamp+',v1='+signature})
-        self.addCleanup(m.put,'owner_email',m.get('owner_email'))
-        m.put('owner_email',{'security':'owner@example.test'})
-        settings={'STRIPE_CHECKOUT_API_KEY':'rk_live_fixture','STRIPE_MONTHLY_PRICE_BASIC':'price_Basic',
-                  'STRIPE_MONTHLY_PRICE_PRO':'price_Pro','STRIPE_BILLING_PORTAL_CONFIGURATION':'bpc_Fixture','STRIPE_WEBHOOK_SECRET':'billing-test-secret'}
-        with patch.object(payments,'PAYMENTS_START',now-10),patch.dict(os.environ,settings),patch.object(plan_checkout,'stripe_billing',return_value=monthly),patch.object(plan_checkout,'stripe_request',return_value=checkout_response) as stripe,patch.object(m,'mail_send'):
-            self.assertEqual(checkout().status_code,303)
-            self.assertEqual(checkout('pro').status_code,429)
-            _,init,order=stripe.call_args.args
-            self.assertEqual((init['mode'],init['line_items[0][price]']),('subscription','price_Basic'))
-            self.assertEqual(init['subscription_data[metadata][nexovia_order]'],order)
-            initial={'id':'in_nexoviainitial','status':'paid','billing_reason':'subscription_create','customer':'cus_Fixture','currency':'eur',
-                     'amount_paid':799,'parent':{'subscription_details':{'subscription':'sub_TestMonth','metadata':{'nexovia_order':order}}},
-                     'lines':{'data':[{'quantity':1,'pricing':{'price_details':{'price':'price_Basic'}},'period':{'start':now,'end':now+30*86400}}]}}
-            self.assertEqual(signed('invoice.paid',{**initial,'amount_paid':1}).status_code,200)
-            with m.closing(m.db()) as c:self.assertEqual(membership.active_plan(c,'plan-guard'),'free')
-            self.assertEqual(signed('invoice.paid',initial).status_code,200)
-            self.assertEqual(signed('invoice.paid',initial).status_code,200)
-            self.assertEqual(checkout().status_code,409)
-            later={**initial,'id':'in_nexoviarenewed','billing_reason':'subscription_cycle',
-                   'lines':{'data':[{'quantity':1,'price':{'id':'price_Basic'},'period':{'start':now+30*86400,'end':now+61*86400}}]}}
-            with patch.object(payments.time,'time',return_value=now+30*86400):
-                self.assertEqual(signed('invoice.paid',later).status_code,200)
-                self.assertEqual(signed('invoice.paid',later).status_code,200)
-            with m.closing(m.db()) as c:
-                self.assertEqual(membership.active_plan(c,'plan-guard',now+31*86400),'basic')
-                self.assertEqual(c.execute("SELECT COUNT(*) FROM subscription_payments WHERE kid='plan-guard'").fetchone()[0],2)
-            with patch.object(monthly_billing,'stripe_billing',return_value={'url':'https://billing.stripe.com/p/session/fixture'}) as portal:
-                self.assertEqual(client.post('/membership/billing',data={'csrf':'plan-guard-csrf'}).status_code,303)
-                self.assertEqual(portal.call_args.args[1]['customer'],'cus_Fixture')
-                self.assertEqual(self.client.post('/membership/billing',data={'csrf':'test-csrf'}).status_code,403)
-            self.assertEqual(signed('customer.subscription.deleted',{'id':'sub_TestMonth','metadata':{'nexovia_order':order}}).status_code,200)
-            with m.closing(m.db()) as c:
-                self.assertIsNone(monthly_billing.active_monthly(c,'plan-guard'))
-                self.assertEqual(membership.active_plan(c,'plan-guard'),'basic')
-
-    def test_calendar_plan_month_clamps_end_of_month_and_restores_anchor(self):
-        from datetime import datetime
-        from portfolio_hub.features.membership import BILLING_ZONE, next_billing_month
-
-        january = datetime(2027,1,31,9,tzinfo=BILLING_ZONE)
-        february = next_billing_month(january.timestamp(),31)
-        march = next_billing_month(february,31)
-        self.assertEqual(datetime.fromtimestamp(february,BILLING_ZONE),datetime(2027,2,28,9,tzinfo=BILLING_ZONE))
-        self.assertEqual(datetime.fromtimestamp(march,BILLING_ZONE),datetime(2027,3,31,9,tzinfo=BILLING_ZONE))
-
-    def test_finance_access_is_owner_granted_and_read_only(self):
-        m=self.m
-        staff=self.make_creator_session('finance-fixture')
-        self.assertEqual(staff.get('/finance').status_code,403)
-        self.seed(True)
-        grant=self.client.post('/finance',data={'csrf':'test-csrf','action':'grant','kid':'finance-fixture'})
-        self.assertEqual(grant.status_code,303)
-        self.assertEqual(staff.get('/finance').location,'/two-factor')
-        with m.closing(m.db()) as c,c:
-            c.execute("INSERT INTO mfa_accounts VALUES (?,?,?,?,?)",('finance-fixture','unused-secret','finance-test',-1,'[]'))
-        with staff.session_transaction() as state:
-            state['mfa_verified']=[state['access_sid'],'finance-test']
-        self.assertIn(b'Finance viewer',staff.get('/finance').data)
-        self.assertEqual(staff.get('/api/state').json['manager'],False)
-        self.assertEqual(staff.post('/finance',data={'csrf':'finance-fixture-csrf','action':'balance','balance':'100'}).status_code,403)
-        self.assertEqual(staff.get('/api/owner-checkout').status_code,403)
-        self.assertEqual(staff.get('/api/owner-costs').status_code,403)
-        self.assertEqual(self.client.post('/finance',data={'csrf':'test-csrf','action':'revoke','kid':'finance-fixture'}).status_code,303)
-        self.assertEqual(staff.get('/finance').status_code,403)
-
-    def test_funding_pause_explains_outage_and_preserves_support_page(self):
-        m=self.m
-        self.addCleanup(m.reset_store,{'phase':'normal','deadline':0})
-        self.seed(True)
-        with m.closing(m.db()) as c,c:m.policy_record(c,'owner')
-        headers={'X-CSRF-Token':'test-csrf'}
-        self.assertEqual(self.client.post('/api/server-maintenance',json={'action':'funding_pause'},headers=headers).status_code,200)
-        visitor=m.app.test_client()
-        for path in ('/','/about','/status'):
-            response=visitor.get(path)
-            self.assertEqual(response.status_code,503)
-            self.assertIn(b'funding for hosting ran out',response.data)
-            self.assertIn(b'href="/donate"',response.data)
-        self.assertEqual(visitor.get('/api/discovery').json['reason'],'funding')
-        self.assertEqual(visitor.get('/donate').status_code,200)
-        self.assertEqual(self.client.post('/api/server-maintenance',json={'action':'reopen'},headers=headers).status_code,200)
-        self.assertEqual(visitor.get('/status').status_code,200)
 
     def test_mixed_age_requires_minor_consent_and_disables_direct_chat(self):
         m=self.m
@@ -3042,7 +2639,6 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         self.assertEqual(self.client.post('/api/server-maintenance',json={'action':'manual_pause'},headers=headers).status_code,200)
         for path in ('/','/about','/api/discovery','/access-login','/donate'):
             self.assertEqual(visitor.get(path).status_code,503,path)
-        self.assertEqual(visitor.post('/stripe/webhook',data=b'fixture').status_code,503)
         self.assertEqual(self.client.get('/').status_code,503)
         self.assertIn(b'Enable server activity',self.client.get('/server-management').data)
         self.assertEqual(visitor.get('/owner-portal/'+m.OWNER_PORTAL_PATH).status_code,200)
@@ -3206,7 +2802,7 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
             m.policy_record(c,'owner')
             m.incident_tables(c)
             c.execute('INSERT INTO account_credentials VALUES (?,?,?)',(kid,'fixture-recovery',generate_password_hash(old)))
-            from portfolio_hub.features.membership import tables
+            from portfolio_hub.features.account_limits import tables
             tables(c)
             c.execute('INSERT INTO account_email VALUES (?,?,?,?,?,?)',(kid,'fixture@example.com',None,None,0,0))
             c.execute('INSERT INTO auth_incidents(kid,opened,updated,failures) VALUES (?,?,?,?)',(kid,time.time(),time.time(),1))
@@ -3519,33 +3115,6 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         with patch('portfolio_hub.features.github_connection.urlopen',return_value=BytesIO(json.dumps(data).encode())):
             result=client.get('/api/github-import').json
         self.assertEqual([repo['slug'] for repo in result['items']],['example/demo'])
-
-    def test_world_settlement_unlocks_all_storage_allowances_once(self):
-        from portfolio_hub.features import membership, plan_checkout
-        m=self.m
-        now=time.time()
-        order='b'*32
-        actor='world-growth-fixture'
-        with m.closing(m.db()) as c,c:
-            membership.tables(c)
-            plan_checkout.order_tables(c)
-            plans,unlocked=membership.plan_catalog(c)
-            self.assertFalse(unlocked)
-            self.assertEqual(plans['free'][3],90)
-            self.assertEqual(plans['world'][3],54000000)
-            c.execute("""INSERT INTO plan_orders(id,actor,plan,prior_ref,cents,starts,ends,cutoff,state)
-                VALUES (?,?,?,'',99999,?,?,?,'open')""",(order,actor,'world',now,now+86400,now+3600))
-            payload=dict(id='cs_live_worldgrowth',amount_total=99999,currency='eur',client_reference_id=order)
-            self.assertEqual(plan_checkout.settle_plan_checkout(c,order,{**payload,'amount_total':1},now),None)
-            self.assertFalse(membership.plan_catalog(c)[1])
-            self.assertEqual(plan_checkout.settle_plan_checkout(c,order,payload,now),('world',))
-            self.assertEqual(plan_checkout.settle_plan_checkout(c,order,payload,now),('world',))
-            plans,unlocked=membership.plan_catalog(c)
-            self.assertTrue(unlocked)
-            self.assertEqual(plans['free'][3],100)
-            self.assertEqual(plans['world'][3],60000000)
-            self.assertEqual(c.execute('SELECT COUNT(*) FROM plan_growth').fetchone()[0],1)
-            c.execute('DELETE FROM plan_growth')
 
     def test_discord_start_uses_identity_scope_and_pkce(self):
         from urllib.parse import parse_qs,urlsplit
@@ -3867,101 +3436,14 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
             c.execute('DELETE FROM support_requests WHERE id=?',(row[0],))
         self.assertNotIn(b'Example Learning School',m.app.test_client().get('/about').data)
 
-    def test_sales_items_bundles_notice_and_private_replies(self):
-        self.disable_optional_offer_reviews()
-        from portfolio_hub.features.marketplace import NOTICE, SALES_TERMS_VERSION
-        m=self.m
-        seller=self.make_creator_session('catalogue-seller')
-        buyer=self.make_creator_session('catalogue-buyer')
-        outsider=self.make_creator_session('catalogue-outsider')
-        pid='sale-fixture'
-        portfolio={'id':pid,'template':'sales','banner':{'title':'Sales catalogue'},'projects':[]}
-        for key in ('draft','public'):self.addCleanup(m.put,key,m.get(key) or {'portfolios':[]})
-        m.put('draft',{'portfolios':[portfolio]});m.put('public',{'portfolios':[portfolio]})
-        with m.closing(m.db()) as c,c:
-            m.visibility_tables(c)
-            c.execute('INSERT INTO portfolio_owners VALUES (?,?)',(pid,'catalogue-seller'))
-            c.execute("INSERT INTO portfolio_visibility VALUES (?,'public','')",(pid,))
-        route='/sales/'+pid
-        item={'kind':'item','seller_type':'business','price':'12.50','description':'Used with light wear.',
-              'publish_ack':SALES_TERMS_VERSION,'active':'1','show_sold':'1','action':'save','csrf':'catalogue-seller-csrf'}
-        self.assertEqual(buyer.post(route,data={**item,'title':'Wrong seller','csrf':'catalogue-buyer-csrf'}).status_code,403)
-        self.assertEqual(seller.post(route,data={**item,'title':'Sketchbook'}).status_code,409)
-        self.seed(True)
-        self.assertEqual(outsider.get('/sales/company-verification').status_code,403)
-        self.assertEqual(self.client.post('/sales/company-verification',data={'csrf':'test-csrf','confirmed':'1','kid':'catalogue-seller','name':'Sketchbook Company'}).status_code,303)
-        self.assertEqual(seller.post(route,data={**item,'title':'Sketchbook'}).status_code,303)
-        self.assertEqual(seller.post(route,data={**item,'title':'Pencils'}).status_code,303)
-        with m.closing(m.db()) as c,c:
-            ids=[str(i) for i, in c.execute('SELECT id FROM sale_listings WHERE portfolio=? ORDER BY id',(pid,))]
-        pack={**item,'kind':'bundle','title':'Drawing pack','price':'20,25','items':ids}
-        self.assertEqual(seller.post(route,data={**pack,'items':[ids[0],'99999']}).status_code,400)
-        self.assertEqual(seller.post(route,data=pack).status_code,303)
-        self.assertEqual(outsider.get(route+'?view=public-modules').json['listings'],[])
-        with m.closing(m.db()) as c:
-            offers=c.execute('SELECT id,title,description,cents,seller_type,kind,items FROM sale_listings WHERE portfolio=?',(pid,)).fetchall()
-        for row in offers:
-            self.assertEqual(self.client.post('/management/offer-reviews',data={
-                'csrf':'test-csrf','action':'approved','kind':'listing','item':str(row[0]),
-                'version':m.offer_review.listing_version(row[1:]),
-            }).status_code,303)
-        catalogue=seller.get(route).get_data(as_text=True)
-        self.assertIn(f'add_listing={ids[0]}',catalogue)
-        self.assertIn(f'id="listing-{ids[0]}"',catalogue)
-        editor_feed=route+'?view=editor-modules'
-        public_feed=route+'?view=public-modules'
-        self.assertEqual(outsider.get(editor_feed).status_code,403)
-        self.assertEqual(seller.post(route,data={**item,'title':'Unreleased print','active':''}).status_code,303)
-        self.assertIn('Unreleased print',[row['title'] for row in seller.get(editor_feed).json['listings']])
-        for viewer in (seller, outsider, m.app.test_client()):
-            self.assertEqual({row['title'] for row in viewer.get(public_feed).json['listings']},
-                             {'Sketchbook','Pencils','Drawing pack'})
-        module={'id':'custom_sale','title':'Sales listing','private':True,'items':[],'saleListingId':int(ids[0])}
-        draft={**portfolio,'customSections':[module]}
-        self.assertTrue(m.valid_draft({'portfolios':[draft]}))
-        self.assertFalse(m.valid_draft({'portfolios':[{**draft,'template':'art'}]}))
-        m.sanitize_public([draft],{pid})
-        self.assertEqual(draft['customSections'],[])
-        self.assertIn(b'Drawing pack',m.app.test_client().get(route).data)
-        with m.closing(m.db()) as c,c:
-            bundle=c.execute("SELECT id FROM sale_listings WHERE portfolio=? AND kind='bundle'",(pid,)).fetchone()[0]
-        question={'action':'contact','listing':bundle,'csrf':'catalogue-buyer-csrf','body':'Is the pack available?'}
-        self.assertEqual(buyer.post(route,data=question).status_code,403)
-        reply=buyer.post(route,data={**question,'notice':NOTICE})
-        self.assertEqual(reply.status_code,303)
-        thread=reply.location
-        self.assertEqual(outsider.get(thread).status_code,404)
-        self.assertIn(b'Is the pack available?',seller.get(thread).data)
-        self.assertEqual(seller.post(thread,data={'action':'reply','body':'Yes, it is available.','csrf':'catalogue-seller-csrf'}).status_code,303)
-        self.assertIn(b'Yes, it is available.',buyer.get(thread).data)
-        seller_token={'csrf':'catalogue-seller-csrf'}
-        buyer_token={'csrf':'catalogue-buyer-csrf'}
-        self.assertEqual(buyer.post(thread,data={**buyer_token,'action':'rate-sale','stars':5}).status_code,403)
-        self.assertEqual(seller.post(thread,data={**seller_token,'action':'confirm-sale','confirmed':'1'}).status_code,303)
-        self.assertNotIn(b'1 confirmed sale',self.client.get(route).data)
-        self.assertEqual(buyer.post(thread,data={**buyer_token,'action':'confirm-sale','confirmed':'1'}).status_code,303)
-        self.assertEqual(seller.post(thread,data={**seller_token,'action':'rate-sale','stars':5}).status_code,403)
-        self.assertEqual(buyer.post(thread,data={**buyer_token,'action':'rate-sale','stars':5}).status_code,303)
-        result=self.client.get(route)
-        self.assertIn(b'1 confirmed sale',result.data)
-        self.assertIn(b'5.0 / 5', result.data)
-        settings=dict(business=True,headline='',bio='',skills='',visibility='public',featured=[])
-        self.assertEqual(seller.put('/api/personal-profile',json=settings,headers={'X-CSRF-Token':'catalogue-seller-csrf'}).status_code,200)
-        business=buyer.get('/api/personal-profile?account=catalogue-seller').json['business']
-        self.assertEqual(business,dict(products=3,sold=1,verified=True))
-        with m.closing(m.db()) as c,c:
-            m.guardian_restriction(c,'catalogue-buyer','contact')
-            c.execute("INSERT INTO age_profiles(kid,minor,restrict_contact) VALUES ('catalogue-buyer',1,1)")
-        self.assertEqual(seller.post(thread,data={'action':'reply','body':'Contact paused.','csrf':'catalogue-seller-csrf'}).status_code,403)
-
     def test_creator_deletion_queues_selected_reason(self):
         m=self.m
-        from portfolio_hub.features import membership
+        from portfolio_hub.features.account_limits import tables
         kid='delete-notice-creator'
         self.make_creator_session(kid)
         self.seed(True)
         with m.closing(m.db()) as c,c:
-            membership.tables(c)
+            tables(c)
             m.policy_record(c,'owner')
             c.execute('INSERT INTO account_email(kid,address) VALUES (?,?)',(kid,'creator@example.test'))
         send=lambda reason:self.client.post('/api/access-keys',headers={'X-CSRF-Token':'test-csrf'},json={'action':'delete','id':kid,'reason':reason})
@@ -4004,7 +3486,7 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
             self.assertEqual(mail.call_count,2)
             self.assertEqual(mail.call_args_list[0],mail.call_args_list[1])
             self.assertEqual(mail.call_args.args[0],'verified@example.test')
-            self.assertIn('confirmed violation',mail.call_args.args[2])
+            self.assertIn('confirmed scam or harmful activity',mail.call_args.args[2])
             with closing(db()) as c,c:
                 self.assertEqual(c.execute('SELECT COUNT(*) FROM deletion_email_queue').fetchone()[0],0)
                 notices.enqueue(c,'three','other@example.test','recovery',log)
@@ -4114,10 +3596,10 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         buyer.get('/public-account')
         with buyer.session_transaction() as state:token=state['csrf']
         self.assertEqual(retry().status_code,400)
-        self.assertEqual(manage('delete',confirm=kid,reason='sales').status_code,303)
+        self.assertEqual(manage('delete',confirm=kid,reason='scam').status_code,303)
         with m.closing(m.db()) as c:
             self.assertIsNone(c.execute('SELECT id FROM reader_accounts WHERE id=?',(kid,)).fetchone())
-            self.assertEqual(c.execute('SELECT address,reason FROM deletion_email_queue WHERE account=?',(kid,)).fetchone(),(address,'sales'))
+            self.assertEqual(c.execute('SELECT address,reason FROM deletion_email_queue WHERE account=?',(kid,)).fetchone(),(address,'scam'))
 
     def test_profession_badges_require_independent_review(self):
         m=self.m
@@ -4266,398 +3748,9 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         self.assertFalse(valid_revision_module(dict(dataset,versions=dataset['versions']*6),'researcher'))
         self.assertFalse(valid_revision_module(dict(drawing,versions=[dict(drawing['versions'][0],image='https://example.com/image.png')]),'architect'))
 
-    def test_seller_checkouts_require_review_and_current_public_offer(self):
-        self.disable_optional_offer_reviews()
-        from portfolio_hub.features.marketplace import SALES_TERMS_VERSION
-        m=self.m
-        seller=self.make_creator_session('checkout-author',('remove','inbox'))
-        buyer=self.make_creator_session('checkout-buyer')
-        self.seed(True)
-        pid='checkout-work'
-        pf=dict(id=pid,template='sales',banner={'title':'Shop'},projects=[],
-                modules={'courses':True,'commissions':True},coursesPrivate=False,
-                courses=[dict(id='lesson',title='Drawing',description='',video='/media/video/'+'a'*40+'.mp4',checkout='https://obsolete.example')],
-                commissions=dict(tiers=[dict(id='sketch',name='Sketch',price=20)]))
-        for slot in ('draft','public'):
-            self.addCleanup(m.put,slot,m.get(slot) or {'portfolios':[]})
-            m.put(slot,{'portfolios':[pf]})
-        with m.closing(m.db()) as c,c:
-            m.visibility_tables(c)
-            c.execute('INSERT INTO portfolio_owners VALUES (?,?)',(pid,'checkout-author'))
-            c.execute("INSERT INTO portfolio_visibility VALUES (?,'public','')",(pid,))
-        url='/sales/'+pid
-        fields=dict(csrf='checkout-author-csrf',action='save',kind='item',seller_type='individual',
-                    title='A print',description='Signed print',price='12',active='1',publish_ack=SALES_TERMS_VERSION)
-        destination='https://buy.stripe.com/abc123'
-        self.assertEqual(seller.post(url,data=dict(fields,payment_link=destination)).status_code,303)
-        listing=str(buyer.get(url+'?view=public-modules').json['listings'][0]['id'])
-        self.assertEqual(seller.post(url,data=dict(fields,description='Pay here '+destination)).status_code,400)
-        for kind,item in [('listing',listing),('course','lesson'),('commission','sketch')]:
-            path=f'/offer/{pid}/{kind}/{item}/payment'
-            manage=path+'?edit=1'
-            if kind!='listing':
-                self.assertEqual(seller.post(manage,data=dict(csrf='checkout-author-csrf',url=destination,version='')).status_code,303)
-            self.assertEqual(buyer.get(manage).status_code,403)
-            self.assertNotIn(destination.encode(),buyer.get(path).data)
-            def token():
-                with m.closing(m.db()) as c:
-                    return c.execute('SELECT version FROM seller_checkouts WHERE pid=? AND kind=? AND item=?',(pid,kind,item)).fetchone()[0]
-            pending=token()
-            form=dict(decision='approve',checked='1',version=pending)
-            queue='/management/payment-links'
-            self.assertEqual(seller.post(queue,data=dict(form,csrf='checkout-author-csrf')).status_code,403)
-            pay=dict(csrf='checkout-buyer-csrf',agree='1',version=pending)
-            self.assertEqual(buyer.post(path,data=pay).status_code,409)
-            self.assertEqual(self.client.post(queue,data=dict(form,csrf='test-csrf')).status_code,303)
-            self.assertEqual(self.client.post(queue,data=dict(form,csrf='test-csrf')).status_code,409)
-            approved=token();pay['version']=approved
-            self.assertEqual(buyer.post(path,data=pay).location,destination)
-            self.assertIn(b'buy.stripe.com',buyer.get(path).data)
-            self.assertEqual(seller.post(manage,data=dict(csrf='checkout-author-csrf',version=approved,url='https://square.link/u/art')).status_code,303)
-            self.assertEqual(buyer.post(path,data=pay).status_code,409)
-            pending_page=buyer.get(path).data
-            self.assertIn(b'buy.stripe.com',pending_page)
-            self.assertNotIn(b'square.link',pending_page)
-            import re
-            live=re.search(rb'name="version" value="([^"]+)"',pending_page)[1].decode()
-            self.assertEqual(buyer.post(path,data=dict(pay,version=live)).location,destination)
-            if kind=='course':
-                self.assertEqual(seller.post(manage,data=dict(csrf='checkout-author-csrf',version=token(),url='https://square.link/u/art',withdraw='1')).status_code,303)
-                self.assertIn(b'No reviewed payment link',buyer.get(path).data)
-            self.assertEqual(self.client.post(queue,data=dict(form,version=token(),csrf='test-csrf')).status_code,303)
-            self.assertIn(b'square.link',buyer.get(path).data)
-            self.assertEqual(self.client.post(queue,data=dict(decision='revoke',version=token(),csrf='test-csrf')).status_code,303)
-            self.assertIn(b'No reviewed payment link',buyer.get(path).data)
-            self.assertEqual(seller.post(manage,data=dict(csrf='checkout-author-csrf',version=token(),url='')).status_code,303)
-        with m.closing(m.db()) as c,c:
-            c.execute("UPDATE portfolio_visibility SET mode='private' WHERE pid=?",(pid,))
-        self.assertEqual(buyer.get(path).status_code,404)
-
-    def test_book_templates_share_sales_and_review_workflow(self):
-        self.disable_optional_offer_reviews()
-        from portfolio_hub.features.marketplace import NOTICE,SALES_TERMS_VERSION
-        m=self.m
-        seller=self.make_creator_session('book-author')
-        buyer=self.make_creator_session('book-buyer')
-        works=[dict(id='book-'+t,template=t,banner={'title':'Bookshop'},projects=[]) for t in ('writer','mangaka')]
-        for slot in ('draft','public'):
-            self.addCleanup(m.put,slot,m.get(slot) or {'portfolios':[]})
-            m.put(slot,{'portfolios':works})
-        with m.closing(m.db()) as c,c:
-            m.visibility_tables(c)
-            for work in works:
-                c.execute('INSERT INTO portfolio_owners VALUES (?,?)',(work['id'],'book-author'))
-                c.execute("INSERT INTO portfolio_visibility VALUES (?,'public','')",(work['id'],))
-        for work in works:
-            url='/sales/'+work['id']
-            self.assertIn(b'List a book',seller.get(url).data)
-            self.assertEqual(seller.post(url,data=dict(action='save',csrf='book-author-csrf',kind='item',seller_type='individual',
-                price='9',active='1',title='Volume one',description='Paperback',publish_ack=SALES_TERMS_VERSION)).status_code,303)
-            listing=buyer.get(url+'?view=public-modules').json['listings'][0]['id']
-            thread=buyer.post(url,data=dict(action='buy-request',csrf='book-buyer-csrf',notice=NOTICE,listing=listing)).location
-            self.assertIn(b'No public verified profession',buyer.get(url).data)
-            self.assertGreaterEqual(seller.get('/sales/inquiries?view=alerts').json['unread'],1)
-            self.assertIn(b'New buy request',seller.get('/sales/inquiries').data)
-            self.assertEqual(seller.post(thread,data=dict(action='accept-request',csrf='book-author-csrf')).status_code,303)
-            self.assertEqual(buyer.get('/sales/inquiries?view=alerts').json['unread'],1)
-            self.assertIn(b'Request accepted',buyer.get('/sales/inquiries').data)
-            self.assertEqual(buyer.get(thread).status_code,200)
-            self.assertEqual(buyer.get('/sales/inquiries?view=alerts').json['unread'],0)
-            for actor,token in ((seller,'book-author-csrf'),(buyer,'book-buyer-csrf')):
-                self.assertEqual(actor.post(thread,data=dict(action='confirm-sale',confirmed='1',csrf=token)).status_code,303)
-            self.assertEqual(buyer.post(thread,data=dict(action='rate-sale',stars=4,review_text='Great volume',csrf='book-buyer-csrf')).status_code,303)
-            self.assertEqual(buyer.get(thread).status_code,200)
-            self.assertIn(b'Great volume',buyer.get(url+'?reviews='+str(listing)).data)
-
-    def test_browsing_buy_requests_and_sales_review_moderation(self):
-        self.disable_optional_offer_reviews()
-        from portfolio_hub.features.marketplace import NOTICE, SALES_TERMS_VERSION
-        from portfolio_hub.features.owner_guard import digest
-        m=self.m
-        seller=self.make_creator_session('review-seller')
-        staff=self.make_creator_session('review-moderator',('inbox',))
-        pid='review-shop'
-        portfolio={'id':pid,'template':'sales','banner':{'title':'Print catalogue'},'projects':[]}
-        for key in ('draft','public'):self.addCleanup(m.put,key,m.get(key) or {'portfolios':[]})
-        m.put('draft',{'portfolios':[portfolio]});m.put('public',{'portfolios':[portfolio]})
-        kid='reader_sale_buyer'
-        sid=secrets.token_urlsafe(32)
-        with m.app.app_context(),m.closing(m.db()) as c,c:
-            m.readers.tables(c)
-            c.execute("INSERT INTO reader_accounts VALUES (?,?,'unused','public',?,?)",
-                      (kid,'sale-buyer@example.test',time.time(),m.POLICY_VERSION))
-            c.execute('INSERT INTO reader_sessions VALUES (?,?,?)',
-                      (digest('reader-session',sid),kid,time.time()+900))
-            c.execute('INSERT INTO portfolio_owners VALUES (?,?)',(pid,'review-seller'))
-            m.visibility_tables(c)
-            c.execute("INSERT INTO portfolio_visibility VALUES (?,'public','')",(pid,))
-        self.addCleanup(self.remove_sale_reader_fixture,kid)
-        buyer=m.app.test_client()
-        with buyer.session_transaction() as state:
-            state.update(reader_session=sid,csrf='buyer-csrf',sales_login_at=time.time()-60)
-        route='/sales/'+pid
-        form=dict(kind='item',seller_type='individual',price='12.50',description='Signed print',
-                  publish_ack=SALES_TERMS_VERSION,active='1',action='save',csrf='review-seller-csrf')
-        for name in ('Print A','Print B','Print C','Print D'):
-            self.assertEqual(seller.post(route,data={**form,'title':name}).status_code,303)
-        with m.closing(m.db()) as c:
-            listings=[row[0] for row in c.execute('SELECT id FROM sale_listings WHERE portfolio=? ORDER BY id',(pid,))]
-        post=lambda listing:buyer.post(route,data=dict(action='buy-request',listing=listing,notice=NOTICE,csrf='buyer-csrf'))
-        self.assertIn(b'Request to buy',buyer.get(route).data)
-        thread=post(listings[0]).location
-        self.assertEqual(post(listings[0]).location,thread)
-        for listing in listings[1:3]:self.assertEqual(post(listing).status_code,303)
-        self.assertEqual(post(listings[3]).status_code,429)
-        self.assertEqual(post(listings[0]).location,thread)
-        review=dict(action='rate-sale',stars=5,review_text='Carefully packed',csrf='buyer-csrf')
-        self.assertEqual(buyer.post(thread,data=review).status_code,403)
-        self.assertEqual(buyer.post(thread,data={'action':'reply','body':'hello','csrf':'buyer-csrf'}).status_code,403)
-        self.assertEqual(seller.post(thread,data={'action':'accept-request','csrf':'review-seller-csrf'}).status_code,303)
-        self.assertNotIn(b'sale-buyer@example.test',seller.get(thread).data)
-        for client,csrf in ((seller,'review-seller-csrf'),(buyer,'buyer-csrf')):
-            self.assertEqual(client.post('/age-safety',data=dict(action='birthday',csrf=csrf,birthday='1992-01-04')).status_code,303)
-            self.assertIn(b'Self-declared adult',client.get('/age-safety').data)
-        send=lambda client,csrf:client.post(thread,data=dict(action='reply',body='When will this print be ready?',csrf=csrf))
-        self.assertEqual(send(buyer,'buyer-csrf').status_code,303)
-        self.assertIn(b'When will this print be ready?',seller.get(thread).data)
-        live=seller.get(thread+'&view=messages').json
-        self.assertTrue(live['writable'])
-        self.assertEqual(live['messages'][-1]['body'],'When will this print be ready?')
-        self.assertEqual(buyer.post(thread,data=dict(action='close',csrf='buyer-csrf')).status_code,403)
-        second=post(listings[1]).location
-        self.assertEqual(seller.post(second,data=dict(action='accept-request',csrf='review-seller-csrf')).status_code,303)
-        self.assertEqual(seller.post(second,data=dict(action='close',csrf='review-seller-csrf')).status_code,303)
-        self.assertEqual(buyer.post(second,data=dict(action='reply',body='One more',csrf='buyer-csrf')).status_code,403)
-        self.assertEqual([x['title'] for x in seller.get('/sales/inquiries?view=chats').json['chats']],['Print A'])
-
-        for client,csrf in ((seller,'review-seller-csrf'),(buyer,'buyer-csrf')):
-            self.assertEqual(client.post(thread,data={'action':'confirm-sale','confirmed':'1','csrf':csrf}).status_code,303)
-        self.assertEqual(send(buyer,'buyer-csrf').status_code,403)
-        self.assertEqual(seller.get('/sales/inquiries?view=chats').json['chats'],[])
-        self.assertIsNone(buyer.get('/api/sales-review-prompt').json['review'])
-        with buyer.session_transaction() as state:state['sales_login_at']=time.time()+1
-        self.assertEqual(buyer.get('/api/sales-review-prompt').json['review']['title'],'Print A')
-        self.assertIsNone(buyer.get('/api/sales-review-prompt').json['review'])
-        self.assertEqual(buyer.post(thread,data=review).status_code,303)
-        self.assertEqual(buyer.post(thread,data={**review,'stars':4,'review_text':'Updated review'}).status_code,303)
-        reviews=route+'?reviews='+str(listings[0])
-        self.assertNotIn(b'Carefully packed',buyer.get(reviews).data)
-        self.assertIn(b'Updated review',buyer.get(reviews).data)
-        self.assertIn(b'4.0 / 5',buyer.get(reviews).data)
-        self.assertIn(b'1 review',buyer.get(reviews).data)
-        self.assertNotIn(b'1 confirmed sale',buyer.get(route).data)
-        self.assertIn(b'1 confirmed sale',seller.get(route).data)
-        thread_id=int(thread.split('=')[-1])
-        report=dict(action='report-review',listing=listings[0],review=thread_id,reason='Contains a personal allegation',csrf='review-seller-csrf')
-        self.assertEqual(seller.post(reviews,data=report).status_code,303)
-        self.assertEqual(buyer.get('/sales/review-queue').status_code,403)
-        self.assertEqual(seller.post(reviews,data=report).status_code,303)
-        with m.closing(m.db()) as c:
-            reports=c.execute('SELECT id FROM sale_review_reports WHERE enquiry=?',(thread_id,)).fetchall()
-        self.assertEqual(len(reports),1)
-        report_id=reports[0][0]
-        self.assertIn(b'Updated review',staff.get('/sales/review-queue').data)
-        self.assertEqual(staff.post('/sales/review-queue',data=dict(report=report_id,action='hide',csrf='review-moderator-csrf')).status_code,403)
-        self.seed(True)
-        with m.closing(m.db()) as c,c:m.policy_record(c,'owner')
-        self.assertEqual(self.client.post('/sales/review-queue',data=dict(report=report_id,action='hide',csrf='test-csrf')).status_code,303)
-        self.assertNotIn(b'Updated review',buyer.get(reviews).data)
-        self.assertIn(b'0 / 5',buyer.get(reviews).data)
-        self.assertEqual(self.client.post('/sales/review-queue',data=dict(report=report_id,action='restore',csrf='test-csrf')).status_code,303)
-        self.assertIn(b'Updated review',buyer.get(reviews).data)
-        queue='/sales/review-queue'
-        payload=dict(report=report_id,csrf='test-csrf')
-        self.assertEqual(self.client.post(queue,data=dict(payload,action='reopen')).status_code,303)
-        self.assertIn(b'Updated review',self.client.get(queue).data)
-        self.assertEqual(self.client.post(queue,data=dict(payload,action='delete')).status_code,400)
-        self.assertEqual(self.client.post(queue,data=dict(payload,action='delete',confirm_delete=1)).status_code,303)
-        self.assertNotIn(b'Updated review',buyer.get(reviews).data)
-
-    def remove_sale_reader_fixture(self,kid):
-        m=self.m
-        with m.closing(m.db()) as c,c:
-            m.delete_sales_data(c,kid)
-            c.execute('DELETE FROM reader_sessions WHERE kid=?',(kid,))
-            c.execute('DELETE FROM reader_accounts WHERE id=?',(kid,))
-
-    def test_listing_photo_requires_terms_and_moderation(self):
-        self.disable_optional_offer_reviews()
-        from io import BytesIO
-        from PIL import Image
-        from portfolio_hub.features.marketplace import SALES_TERMS_VERSION
-        m=self.m
-        seller=self.make_creator_session('photo-seller')
-        staff=self.make_creator_session('photo-reviewer',('inbox',))
-        pid='photo-catalogue'
-        portfolio={'id':pid,'template':'sales','banner':{'title':'Photo catalogue'},'projects':[]}
-        for key in ('draft','public'):self.addCleanup(m.put,key,m.get(key) or {'portfolios':[]})
-        m.put('draft',{'portfolios':[portfolio]});m.put('public',{'portfolios':[portfolio]})
-        with m.closing(m.db()) as c,c:
-            m.visibility_tables(c)
-            c.execute('INSERT INTO portfolio_owners VALUES (?,?)',(pid,'photo-seller'))
-            c.execute("INSERT INTO portfolio_visibility VALUES (?,'public','')",(pid,))
-        route='/sales/'+pid
-        form=dict(kind='item',seller_type='individual',price='12.50',description='Signed print',
-                  title='Blue print',active='1',action='save',csrf='photo-seller-csrf')
-        self.assertEqual(seller.post(route,data={**form,'publish_ack':'1'}).status_code,400)
-        form['publish_ack']=SALES_TERMS_VERSION
-        self.assertEqual(seller.post(route,data={**form,'photo':(BytesIO(b'<svg/>'),'image.png')}).status_code,400)
-        photo=BytesIO()
-        Image.new('RGB',(22,20),'blue').save(photo,'PNG')
-        photo.seek(0)
-        self.assertEqual(seller.post(route,data={**form,'photo':(photo,'image.png')}).status_code,303)
-        with m.closing(m.db()) as c:
-            token,listing=c.execute("""SELECT p.token,p.listing FROM sale_photos p
-                JOIN sale_listings l ON l.id=p.listing WHERE l.portfolio=?""",(pid,)).fetchone()
-            self.assertEqual(c.execute('SELECT version FROM sale_terms_acceptance WHERE listing=?',(listing,)).fetchone(),
-                             (SALES_TERMS_VERSION,))
-        image='/sales/photo/'+token
-        guest=m.app.test_client()
-        self.assertEqual(guest.get(image).status_code,404)
-        self.assertNotIn(image.encode(),guest.get(route).data)
-        self.assertEqual(seller.get(image).mimetype,'image/jpeg')
-        self.assertIn(b'Blue print',staff.get('/sales/photo-queue').data)
-        self.assertEqual(staff.post('/sales/photo-queue',data={'csrf':'photo-reviewer-csrf','token':token,'decision':'approve'}).status_code,403)
-        self.seed(True)
-        with m.closing(m.db()) as c,c:m.policy_record(c,'owner')
-        approve={'csrf':'test-csrf','token':token,'decision':'approve'}
-        self.assertEqual(self.client.post('/sales/photo-queue',data=approve).status_code,303)
-        self.assertEqual(guest.get(image).mimetype,'image/jpeg')
-        self.assertIn(image.encode(),guest.get(route).data)
-        self.assertEqual(seller.post(route,data={**form,'listing':listing,'active':''}).status_code,303)
-        self.assertEqual(guest.get(image).status_code,404)
-        self.assertEqual(self.client.post('/sales/photo-queue',data={**approve,'decision':'reject'}).status_code,303)
-        self.assertEqual(seller.get(image).status_code,404)
-
-    def clear_test_publication(self):
-        with self.m.closing(self.m.db()) as c,c:
-            c.execute('DELETE FROM payment_publication')
-            c.execute('DELETE FROM plan_checkout_enabled')
-
-    def test_replica_load_uses_real_limits_and_skips_resets(self):
-        from pathlib import Path
-        from tempfile import TemporaryDirectory
-        from portfolio_hub.web.monitor import container_cpu
-        from portfolio_hub.features.live_costs import replica_load
-        with TemporaryDirectory() as path:
-            root=Path(path)
-            (root/'cpu.max').write_text('800000 100000')
-            (root/'cpu.stat').write_text('usage_usec 4000000\nuser_usec 1000000')
-            self.assertEqual(container_cpu(root),(4,8))
-            (root/'cpu.max').write_text('max 100000')
-            self.assertEqual(container_cpu(root),(None,None))
-        rows=[dict(at=0,container_seconds=0,cpu_limit=8),
-              dict(at=2,container_seconds=4,cpu_limit=8,ram=2000,ram_limit=8000)]
-        self.assertEqual(replica_load(rows,2),dict(cpu=25,ram=25))
-        rows.append(dict(at=8,container_seconds=4,cpu_limit=8,ram=4000,ram_limit=8000))
-        self.assertEqual(replica_load(rows,8),dict(cpu=6.25,ram=43.75))
-        self.assertEqual(replica_load(rows,40),dict(cpu=None,ram=None))
-        rows[2]['container_seconds']=0
-        self.assertIsNone(replica_load(rows[1:],8)['cpu'])
-
-    def test_owner_hobby_snapshot_keeps_usage_and_bill_separate(self):
-        from datetime import datetime,timezone,timedelta
-        from portfolio_hub.features import railway_costs as costs
-        from unittest.mock import patch
-        now=datetime.now(timezone.utc)
-        data=dict(start=(now-timedelta(days=1)).isoformat(),end=(now+timedelta(days=2)).isoformat(),
-                  captured=now.isoformat(),plan='hobby',plan_fee=5,usage=.75,projected_usage=2.40,
-                  current_bill=0,projected_bill=0,credits_applied=5,credit_balance=12.50,hard_limit=25,
-                  storage=dict(media=3000000,recovery=24000000,web_used=5,web_size=10,db_used=8,db_size=10))
-        old=dict(start=data['start'],end=data['end'],captured=data['start'],usage='0.25',plan_fee=20,current_bill=20)
-        with patch.dict(costs.os.environ,{'NEXOVIA_BILL_REFERENCE':costs.json.dumps(data),
-                                         'RAILWAY_BILLING_SNAPSHOT':costs.json.dumps(old)}),patch.object(costs,'state_value',return_value=None):
-            ref=costs.bill_reference(now.timestamp()+1)
-            self.assertEqual(ref['storage']['bucket_free'],999973000000)
-            self.assertEqual(ref['hobby_estimate'],5)
-            self.assertEqual(ref['credit_balance'],12.50)
-            snapshot=costs.billing_snapshot(None)
-            self.assertEqual(snapshot['plan_fee'],5)
-            self.assertEqual(snapshot['current_bill'],0)
-            self.assertEqual(snapshot['usage'],'0.25')
-            self.assertEqual(snapshot['workspace_usage'],.75)
-
-    def test_hobby_storage_budget_respects_usage_and_recorded_bill(self):
-        from datetime import datetime, timezone
-        from portfolio_hub.features.railway_costs import storage_funding
-        now=datetime(2026,12,20,tzinfo=timezone.utc)
-        snapshot=dict(end='2027-01-16T20:29:15+00:00',fx=dict(day='2026-12-20',usd_per_eur='1'), usage='1')
-        def fits(**changes):
-            return storage_funding({**snapshot,**changes},1000,1_000_000_000,now)['fits']
-        self.assertTrue(fits())
-        self.assertFalse(fits(plan_fee='20'))
-        self.assertFalse(fits(current_bill='20'))
-        self.assertFalse(fits(projected_usage='12'))
-        self.assertFalse(fits(hard_limit='1'))
-
-    def test_railway_forecast_limits_and_world_refund(self):
-        import sqlite3
-        from datetime import datetime, timezone
-        from portfolio_hub.features import membership, railway_costs
-        now=datetime(2026,12,20,tzinfo=timezone.utc)
-        snapshot=dict(end='2027-01-16T20:29:15+00:00',fx=dict(day='2026-12-18',usd_per_eur='1.0704'),
-                      usage='0.33',projected_usage='0.71',projected_bill='20',hard_limit='150')
-        projected=railway_costs.storage_funding(snapshot,99999,60_000_000_000_000,now)
-        self.assertFalse(projected['fits'])
-        self.assertEqual(projected['storage_cents'],90000)
-        self.assertLess(projected['funded_bytes'],10_000_000_000_000)
-        snapshot['hard_limit']='2000'
-        self.assertTrue(railway_costs.storage_funding(snapshot,99999,60_000_000_000_000,now)['fits'])
-        with self.m.closing(sqlite3.connect(':memory:')) as connection,connection:
-            membership.tables(connection)
-            membership.unlock_plan_growth(connection,now.timestamp())
-            connection.executemany("INSERT INTO subscription_payments VALUES (?,?,'world',?,?,?)",
-                                   [('first','one',1,2,'refunded'),('second','two',3,4,'requested')])
-            membership.revoke_refunded_world_growth(connection)
-            self.assertTrue(membership.plan_catalog(connection)[1])
-            connection.execute("UPDATE subscription_payments SET refund='refunded'")
-            membership.revoke_refunded_world_growth(connection)
-            self.assertFalse(membership.plan_catalog(connection)[1])
-
-    def test_spending_adjustments_and_manager_costs_are_separate(self):
-        from datetime import datetime
-        from portfolio_hub.features import membership
-        from portfolio_hub.features.payments import payment_tables
-        import json
-        m=self.m
-        route='/api/owner-costs'
-        manager=self.make_creator_session('hosting-manager',('inbox',))
-        moderator=self.make_creator_session('hosting-moderator',('inbox',))
-        self.seed(True)
-        month='2024-08'
-        paid=datetime(2024,8,2,tzinfo=membership.BILLING_ZONE).timestamp()
-        with m.closing(m.db()) as c,c:
-            m.policy_record(c,'owner')
-            payment_tables(c)
-            membership.tables(c)
-            m.account_overrides(c,'hosting-moderator')
-            c.execute('INSERT OR REPLACE INTO account_overrides VALUES (?,?)',
-                      ('hosting-moderator','{"staff":"mod"}'))
-            c.execute('INSERT INTO subscription_payments VALUES (?,?,?,?,?,?)',
-                      ('finance-fixture','finance-user','pro',paid,paid+1000,'refunded'))
-            c.execute('INSERT INTO stripe_receipts VALUES (?,?,?,?,?)',('finance-fixture','pro',2000,'eur',paid))
-            c.execute('INSERT INTO state VALUES (?,?)',('finance-refund:finance-fixture',json.dumps(paid+100)))
-        before=self.client.get(route+'?period='+month).json['report']
-        self.assertEqual((before['gross'],before['fees'],before['refunds'],before['net_revenue']),(2000,70,2000,-70))
-        headers={'X-CSRF-Token':'test-csrf'}
-        for category,cents in [('cost',1800),('cost',-300),('revenue',300),('malware',850)]:
-            response=self.client.post(route,json=dict(action='spend-adjustment',category=category,period=month,cents=cents),
-                                      headers=headers)
-            self.assertEqual(response.status_code,200)
-        after=self.client.get(route+'?period='+month).json['report']
-        self.assertEqual((after['cost_adjustment'],after['net_revenue'],after['planned_scanning']),(1500,230,850))
-        self.assertEqual(set(manager.get(route).json),{'read_only','railway'})
-        live=route+'?live=1'
-        self.assertEqual(self.client.get(live).status_code,200)
-        self.assertEqual(manager.get(live).status_code,200)
-        self.assertNotIn('bill',manager.get(live).json)
-        self.assertEqual(moderator.get(live).status_code,403)
-        self.assertEqual(m.app.test_client().get(live).status_code,403)
-        self.assertEqual(manager.post(route,json={},headers={'X-CSRF-Token':'hosting-manager-csrf'}).status_code,403)
-        self.assertEqual(moderator.get(route).status_code,403)
-
     def test_dormancy_requires_both_reminders_and_a_still_inactive_account(self):
-        from portfolio_hub.features import dormancy, membership
+        from portfolio_hub.features import dormancy
+        from portfolio_hub.features.account_limits import tables
         m=self.m
         kid='creator-dormancy-regression'
         self.make_creator_session(kid)
@@ -4666,7 +3759,7 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         with m.closing(m.db()) as c,c:
             m.incident_tables(c)
             m.deletion_tables(c)
-            membership.tables(c)
+            tables(c)
             c.execute('DELETE FROM access_sessions WHERE kid=?',(kid,))
             c.execute('UPDATE access_keys SET last_login=? WHERE id=?',(activity,kid))
             c.execute('INSERT INTO account_credentials VALUES (?,?,?)',(kid,kid,'fixture'))
@@ -4711,98 +3804,6 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
             restarted.resume()
             self.assertFalse(Monitor(folder).locked)
 
-    def test_owner_costs_are_private_and_month_totals_replace(self):
-        reader=self.make_creator_session('hosting-cost-reader')
-        self.seed(True)
-        m=self.m
-        route='/api/owner-costs'
-        with m.closing(m.db()) as c,c:m.policy_record(c,'owner')
-        self.assertEqual(reader.get(route).status_code,403)
-        self.assertEqual(reader.get('/api/my-connected-platforms').json['items'],[])
-        self.assertEqual(m.app.test_client().get('/api/my-connected-platforms').status_code,403)
-        headers={'X-CSRF-Token':'test-csrf'}
-        self.assertEqual(self.client.post(route,json={'period':'2026-99','cents':2},headers=headers).status_code,400)
-        for period,cents in [('2026-11',100),('2026-12',200),('2026-12',450)]:
-            response=self.client.post(route,json={'period':period,'cents':cents},headers=headers)
-            self.assertEqual(response.status_code,200)
-        self.assertEqual(response.json['total'],550)
-        self.assertEqual(self.client.post(route,json={'action':'estimate','cents':520},headers=headers).status_code,200)
-        self.assertEqual(self.client.get(route).json['estimate'],520)
-        before=self.client.get(route).json['plan_mrr']
-        now=time.time()
-        with m.closing(m.db()) as c,c:
-            rows=[('forecast-old','estimate-account','basic',now-200,now+300,''),('forecast-active','estimate-account','pro',now-100,now+300,''),('forecast-refunded','estimate-account','creator',now-50,now+300,'refunded')]
-            c.executemany('INSERT INTO subscription_payments VALUES (?,?,?,?,?,?)',rows)
-        self.assertEqual(self.client.get(route).json['plan_mrr'],before+1999)
-        self.assertEqual(len(response.json['items']),2)
-
-    def test_live_hosting_estimates_are_weighted_and_not_billed_twice(self):
-        from datetime import datetime,timezone
-        from portfolio_hub.features import live_costs as live
-        from types import SimpleNamespace
-        from threading import Lock
-        m=self.m
-        start,end=live.window('2026-12')
-        now=start+86400
-        snapshot=dict(start=datetime.fromtimestamp(start,timezone.utc).isoformat(),
-                      end=datetime.fromtimestamp(end,timezone.utc).isoformat(),
-                      captured=datetime.fromtimestamp(now,timezone.utc).isoformat(),
-                      usage=0.25,projected_usage=2,current_bill=20,projected_bill=20)
-        settings=patch.dict(live.os.environ,{'NEXOVIA_BILL_REFERENCE':m.json.dumps(snapshot)})
-        settings.start()
-        self.addCleanup(settings.stop)
-        monitor=SimpleNamespace(lock=Lock(),history=[dict(at=now-4,cpu=0,ram=0),dict(at=now-3,cpu=100,ram=1024),
-                                                    dict(at=now,cpu=0,ram=1024)])
-        self.addCleanup(m.put,live.STATE,m.get(live.STATE) or {})
-        with patch.object(live.time,'time',return_value=now):
-            live.checkpoint(m.db,monitor)
-            live.checkpoint(m.db,monitor)
-        self.assertEqual(m.get(live.STATE)['seconds'],4)
-        with m.closing(m.db()) as c:
-            data=live.estimate(c,monitor,True,now)
-            self.assertEqual(data['cpu'],0.25)
-            self.assertEqual(data['ram'],1)
-            self.assertAlmostEqual(data['sampled'],(live.CPU+4*live.RAM)/60,places=8)
-            self.assertNotIn('reference',live.estimate(c,monitor,False,now))
-            self.assertFalse(live.estimate(c,monitor,True,now+30)['ready'])
-            self.assertIsNone(live.bill_reference(end))
-            monitor.history.append(dict(at=now+2,cpu=200,ram=2048))
-            changed=live.estimate(c,monitor,True,now+2)
-            self.assertGreater(changed['recent'],data['recent'])
-            self.assertAlmostEqual(changed['sampled'],(5*live.CPU+8*live.RAM)/60,places=8)
-            self.assertEqual(changed['reference'],data['reference'])
-            self.assertEqual(changed['reference']['projected_bill'],20)
-            self.assertEqual(changed['reference']['hobby_estimate'],5)
-            for used,projected in [(9,2),(2,9)]:
-                raw=m.json.dumps(dict(snapshot,usage=used,projected_usage=projected))
-                with patch.dict(live.os.environ,{'NEXOVIA_BILL_REFERENCE':raw}):
-                    self.assertEqual(live.bill_reference(now)['hobby_estimate'],9)
-            with patch.dict(live.os.environ,{'NEXOVIA_BILL_REFERENCE':'{}'}):
-                self.assertIsNone(live.estimate(c,monitor,True,now)['reference'])
-
-    def test_railway_usage_import_requires_owner_and_csrf(self):
-        from datetime import datetime, timedelta, timezone
-        from portfolio_hub.features import costs, railway_costs
-        self.seed(True)
-        m=self.m
-        route='/api/owner-costs'
-        with m.closing(m.db()) as connection,connection:
-            m.policy_record(connection,'owner')
-        now=datetime.now(timezone.utc)
-        data=dict(project={'id':'fixture'},currentUsageDollars=0.25,
-                  billingPeriod={'start':(now-timedelta(days=1)).isoformat(),'end':(now+timedelta(days=29)).isoformat()},
-                  services=[dict(name='Postgres',**{field:0.25 if field=='totalDollars' else 0
-                                                   for field in railway_costs.SERVICE_FIELDS})])
-        payload=dict(action='import-railway',usage=m.json.dumps(data))
-        self.assertEqual(self.client.post(route,json=payload).status_code,403)
-        self.addCleanup(m.put,'railway_service_costs',m.get('railway_service_costs'))
-        with patch.object(costs,'reference_rate',return_value=dict(day=now.date().isoformat(),usd_per_eur='1.07')):
-            result=self.client.post(route,json=payload,headers={'X-CSRF-Token':'test-csrf'})
-        self.assertEqual(result.status_code,200)
-        saved=self.client.get(route).json['railway']
-        self.assertEqual(saved['services'][0]['totalDollars'],'0.25')
-        self.assertEqual(saved['fx']['usd_per_eur'],'1.07')
-
     def test_twitch_dashboard_reads_only_linked_channel_and_caches(self):
         from portfolio_hub.features.identity_connections import link_tables
         route='/external/twitch/analytics'
@@ -4834,13 +3835,13 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
             client.post('/api/external-identity/twitch',headers={'X-CSRF-Token':'stream-owner-csrf'},json={'action':'disconnect'})
             self.assertEqual(client.get(route).status_code,409)
 
-    def test_linkedin_business_profile_import(self):
+    def test_linkedin_profile_import(self):
         from urllib.parse import parse_qs,urlsplit
         from portfolio_hub.features import identity_connections as providers
-        client=self.make_creator_session('business-template')
-        other=self.make_creator_session('business-other')
+        client=self.make_creator_session('linkedin-profile-fixture')
+        other=self.make_creator_session('linkedin-profile-other')
         route='/api/external-identity/linkedin'
-        headers={'X-CSRF-Token':'business-template-csrf'}
+        headers={'X-CSRF-Token':'linkedin-profile-fixture-csrf'}
         self.assertFalse(client.get(route).json['configured'])
         photo='https://media.licdn.com/dms/image/example?e=123&v=1'
         with patch.dict(os.environ,{'LINKEDIN_CLIENT_ID':'test-id','LINKEDIN_CLIENT_SECRET':'test-secret'}):
@@ -4857,7 +3858,7 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
             self.assertEqual(client.post(route,json={'action':'disconnect'},headers=headers).status_code,200)
             self.assertIsNone(client.get(route).json['profile'])
             with self.m.closing(self.m.db()) as c:
-                self.assertIsNone(c.execute('SELECT url FROM linkedin_link_pictures WHERE kid=?',('business-template',)).fetchone())
+                self.assertIsNone(c.execute('SELECT url FROM linkedin_link_pictures WHERE kid=?',('linkedin-profile-fixture',)).fetchone())
         self.assertEqual(providers.linkedin_picture({'picture':'https://media.licdn.com.example.com/a'}),'')
         offers=self.client.get('/api/integration-policies').json['items']
         self.assertTrue(all(item['offers'] for item in offers))
@@ -4906,19 +3907,18 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
             old_form=self.client.post('/access-login',base_url=old)
             self.assertEqual(old_form.status_code,409)
             self.assertNotIn('Location',old_form.headers)
-            for endpoint in ('/stripe/webhook','/security/provider-incident'):
+            for endpoint in ('/security/provider-incident',):
                 self.assertEqual(self.client.post(endpoint,base_url=old).status_code,self.client.post(endpoint,base_url=new).status_code)
             self.assertIn(b'Nexovia Hub open-source project',self.client.get('/',base_url=new).data)
             self.assertNotIn(b'nexovia.example',self.client.get('/owner-login',base_url=new).data)
 
-    def test_github_identity_and_guest_plans(self):
+    def test_github_identity_connection(self):
         from io import BytesIO
         from urllib.parse import parse_qs,urlsplit
         from portfolio_hub.features import github_connection
         client=self.make_creator_session('github-tester')
         route='/api/github-connection'
         headers={'X-CSRF-Token':'github-tester-csrf'}
-        self.assertIn(b'Storage plans',self.client.get('/support/plans').data)
         self.assertEqual(self.client.get(route).status_code,403)
         with patch.dict(os.environ,{'GITHUB_CLIENT_ID':'test-client','GITHUB_CLIENT_SECRET':'test-secret'}):
             self.assertEqual(client.post(route,headers=headers,json={'action':'connect','accepted':False}).status_code,400)
@@ -5306,7 +4306,7 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
                       banner=dict(title='Library'),customSections=[library])
         self.assertTrue(m.valid_draft({'portfolios':[snapshot]}))
         unsafe=deepcopy(library)
-        unsafe['creativeWork']['entries'][0]['website']='https://example.test/checkout'
+        unsafe['creativeWork']['entries'][0]['website']='javascript:alert(1)'
         self.assertFalse(creative_library.valid_module(unsafe))
         self.addCleanup(m.put,'public',m.get('public') or {})
         m.sanitize_public([snapshot],{snapshot['id']})
@@ -5332,181 +4332,11 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         with reader.get('/media/image/'+image) as response:
             self.assertEqual(response.status_code,200)
 
-    def test_freelance_client_brief_and_private_status_tracker(self):
-        m=self.m
-        client_id='freelance-brief-client'
-        owner_id='freelance-brief-owner'
-        visitor_id='freelance-brief-stranger'
-        client=self.make_creator_session(client_id)
-        creator=self.make_creator_session(owner_id)
-        stranger=self.make_creator_session(visitor_id)
-        project=dict(id='freelance-brief-portfolio',kind='individual',template='freelancer',
-                     banner=dict(title='Project studio'),customSections=[
-                         dict(id='custom_contact',title='Client brief',private=False,items=[],
-                              creativeWork=dict(kind='client-brief',prompt='Tell us your goals.'))
-                     ])
-        for name in ('draft','public'):
-            self.addCleanup(m.put,name,m.get(name) or {})
-            m.put(name,dict(portfolios=[project]))
-        with m.closing(m.db()) as connection,connection:
-            m.visibility_tables(connection)
-            connection.execute('INSERT INTO portfolio_visibility VALUES (?,?,?)',(project['id'],'public',''))
-            connection.execute('INSERT INTO portfolio_owners VALUES (?,?)',(project['id'],owner_id))
-        path='/client-brief/'+project['id']+'/custom_contact'
-        form=dict(csrf=client_id+'-csrf',action='send',project='Portfolio redesign',details='Private client brief',consent='1')
-        self.assertEqual(client.post(path,data=form).status_code,303)
-        self.assertEqual(client.post(path,data=form).status_code,403)
-        self.assertIn(b'Private client brief',creator.get(path).data)
-        self.assertNotIn(b'Private client brief',stranger.get(path).data)
-        self.assertNotIn(b'Private client brief',creator.get('/api/job-applications').data)
-        self.assertIn(b'1 new',creator.get('/client-briefs').data)
-        with m.closing(m.db()) as connection:
-            rid=connection.execute('SELECT id FROM job_applications WHERE applicant=?',(client_id,)).fetchone()[0]
-        self.assertEqual(creator.post(path,data=dict(csrf=owner_id+'-csrf',action='update',id=rid,revision=1,
-                                                   status='reviewing',response='Can we discuss timing?')).status_code,303)
-        self.assertIn(b'Can we discuss timing?',client.get(path).data)
-        self.assertNotIn(b'Can we discuss timing?',stranger.get(path).data)
-        self.assertEqual(client.post(path,data=dict(csrf=client_id+'-csrf',action='withdraw',revision=2)).status_code,303)
-        self.assertNotIn(b'Private client brief',creator.get(path).data)
-
-    def test_commission_modules_require_separate_review_and_request_scope(self):
-        from copy import deepcopy
-        from portfolio_hub.features import offer_review
-        m=self.m
-        self.addCleanup(m.put,'public',m.get('public') or {})
-        self.addCleanup(m.put,'offer_review_settings',m.get('offer_review_settings') or {})
-        m.put('offer_review_settings',{'listing':True,'commission':True})
-        def catalog(key,price):
-            return dict(id='custom_'+key,title=key.capitalize(),private=False,items=[],commissionSet=dict(
-                status='open',currency='EUR',contactEmail='',terms='',pendingLimit=2,
-                tiers=[dict(id=key+'_price',name=key.capitalize()+' request',price=price,description='',turnaround='1 week')],
-                addons=[]))
-        portfolio=dict(id='creative-commissions',kind='individual',banner=dict(title='Creative work'),
-                       customSections=[catalog('animation',35),catalog('design',80)])
-        self.assertTrue(m.valid_draft({'portfolios':[portfolio]}))
-        bad=deepcopy(portfolio)
-        bad['customSections'][1]['commissionSet']['tiers'][0]['id']='animation_price'
-        self.assertFalse(m.valid_draft({'portfolios':[bad]}))
-        m.put('public',{'portfolios':[portfolio]})
-        with m.closing(m.db()) as connection, connection:
-            m.visibility_tables(connection)
-            connection.execute('INSERT INTO portfolio_visibility VALUES (?,?,?)',(portfolio['id'],'public',''))
-            _,queue=offer_review.review_queue(connection)
-            first=next(item for item in queue if item['item']==portfolio['id']+':custom_animation')
-            self.assertTrue(any(item['item']==portfolio['id']+':custom_design' for item in queue))
-            connection.execute('INSERT INTO offer_publication_reviews VALUES (?,?,?,?)',
-                               ('commission',first['item'],first['version'],'approved'))
-        guest=self.make_creator_session('creative-commission-guest')
-        page=guest.get('/api/shared-portfolio?portfolio='+portfolio['id'])
-        self.assertIn(b'Animation request',page.data)
-        self.assertNotIn(b'Design request',page.data)
-        form=dict(portfolio=portfolio['id'],tier='animation_price',addons=[],name='Example',contact='reader@example.test',
-                  message='I would like to commission an animated clip.',consent=True)
-        headers={'X-CSRF-Token':'creative-commission-guest-csrf'}
-        self.assertEqual(guest.post('/api/requests',json={**form,'module':'custom_design'},headers=headers).status_code,404)
-        self.assertEqual(guest.post('/api/requests',json={**form,'module':'custom_animation'},headers=headers).status_code,200)
-
-    def test_public_website_reviews_are_opt_in_and_include_critical_ratings(self):
-        import json
-        from portfolio_hub.features import website_reviews
-
-        m = self.m
-        writer_id = 'public-review-writer'
-        other_id = 'public-review-other'
-        staff_id = 'public-review-moderator'
-        writer = self.make_creator_session(writer_id)
-        other = self.make_creator_session(other_id)
-        staff = self.make_creator_session(staff_id, ('inbox',))
-        with m.closing(m.db()) as connection, connection:
-            m.profile_tables(connection)
-            m.set_managed_age(connection, writer_id, 'adult', True)
-            connection.execute('INSERT INTO personal_profiles VALUES (?,?)',
-                               (writer_id, json.dumps({'visibility':'public'})))
-            website_reviews.tables(connection)
-            m.support_tables(connection)
-            for kid in (writer_id, other_id):
-                connection.execute('DELETE FROM website_reviews WHERE kid=?', (kid,))
-            connection.execute('INSERT INTO support_requests VALUES (?,?,?,?,?,?,?,?,0)',
-                               ('old-private-website-review',writer_id,'Website review','Private feedback',
-                                time.time(),time.time(),'open',1))
-        self.addCleanup(self.clear_public_review_fixtures, writer_id, other_id)
-        def submit(client, kid, score, body, **extras):
-            fields = dict(csrf=kid+'-csrf', action='submit', revision=0, consent=1, score=score, body=body)
-            return client.post('/reviews/write', data={**fields, **extras})
-        def publish(kid, revision):
-            return staff.post('/management/website-reviews', data=dict(
-                csrf=staff_id+'-csrf', action='publish', kid=kid, revision=revision))
-        guest = m.app.test_client()
-        self.assertEqual(guest.post('/reviews/write').status_code,403)
-        self.assertEqual(guest.get('/management/website-reviews').status_code,403)
-        self.assertEqual(submit(writer,writer_id,'4.25','Too precise').status_code,400)
-        self.assertEqual(submit(other,other_id,'0','Critical named review',named=1).status_code,400)
-        self.assertEqual(submit(other,other_id,'0','Critical badged review',labels=1).status_code,400)
-        self.assertEqual(submit(writer,writer_id,'5','Incomplete',workflow='ftc',rating_ftc=['5','4']).status_code,400)
-        self.assertEqual(submit(writer,writer_id,'5','Invalid',workflow='ftc',rating_ftc=['5','4','6']).status_code,400)
-        self.assertEqual(submit(writer,writer_id,'0','Useful portfolio tools',named=1,labels=1,workflow=['ftc','tech'],
-                                rating_ftc=['5','4','3'],rating_tech=['5','5','5'],improve='More FTC tips').status_code,303)
-        self.assertIn(b'More FTC tips',staff.get('/management/website-reviews').data)
-        self.assertIn(b'More FTC tips',writer.get('/reviews/write').data)
-        self.assertNotIn(b'More FTC tips',guest.get('/reviews').data)
-        self.assertEqual(submit(other,other_id,'0','Mobile editing needs work <script>').status_code,400)
-        self.assertEqual(submit(other,other_id,'0','Mobile editing needs work <example>').status_code,303)
-        self.assertNotIn(b'Useful portfolio tools',guest.get('/reviews').data)
-        self.assertNotIn(b'Private feedback',staff.get('/management/website-reviews').data)
-        self.assertEqual(staff.get('/api/management-dashboard').json['moderation']['public-website-reviews'],2)
-        with m.closing(m.db()) as connection:
-            versions = dict(connection.execute('SELECT kid,revision FROM website_reviews'))
-        self.assertEqual(publish(writer_id,versions[writer_id]).status_code,303)
-        self.assertEqual(publish(other_id,versions[other_id]).status_code,303)
-        with patch.dict(m.app.config,PRIVATE_PREVIEW=True),patch.dict(os.environ,{'PUBLIC_DOMAIN':'portfolio.example'}):
-            page = guest.get('/reviews')
-            self.assertNotIn('X-Robots-Tag',page.headers)
-            self.assertIn(b'Allow: /reviews$',guest.get('/robots.txt').data)
-            self.assertIn(b'https://portfolio.example/reviews',guest.get('/sitemap.xml').data)
-            self.assertIn(b'2 published reviews',page.data)
-            self.assertIn(b'Useful portfolio tools',page.data)
-            self.assertIn(b'More FTC tips',page.data)
-            self.assertIn(b'Engineering notes',page.data)
-            self.assertIn(b'4.5 / 5',page.data)
-            self.assertIn(b'Mobile editing needs work &lt;example&gt;',page.data)
-            self.assertIn(b'Same name',page.data)
-            self.assertIn(b'Anonymous member',page.data)
-            for secret in (b'Private feedback',writer_id.encode(),other_id.encode()):
-                self.assertNotIn(secret,page.data)
-            self.assertIn(b'2 reviews</small>',guest.get('/').data)
-            self.assertNotIn(b'2.3 / 5',page.data)
-            self.assertIn(b'<span class="badge">Creator</span>',page.data)
-        self.assertEqual(submit(writer,writer_id,'4.5','Useful portfolio tools',
-                                revision=versions[writer_id]+1,labels=1).status_code,303)
-        self.assertNotIn(b'Useful portfolio tools',guest.get('/reviews').data)
-        self.assertEqual(publish(writer_id,versions[writer_id]+2).status_code,303)
-        anonymous = guest.get('/reviews').data
-        self.assertNotIn(b'Same name',anonymous)
-        self.assertIn(b'<span class="badge">Creator</span>',anonymous)
-        with m.closing(m.db()) as connection,connection:
-            connection.execute('UPDATE personal_profiles SET data=? WHERE kid=?',
-                               (json.dumps({'visibility':'private'}),writer_id))
-        self.assertNotIn(b'<span class="badge">Creator</span>',guest.get('/reviews').data)
-        review_version=versions[writer_id]+3
-        moderation=dict(csrf=staff_id+'-csrf',kid=writer_id)
-        self.assertEqual(staff.post('/management/website-reviews',data=dict(
-            moderation,action='reopen',revision=review_version)).status_code,303)
-        self.assertNotIn(b'Useful portfolio tools',guest.get('/reviews').data)
-        self.assertEqual(publish(writer_id,review_version).status_code,409)
-        moderation.update(action='delete',revision=review_version+1,reason=website_reviews.REVIEW_REASONS[0])
-        self.assertEqual(staff.post('/management/website-reviews',data=moderation).status_code,400)
-        self.assertEqual(staff.post('/management/website-reviews',data=dict(moderation,confirm_delete=1)).status_code,303)
-        self.assertNotIn(b'Useful portfolio tools',staff.get('/management/website-reviews').data)
-        withdrew = other.post('/reviews/write', data=dict(
-            csrf=other_id+'-csrf', action='withdraw', revision=versions[other_id]+1))
-        self.assertEqual(withdrew.status_code,303)
-        self.assertNotIn(b'Mobile editing needs work',guest.get('/reviews').data)
-
-    def clear_public_review_fixtures(self, *accounts):
-        m = self.m
-        with m.closing(m.db()) as connection,connection:
-            connection.executemany('DELETE FROM website_reviews WHERE kid=?', [(kid,) for kid in accounts])
-            connection.execute('DELETE FROM support_requests WHERE id=?', ('old-private-website-review',))
+    def test_platform_review_routes_are_not_exposed(self):
+        guest = self.m.app.test_client()
+        self.assertEqual(guest.get('/reviews').status_code,404)
+        self.assertEqual(guest.post('/reviews/write').status_code,404)
+        self.assertEqual(guest.get('/management/website-reviews').status_code,404)
 
     def test_dashboard_feedback_badges_stay_until_resolution_and_are_scoped(self):
         m=self.m
@@ -5532,32 +4362,6 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         self.assertEqual(staff.get('/api/management-dashboard').json['moderation']['feature-requests'],0)
         self.assertEqual(member.get(route).status_code,403)
         self.assertEqual(staff.get('/api/support?review=1').status_code,403)
-
-    def test_support_recognition_uses_confirmed_and_opted_in_accounts(self):
-        import sqlite3
-        from urllib.parse import parse_qs,urlsplit
-        from portfolio_hub.features import membership
-        from portfolio_hub.features.support_recognition import donation_checkout, public_recognition, record_donation
-
-        now=time.time()
-        with self.m.closing(sqlite3.connect(':memory:')) as c:
-            membership.tables(c)
-            c.execute("INSERT INTO subscription_payments(ref,kid,plan,paid,expires) VALUES (?,?,?,?,?)",
-                      ('first','world-first','world',now-200,now+600))
-            c.execute("INSERT INTO subscription_payments(ref,kid,plan,paid,expires) VALUES (?,?,?,?,?)",
-                      ('second','world-second','world',now-100,now+600))
-            c.execute("INSERT INTO subscription_payments(ref,kid,plan,paid,expires) VALUES (?,?,?,?,?)",
-                      ('expired','old-plan','basic',now-900,now-1))
-            link=donation_checkout(c,'https://buy.stripe.com/example','supporter',now)
-            token=parse_qs(urlsplit(link).query)['client_reference_id'][0]
-            eligible={'supporter','world-second','old-plan'}
-            self.assertEqual(public_recognition(c,eligible,now),({'world-second':'world'},set(),None))
-            record_donation(c,'received',token,now)
-            record_donation(c,'duplicate',token,now)
-            self.assertEqual(c.execute('SELECT count(*) FROM recognized_donations').fetchone()[0],1)
-            eligible.add('world-first')
-            self.assertEqual(public_recognition(c,eligible,now),
-                             ({'world-first':'world','world-second':'world'},{'supporter'},'world-first'))
 
     def test_active_users_counts_distinct_recent_accounts(self):
         from portfolio_hub.schools.store import connection, digest, identifier
@@ -5956,32 +4760,6 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
             with patch.object(m,'email_alert') as email:
                 m.headers(m.app.response_class())
                 email.assert_called_once_with('owner_new_device')
-
-    def test_verified_student_pro_checkout_uses_discounted_price(self):
-        from portfolio_hub.features import membership, plan_checkout, payments
-        m=self.m
-        client=self.make_creator_session('pro-student-fixture')
-        now=int(time.time())
-        self.seed(True)
-        with m.closing(m.db()) as c,c:
-            m.policy_record(c,'owner')
-            membership.tables(c)
-            payments.payment_tables(c)
-            c.execute("INSERT INTO account_email(kid,address) VALUES ('pro-student-fixture','student@example.test')")
-            c.execute('INSERT OR REPLACE INTO payment_publication VALUES (1,?)',(now,))
-            c.execute("INSERT OR REPLACE INTO plan_checkout_enabled VALUES ('pro',1)")
-        self.addCleanup(self.clear_test_publication)
-        grant={'action':'student-rate','target':'pro-student-fixture','eligible':'1'}
-        self.assertEqual(client.post('/membership',data={**grant,'csrf':'pro-student-fixture-csrf'}).status_code,403)
-        self.assertEqual(self.client.post('/membership',data={**grant,'csrf':'test-csrf'}).status_code,303)
-        self.assertIn(b'15.99',client.get('/membership?plan=pro').data)
-        settings={'STRIPE_CHECKOUT_API_KEY':'rk_live_fixture','STRIPE_MONTHLY_PRICE_STUDENT_PRO':'price_StudentPro','STRIPE_BILLING_PORTAL_CONFIGURATION':'bpc_Fixture'}
-        price={'livemode':True,'active':True,'currency':'eur','unit_amount':1599,'tax_behavior':'inclusive','recurring':{'interval':'month','interval_count':1,'usage_type':'licensed'}}
-        checkout={'id':'cs_live_student','url':'https://checkout.stripe.com/c/pay/student'}
-        with patch.object(payments,'PAYMENTS_START',now-10),patch.dict(os.environ,settings),patch.object(plan_checkout,'stripe_billing',return_value=price),patch.object(plan_checkout,'stripe_request',return_value=checkout) as stripe:
-            self.assertEqual(client.post('/membership/checkout',data={'plan':'pro','accept':'1','immediate':'1','csrf':'pro-student-fixture-csrf'}).status_code,303)
-            self.assertEqual(stripe.call_args.args[1]['line_items[0][price]'],'price_StudentPro')
-        with m.closing(m.db()) as c:self.assertEqual(c.execute("SELECT cents FROM plan_orders WHERE actor='pro-student-fixture'").fetchone()[0],1599)
 
     def test_railway_decoy_network_attribution(self):
         m=self.m
@@ -6388,131 +5166,145 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
             self.assertEqual(counts['Failed account two-factor checks'], 0)
         self.assertNotEqual(self.m.app.test_client().get('/server-management').status_code, 200)
 
-    def test_closed_ftc_pilot(self):
+    def test_optional_supervised_group_sharing(self):
+        import json
         m=self.m
         self.seed(True)
-        flags=patch.dict(m.app.config,FTC_PILOT=True,PRIVATE_PREVIEW=True)
+        flags=patch.dict(m.app.config,SUPERVISED_SHARING=True,PRIVATE_PREVIEW=True)
         flags.start()
         self.addCleanup(flags.stop)
-        for key in ('draft','public',m.ftc_pilot.KEY):
+        for key in ('draft','public',m.supervised_sharing.KEY,m.supervised_sharing.LEGACY_KEY):
             self.addCleanup(m.put,key,m.get(key) or {})
-        maker=self.make_creator_session('pilot-maker')
-        coach=self.make_creator_session('pilot-coach')
-        student=self.make_creator_session('pilot-student')
-        pid='pilotbot'
-        team=dict(id=pid,template='ftc-team',kind='group',banner={'title':'Robots','subtitle':'Private address'},
-                  projects=[],customSections=[dict(id='custom_team',title='Team',private=False,items=[],
-                  ftcTeam=dict(number='67676',season='2026',summary='Robot',pdf='',history='Private history'))])
-        m.put('draft',{'portfolios':[team]})
-        m.put('public',{'portfolios':[team]})
+        maker=self.make_creator_session('sharing-maker')
+        moderator=self.make_creator_session('sharing-moderator')
+        member=self.make_creator_session('sharing-member')
+        pid='sharing-group'
+        group=dict(id=pid,template='development-team',kind='group',banner={'title':'Robots','subtitle':'A shared group project.'},
+                   projects=[],customSections=[dict(id='custom_team',title='Private details',private=True,items=[
+                       dict(title='Private history',text='Keep this out of the public summary')])])
+        unrelated=dict(id='unrelated-group',template='development-team',kind='group',banner={'title':'Unrelated group'},
+                       projects=[],customSections=[])
+        m.put('draft',{'portfolios':[group,unrelated]})
+        m.put('public',{'portfolios':[group,unrelated]})
+        self.assertIsNone(m.supervised_sharing.summary(dict(group,banner={'title':'Robots','subtitle':'mail member@example.org'})))
         with m.closing(m.db()) as c,c:
-            m.pilot_tables(c);m.policy_record(c,'owner');m.safety_tables(c);m.social_tables(c);m.visibility_tables(c)
-            c.execute("INSERT INTO portfolio_owners VALUES (?,'pilot-maker')",(pid,))
+            m.supervised_sharing_tables(c);m.policy_record(c,'owner');m.safety_tables(c);m.social_tables(c);m.visibility_tables(c)
+            c.execute("INSERT INTO portfolio_owners VALUES (?,'sharing-maker')",(pid,))
             c.execute("INSERT INTO portfolio_visibility VALUES (?,'public','test')",(pid,))
-            c.execute("INSERT INTO friends VALUES ('pilot-maker','pilot-student','pilot-maker',1)")
+            c.execute("INSERT INTO portfolio_owners VALUES ('unrelated-group','sharing-maker')")
+            c.execute("INSERT INTO portfolio_visibility VALUES ('unrelated-group','public','test')")
+            c.execute("INSERT INTO friends VALUES ('sharing-maker','sharing-member','sharing-maker',1)")
         def command(client,kid,action,**kw):
-            return client.post('/ftc-pilot',data=dict(csrf='test-csrf' if client==self.client else 'pilot-'+kid+'-csrf',action=action,confirm='yes',**kw))
+            return client.post('/supervised-sharing',data=dict(csrf='test-csrf' if client==self.client else 'sharing-'+kid+'-csrf',action=action,confirm='yes',**kw))
         def appoint():
-            return command(self.client,'','nominate',pid=pid,coach='pilot-coach')
+            return command(self.client,'','nominate',pid=pid,moderator='sharing-moderator')
         def view():
             return m.app.test_client().get('/api/shared-portfolio?portfolio='+pid)
+        def view_unrelated():
+            return m.app.test_client().get('/api/shared-portfolio?portfolio=unrelated-group')
         def post(client,kid,path,**kw):
-            return client.post('/api/'+path,json=kw,headers={'X-CSRF-Token':'pilot-'+kid+'-csrf'})
-        self.assertNotEqual(view().status_code,200)
-        self.assertEqual(maker.put('/api/own-portfolio',json=dict(portfolio=dict(team,id='blockedother'),revision='new'),
-            headers={'X-CSRF-Token':'pilot-maker-csrf'}).status_code,403)
-        self.assertEqual(post(maker,'maker','team-activation-key',portfolio=pid,preset='collaborator',label='Test').status_code,403)
-        self.assertEqual(maker.get('/ftc/sponsor/'+pid).status_code,404)
-        self.assertEqual(maker.get('/sales/'+pid).status_code,404)
+            return client.post('/api/'+path,json=kw,headers={'X-CSRF-Token':'sharing-'+kid+'-csrf'})
+        self.assertEqual(view().status_code,200)
+        self.assertEqual(view_unrelated().status_code,200)
         self.assertEqual(appoint().status_code,403)
         with m.closing(m.db()) as c,c:
-            c.execute("INSERT INTO age_profiles(kid,adult) VALUES ('pilot-coach',1)")
+            c.execute("INSERT INTO age_profiles(kid,adult) VALUES ('sharing-moderator',1)")
         self.assertEqual(appoint().status_code,303)
-        self.assertIn(b'We are not accepting new teams',maker.get('/guide').data)
-        self.assertIn(b'Confirm supervision',coach.get('/ftc-pilot').data)
+        self.assertEqual(post(maker,'maker','team-activation-key',portfolio=pid,preset='collaborator',label='Test').status_code,403)
+        self.assertEqual(view().status_code,404)
+        self.assertEqual(view_unrelated().status_code,200)
+        self.assertIn(b'adult-supervised sharing',maker.get('/guide').data)
+        self.assertIn(b'Confirm your moderation role',moderator.get('/supervised-sharing').data)
+        self.assertEqual(maker.get('/supervised-sharing').status_code,200)
+        self.assertNotEqual(m.app.test_client().get('/supervised-sharing').status_code,200)
         self.assertEqual(maker.get('/ftc-pilot').status_code,200)
-        self.assertNotEqual(m.app.test_client().get('/ftc-pilot').status_code,200)
-        self.assertEqual(command(student,'student','accept').status_code,403)
-        self.assertEqual(command(coach,'coach','accept').status_code,303)
+        self.assertEqual(command(member,'member','accept').status_code,403)
+        self.assertEqual(command(moderator,'moderator','accept').status_code,303)
         self.assertNotEqual(view().status_code,200)
-        panel=coach.get('/ftc-pilot')
-        self.assertIn(b'Public summary',panel.data)
+        panel=moderator.get('/supervised-sharing')
+        self.assertIn(b'Summary sharing controls',panel.data)
         self.assertNotIn(b'Private history',panel.data)
-        version=m.ftc_pilot.stamp(m.ftc_pilot.summary(team))
-        self.assertEqual(command(coach,'coach','approve',version='wrong').status_code,409)
-        self.assertEqual(command(coach,'coach','approve',version=version).status_code,303)
+        version=m.supervised_sharing.stamp(m.supervised_sharing.summary(group))
+        self.assertEqual(command(moderator,'moderator','approve',version='wrong').status_code,409)
+        self.assertEqual(command(moderator,'moderator','approve',version=version).status_code,303)
         self.assertEqual(view().status_code,404)
         def shared(client):
             return client.get('/api/shared-portfolio?portfolio='+pid)
-        self.assertEqual(shared(student).status_code,404)
-        self.assertFalse(student.get('/api/shareable?portfolio='+pid).json['available'])
-        self.assertEqual(student.get('/api/team-presentation?portfolio='+pid).status_code,404)
-        self.assertIn(b'Request public sharing',maker.get('/ftc-pilot').data)
-        self.assertIn(b'Grant summary access',self.client.get('/ftc-pilot').data)
+        self.assertEqual(shared(member).status_code,404)
+        self.assertFalse(member.get('/api/shareable?portfolio='+pid).json['available'])
+        self.assertEqual(member.get('/api/team-presentation?portfolio='+pid).status_code,404)
+        self.assertIn(b'Request public sharing',maker.get('/supervised-sharing').data)
+        self.assertNotIn(b'Sponsors and scouts',self.client.get('/supervised-sharing').data)
         guest=m.app.test_client()
+        self.assertEqual(guest.get('/sharing/read').status_code,200)
         self.assertEqual(guest.get('/ftc/read').status_code,200)
-        with guest.get('/assets/ftc-read.js') as script:self.assertEqual(script.status_code,200)
+        with guest.get('/assets/supervised-read.js') as script:self.assertEqual(script.status_code,200)
         def read(token):
-            return guest.get('/ftc/read',headers={'X-FTC-Read':token})
+            return guest.get('/sharing/read',headers={'X-Share-Read':token})
         self.assertEqual(read('a'*64).status_code,404)
         def issue():
             self.assertEqual(command(maker,'maker','request-link',risk='yes',version=version).status_code,303)
-            self.assertEqual(command(coach,'coach','approve-link',risk='yes',version=version).status_code,303)
+            self.assertEqual(command(moderator,'moderator','approve-link',risk='yes',version=version).status_code,303)
             link=maker.get('/api/shareable?portfolio='+pid).json['readLink']
-            self.assertIn(link.encode(),maker.get('/ftc-pilot').data)
+            self.assertIn(link.encode(),maker.get('/supervised-sharing').data)
             return link.split('#')[1]
-        self.assertEqual(command(coach,'coach','approve-link',risk='yes',version=version).status_code,409)
+        self.assertEqual(command(moderator,'moderator','approve-link',risk='yes',version=version).status_code,409)
         token=issue()
-        self.assertEqual(read(token).json,dict(title='Robots',summary='Robot',season='2026',number='67676'))
+        self.assertEqual(read(token).json,dict(title='Robots',summary='A shared group project.'))
         self.assertEqual(view().status_code,404)
-        self.assertFalse(student.get('/api/shareable?portfolio='+pid).json['available'])
-        self.assertNotIn(b'67676',guest.get('/api/discovery').data)
+        self.assertFalse(member.get('/api/shareable?portfolio='+pid).json['available'])
         self.assertEqual(command(maker,'maker','revoke-link').status_code,303)
         self.assertEqual(read(token).status_code,404)
         next_token=issue()
         self.assertNotEqual(token,next_token)
         self.assertEqual(read(token).status_code,404)
-        normal=dict(id='pilotregular',template='blank',kind='personal',banner={'title':'Normal work'},projects=[],customSections=[])
+        normal=dict(id='sharingregular',template='blank',kind='personal',banner={'title':'Normal work'},projects=[],customSections=[])
         with m.closing(m.db()) as c,c:
-            c.execute("INSERT INTO portfolio_owners VALUES ('pilotregular','pilot-maker')")
-            c.execute("INSERT INTO portfolio_visibility VALUES ('pilotregular','public','test')")
-        m.put('public',{'portfolios':[team,normal]})
+            c.execute("INSERT INTO portfolio_owners VALUES ('sharingregular','sharing-maker')")
+            c.execute("INSERT INTO portfolio_visibility VALUES ('sharingregular','public','test')")
+        m.put('public',{'portfolios':[group,normal,unrelated]})
         self.assertIn(b'Normal work',guest.get('/api/discovery').data)
-        self.assertEqual(guest.get('/api/shared-portfolio?portfolio=pilotregular').status_code,200)
-        scout=self.make_creator_session('pilot-scout')
-        with m.closing(m.db()) as c,c:
-            c.execute("INSERT INTO age_profiles(kid,adult) VALUES ('pilot-scout',1)")
-        self.assertEqual(command(self.client,'','grant',role='scout',target='pilot-scout').status_code,303)
-        self.assertEqual(shared(scout).status_code,200)
-        self.assertIn(b'67676',scout.get('/api/workspace-discovery').data)
-        self.assertNotIn(b'67676',scout.get('/api/discovery').data)
-        self.assertEqual(command(self.client,'','revoke',target='pilot-scout').status_code,303)
-        self.assertEqual(shared(scout).status_code,404)
-        self.assertEqual(command(coach,'coach','approve-public',risk='yes',version=version).status_code,409)
+        self.assertIn(b'Unrelated group',guest.get('/api/discovery').data)
+        self.assertEqual(guest.get('/api/shared-portfolio?portfolio=sharingregular').status_code,200)
+        res=post(maker,'maker','team-invitations',action='send',role='Member',target='sharing-member',portfolio=pid,projects=[])
+        self.assertEqual(res.status_code,200,res.data[:120])
+        invite=member.get('/api/team-invitations').json['items'][0]['id']
+        def accept():
+            return post(member,'member','team-invitations',action='accept',id=invite)
+        self.assertEqual(accept().status_code,403)
+        self.assertEqual(command(moderator,'moderator','join',invite=invite).status_code,303)
+        self.assertEqual(accept().status_code,200)
+        self.assertIn(b'A shared group project.',member.get('/api/workspace-discovery').data)
+        self.assertEqual(post(member,'member','social',action='post',target='sharing-maker',body='Hi').status_code,403)
+        def message():
+            return post(member,'member','team-chat?portfolio='+pid,action='post',body='Gear ratio test')
+        with m.closing(m.db()) as c:
+            chat_policy={**m.security_policy(c),'member_seconds':0}
+        with patch.object(m,'security_policy',return_value=chat_policy):
+            self.assertEqual(message().status_code,200)
+        self.assertIn(b'Gear ratio test',moderator.get('/supervised-sharing').data)
+        self.assertEqual(command(moderator,'moderator','approve-public',risk='yes',version=version).status_code,409)
         self.assertEqual(command(maker,'maker','request-public',risk='yes',version=version).status_code,303)
         self.assertEqual(view().status_code,404)
-        self.assertEqual(command(coach,'coach','approve-public',risk='yes',version=version).status_code,303)
+        self.assertEqual(command(moderator,'moderator','approve-public',risk='yes',version=version).status_code,303)
         self.assertEqual(view().status_code,200)
-        self.assertNotIn(b'Private',view().data)
-        res=post(maker,'maker','team-invitations',action='send',role='Member',target='pilot-student',portfolio=pid,projects=[])
-        self.assertEqual(res.status_code,200,res.data[:120])
-        invite=student.get('/api/team-invitations').json['items'][0]['id']
-        def accept():
-            return post(student,'student','team-invitations',action='accept',id=invite)
-        self.assertEqual(accept().status_code,403)
-        self.assertEqual(command(coach,'coach','join',invite=invite).status_code,303)
-        self.assertEqual(accept().status_code,200)
-        self.assertEqual(post(student,'student','social',action='post',target='pilot-maker',body='Hi').status_code,403)
-        def message():
-            return post(student,'student','team-chat?portfolio='+pid,action='post',body='Gear ratio test')
-        self.assertEqual(message().status_code,200)
-        self.assertIn(b'Gear ratio test',coach.get('/ftc-pilot').data)
-        team['banner']['title']='Changed'
-        m.put('public',{'portfolios':[team]})
+        self.assertNotIn(b'Private history',view().data)
+        group['banner']['title']='Changed'
+        m.put('public',{'portfolios':[group]})
         self.assertNotEqual(view().status_code,200)
         self.assertEqual(read(next_token).status_code,404)
-        self.assertEqual(command(coach,'coach','stop').status_code,303)
-        self.assertEqual(message().status_code,403)
+        self.assertEqual(command(moderator,'moderator','stop').status_code,303)
+        with patch.object(m,'security_policy',return_value=chat_policy):
+            self.assertEqual(message().status_code,200)
+        self.assertEqual(view().status_code,200)
+        with m.closing(m.db()) as c,c:
+            c.execute('DELETE FROM state WHERE name=?',(m.supervised_sharing.KEY,))
+            c.execute('INSERT INTO state VALUES (?,?)',(m.supervised_sharing.LEGACY_KEY,json.dumps(
+                dict(pid=pid,maker='sharing-maker',coach='sharing-moderator',accepted=time.time()))))
+            migrated=m.supervised_sharing.read_record(c)
+            self.assertEqual(migrated['coach'],'sharing-moderator')
+            self.assertIsNotNone(c.execute('SELECT 1 FROM state WHERE name=?',(m.supervised_sharing.KEY,)).fetchone())
+            self.assertIsNone(c.execute('SELECT 1 FROM state WHERE name=?',(m.supervised_sharing.LEGACY_KEY,)).fetchone())
 
     def test_ftc_contact_needs_current_membership_and_public_approved_target(self):
         from portfolio_hub.features import ftc_challenges as ftc
@@ -6630,21 +5422,6 @@ class SecurityTests(PrivacyCases,VaultCases,SchoolCases,unittest.TestCase):
         self.assertTrue(media_downloads.allowed(portfolio,pdf))
         ftc['allowDownload']=False
         self.assertFalse(media_downloads.allowed(portfolio,pdf))
-
-    def test_offer_review_is_bound_to_the_reviewed_version(self):
-        from portfolio_hub.features import offer_review
-        required=offer_review.settings
-        with self.m.closing(self.m.db()) as connection:
-            self.assertEqual(required(connection),{'listing':True,'commission':True})
-        original=('Portfolio print','Signed print',2500,'individual','item','[]')
-        approved={'1':(offer_review.listing_version(original),'approved')}
-        self.assertEqual(offer_review.status(approved,1,offer_review.listing_version(original)),'approved')
-        updated=original[:2]+(3500,)+original[3:]
-        self.assertEqual(offer_review.status(approved,1,offer_review.listing_version(updated)),'pending')
-        portfolio={'id':'fixture','modules':{'commissions':True},'commissions':{'status':'open','intro':'Available'}}
-        offer_review.restrict_public_commission(portfolio,True,{})
-        self.assertFalse(portfolio['modules']['commissions'])
-        self.assertNotIn('commissions',portfolio)
 
     def test_vault_checks_are_owner_only_and_isolated(self):
         m=self.m

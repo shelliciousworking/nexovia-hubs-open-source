@@ -159,11 +159,6 @@
 #launch-security li + li { border-block-start: 1px solid var(--border); padding-block-start: .55rem; }
 #launch-security li > .badge { display: table; max-inline-size: 100%; margin-block-end: .2rem; white-space: normal; }
 
-.website-review-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
-.website-review-entry { min-width: 0; overflow-wrap: anywhere; }
-.website-review-entry header { display: flex; flex-wrap: wrap; gap: .3rem .8rem; align-items: baseline; }
-.website-review-entry p { white-space: pre-wrap; }
-@media (max-width: 680px) { .website-review-columns { grid-template-columns: 1fr; } }
 
 .traffic-watch-readings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .6rem; }
 .traffic-watch-readings > div { background: var(--surface-alt); border-radius: .75rem; padding: .6rem .8rem; }

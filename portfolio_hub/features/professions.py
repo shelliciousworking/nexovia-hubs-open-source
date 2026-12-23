@@ -116,7 +116,7 @@ def badges(c,kid):
 
 def directory(c, trust, reviewed_only=False):
     """Public labels and the eligible accounts for the people finder."""
-    if trust not in ('', 'profession', 'certified', 'business'):
+    if trust not in ('', 'profession', 'certified'):
         abort(400)
     tables(c)
     labels = {}
@@ -128,12 +128,7 @@ def directory(c, trust, reviewed_only=False):
             labels.setdefault(kid, []).append(('verified ' if status == 'verified' else '') + label)
             if status == 'verified':
                 reviewed.add(kid)
-    # Older clients may still have the former directory options open.
-    if trust == 'business':
-        from .marketplace import sales_tables
-        sales_tables(c)
-        eligible = {kid for kid, in c.execute('SELECT kid FROM verified_companies')}
-    elif trust == 'certified':
+    if trust == 'certified':
         eligible = {kid for kid, in c.execute("""SELECT DISTINCT p.kid FROM professional_profiles p
             JOIN profession_consent v USING(kid,profession)
             WHERE p.status='verified' AND 'certificate_approved'=(

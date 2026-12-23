@@ -5,7 +5,7 @@ import sqlite3
 SESSION_TABLES=(
     'deletion_email_queue','creator_deletion_requests','creator_application_verification','external_sales_evidence','report_submit_limits','access_sessions','session_activity','mfa_pending','mfa_attempts','youtube_connections',
     'owner_devices','owner_holds','login_devices','reader_sessions','reader_invites',
-    'reader_rates','reader_activity','school_sessions','school_codes','school_remembered_browsers','browser_signin_hints','donation_references',
+    'reader_rates','reader_activity','school_sessions','school_codes','school_remembered_browsers','browser_signin_hints',
 )
 TRANSIENT_STATE_PATTERNS=('webauthn:%','passkey:%','account_deletion_code:%','dormant-creator:%','vault-temp:%','vault-alert:%','personal-export:%','export-rate:%')
 TRANSIENT_STATE=(

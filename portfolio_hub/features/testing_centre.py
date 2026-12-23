@@ -22,11 +22,9 @@ from .activation import activation_window, consume_activation
 from portfolio_hub.schools.store import SCHEMA as SCHOOL_SCHEMA, available_invite, digest as school_digest
 from .helpdesk import bug_tables, new_bug_count
 from .content_focus import focus_status
-from .membership import REFUND_WINDOW, active_plan, plan_catalog
 from .classroom import classroom_tables
 from .publication_review import screen_publication
 from .staff_contact import staff_contact_tables
-from .jobs import available_position, sanitize_job_settings
 from .policies import policy_accepted, policy_record
 from .preferences import normalize_sidebar_order
 from .youtube_connections import CredentialCipher, read_connection, record_consent, remove_connection, save_credential
@@ -377,7 +375,7 @@ def register_testing_centre(
             team=dict(id=run,kind='group',test=True,onlinePublic=False,projects=[dict(id='A'),dict(id='B')])
             check('Team','Create private draft',True,valid_draft(dict(portfolios=[team])))
             check('Team','Duplicate portfolio ID',False,valid_draft(dict(portfolios=[team,team])))
-            for field in ('banner','settings','modules','commissions','todoSettings'):
+            for field in ('banner','settings','modules','todoSettings'):
                 check('Team',field+' object',True,valid_draft(dict(portfolios=[dict(team,**{field:{}})])))
                 check('Team',field+' invalid value',False,valid_draft(dict(portfolios=[dict(team,**{field:42})])))
             for role,preset,allowed in [('Admin','creator','AB'),('Member','creator','A'),
@@ -428,19 +426,6 @@ def register_testing_centre(
             remove_connection(c,first)
             check('External apps','Disconnect removes both agreement and saved credential',None,read_connection(c,first))
             check('External apps','An unfinished flow cannot reconnect after disconnect',False,save_credential(c,first,generation,None,sealed))
-            hiring={'id':'hiring-test','jobs':{'seeking':True,'positions':[
-                {'id':'first','title':'Design','location':'','description':'','status':'open'},
-                {'id':'second','title':'Writing','location':'','description':'','status':'open'},
-                {'id':'draft','title':'Draft role','location':'','description':'','status':'private'}
-            ]}}
-            check('Jobs','Accept multiple positions in one portfolio',True,valid_draft({'portfolios':[hiring]}))
-            check('Jobs','Reject applications to private positions',None,available_position(hiring,'draft'))
-            check('Jobs','Open positions accept applications','second',available_position(hiring,'second')['id'])
-            check('Jobs','Privacy disables direct application requests',None,
-                  available_position(dict(hiring,privateActions=['apply']),'first'))
-            sanitize_job_settings(hiring)
-            check('Jobs','Private drafts are omitted from publication',['first','second'],
-                  [row['id'] for row in hiring['jobs']['positions']])
             c.execute('INSERT INTO bug_reports VALUES (?,?,?,?,?,?)',(run,run+'Member / creator','Test','Test report',time.time(),'new'))
             check('Reporting','New report notification',1,new_bug_count(c))
             c.execute("UPDATE bug_reports SET status='resolved'")
@@ -483,11 +468,8 @@ def register_testing_centre(
             c.execute('INSERT INTO lessons VALUES (?,?,?,?,?)',('lesson',run,'Test assignment','Example',time.time()+60))
             c.execute('INSERT INTO coursework(lesson,student,answer,submitted) VALUES (?,?,?,?)',('lesson',first,'Sample answer',time.time()))
             check('Classroom','Second student cannot query a first student’s submission',None,c.execute('SELECT answer FROM coursework WHERE lesson=? AND student=?',('lesson',second)).fetchone())
-            check('Membership','New accounts are Free','free',active_plan(c,first))
-            check('Membership','Refund window in hours',48,REFUND_WINDOW//3600)
             check('Discovery preferences','Manga inherits the creative identity',True,focus_status({'template':'mangaka','banner':{'title':'Manga studies'}},['art'])['eligible'])
             check('Discovery preferences','Art draft with an engineering identity mismatch is held',False,focus_status({'template':'art','banner':{'title':'Robotics engineering'}},['art'])['eligible'])
-            check('Membership','World combined bucket in decimal TB',54,plan_catalog(c)[0]['world'][3]//1_000_000)
             example=secrets.token_urlsafe(32)
             import hashlib
             c.execute('UPDATE access_keys SET digest=? WHERE id=?',(hashlib.sha256(example.encode()).hexdigest(),first))

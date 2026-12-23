@@ -19,7 +19,7 @@ from werkzeug.exceptions import Forbidden
 from werkzeug.security import check_password_hash
 
 from portfolio_hub.web.origin import public_origin
-from .membership import tables as membership_tables
+from .account_limits import tables as account_tables
 
 CALLBACK_PATH = '/sign-in/google/callback'
 CODE = re.compile(r'[!-~]{1,2048}')
@@ -206,7 +206,7 @@ def register_google_signin(app, db, identify, csrf, signin, current_policy, acce
             """, (kid, subject, pending['credential']))
             address = verified_email(claims)
             if address:
-                membership_tables(connection)
+                account_tables(connection)
                 connection.execute("""INSERT INTO account_email(kid,address,attempts) VALUES (?,?,0)
                     ON CONFLICT(kid) DO NOTHING""", (kid, address))
             access_event(connection, kid, 'Google sign-in connected')

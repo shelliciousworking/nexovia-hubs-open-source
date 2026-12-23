@@ -3,7 +3,7 @@ import secrets
 import time
 from contextlib import closing
 from .account_directory import search_accounts
-from . import ftc_pilot
+from . import supervised_sharing
 from flask import abort, jsonify, request, redirect, render_template, url_for
 
 DURATION=7*86400
@@ -42,12 +42,12 @@ def register_staff_contact(app,db,profile_actor,profile_name,staff_access,csrf,a
                 action=f.get('action')
                 if action=='start' and staff:
                     target=f.get('target','')
-                    if ftc_pilot.participant(c,target) or ftc_pilot.participant(c,actor):abort(403)
+                    if supervised_sharing.participant(c,target) or supervised_sharing.participant(c,actor):abort(403)
                     if target in ('owner',actor) or not profile_name(c,target):abort(404)
                     c.execute("INSERT INTO staff_conversations VALUES (?,?,?,?) ON CONFLICT(staff,kid) DO UPDATE SET updated=excluded.updated",(secrets.token_hex(16),actor,target,now))
                     thread=c.execute("SELECT id FROM staff_conversations WHERE staff=? AND kid=?",(actor,target)).fetchone()[0]
                 elif action=='send' and record:
-                    if ftc_pilot.participant(c,record[2]) or ftc_pilot.participant(c,record[1]):abort(403)
+                    if supervised_sharing.participant(c,record[2]) or supervised_sharing.participant(c,record[1]):abort(403)
                     if not profile_name(c,record[2]):abort(403)
                     body=f.get('body','').strip()
                     if not 1<=len(body)<=1000:abort(400)

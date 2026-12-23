@@ -8,7 +8,7 @@ from werkzeug.security import generate_password_hash
 
 from . import deletion_notices
 from .age_safety import delete_age_data, guardian_restriction
-from .membership import NAME_WINDOW, normalized_name, name_taken
+from .account_limits import NAME_WINDOW, normalized_name, name_taken
 from .owner_guard import digest
 
 
@@ -65,22 +65,23 @@ def searchable(c):
 
 
 def delete_reader(c,kid,email):
-    from .marketplace import sales_tables
     from portfolio_hub import erasure_register
     erasure_register.record(c,kid,'reader')
-    sales_tables(c)
-    # Keep the seller's confirmed sales and anonymous ratings after erasure.
-    c.execute('DELETE FROM sale_alerts WHERE thread IN (SELECT id FROM sale_enquiries WHERE buyer=?)',(kid,))
-    for enquiry, in c.execute('SELECT id FROM sale_enquiries WHERE buyer=?',(kid,)).fetchall():
-        anonymous='deleted_'+secrets.token_hex(16)
-        c.execute('UPDATE sale_enquiries SET buyer=?,closed=1 WHERE id=?',(anonymous,enquiry))
-        c.execute("UPDATE sale_buy_requests SET buyer=?,status=CASE WHEN status='pending' THEN 'declined' ELSE status END WHERE enquiry=?",(anonymous,enquiry))
-        for table in ('sale_messages','sale_review_reports','sale_review_ready'):
-            c.execute(f'DELETE FROM {table} WHERE enquiry=?',(enquiry,))
-
-        c.execute("UPDATE sale_review_content SET body='' WHERE enquiry=?",(enquiry,))
-    delete_age_data(c,kid)
     existing={r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if 'sale_enquiries' in existing:
+        enquiries=[row[0] for row in c.execute('SELECT id FROM sale_enquiries WHERE buyer=?',(kid,))]
+        for enquiry in enquiries:
+            anonymous='deleted_'+secrets.token_hex(16)
+            c.execute('UPDATE sale_enquiries SET buyer=?,closed=1 WHERE id=?',(anonymous,enquiry))
+            if 'sale_buy_requests' in existing:
+                c.execute("UPDATE sale_buy_requests SET buyer=?,status=CASE WHEN status='pending' THEN 'declined' ELSE status END WHERE enquiry=?",(anonymous,enquiry))
+            for table in ('sale_messages','sale_review_reports','sale_review_ready'):
+                if table in existing:c.execute(f'DELETE FROM {table} WHERE enquiry=?',(enquiry,))
+            if 'sale_review_content' in existing:
+                c.execute("UPDATE sale_review_content SET body='' WHERE enquiry=?",(enquiry,))
+        if 'sale_alerts' in existing and enquiries:
+            c.executemany('DELETE FROM sale_alerts WHERE thread=?',((enquiry,) for enquiry in enquiries))
+    delete_age_data(c,kid)
     if 'reader_activity' in existing:
         c.execute('DELETE FROM reader_activity WHERE sid IN (SELECT sid FROM reader_sessions WHERE kid=?)',(kid,))
     for table in ('reader_controls','reader_profiles','reader_sessions','reader_mfa_resets',

@@ -1,7 +1,0 @@
-{% extends "feature_page.html" %}{% block content %}
-<nav><a href="?state=pending">Pending review</a> · <a href="?state=approved">Approved links</a></nav>
-<p>Confirm that the provider shows the expected recipient, item and amount. Ask the seller for the provider’s merchant reference if you cannot match them. Decline an unclear destination. Never enter payment details during review.</p>
-{% for seller,pid,kind,item,title,url,version in rows %}<article class="card" data-reviewed-payments><h2>{{ title }}</h2><p>{{ kind }} · Seller {{ seller }} · Portfolio {{ pid }} · Item {{ item }}</p><p><a href="{{ url_for('offer_payment',pid=pid,kind=kind,item=item) }}">View public payment box</a></p><p><code style="overflow-wrap:anywhere">{{ url }}</code></p>
-<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="version" value="{{ version }}">
-{% if state=='pending' %}<label><input type="checkbox" name="checked" value="1" required> I checked the recipient and offer on the provider.</label><button name="decision" value="approve" class="btn btn-primary">Approve</button> <button formnovalidate name="decision" value="decline" class="btn btn-surface">Decline</button>{% else %}<button name="decision" value="revoke" class="btn btn-danger">Revoke</button>{% endif %}</form></article>{% else %}<p>No {{ state }} payment links.</p>{% endfor %}
-{% if page %}<a href="?state={{ state }}&amp;page={{ page-1 }}">Previous</a>{% endif %} {% if more %}<a href="?state={{ state }}&amp;page={{ page+1 }}">Next</a>{% endif %}{% endblock %}

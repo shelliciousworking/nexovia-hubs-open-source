@@ -1,4 +1,4 @@
-﻿    (() => {
+    (() => {
         const STORAGE_KEY = 'portfolio_hub_v4';
         const privatePreview = document.body.dataset.privatePreview === '1';
         const accountSettingsPath = document.querySelector('#storage-attention a')?.getAttribute('href') || '/account-settings';
@@ -74,12 +74,9 @@
         const {openBugReports, openSupport} =
             window.PortfolioHelpdesk.create({api, esc, openModal, closeModal, setOnlineMenu, showToast, refreshTeamUnread});
 
-        const portfolioJobs=window.NexoviaJobs.create({
-            api,esc,openModal,showToast,uid,refreshNotifications:()=>refreshTeamUnread(true)
-        });
-        const actionAvailable=window.NexoviaJobs.allowed;
-        const {openVerification,openStoragePlans}=window.NexoviaWorkspaceTools.create({
-            api,esc,openModal,showToast,refreshStorage:()=>refreshStorageIndicators()
+        const actionAvailable=(portfolio,action)=>!portfolio.privateActions?.includes(action);
+        const {openVerification}=window.NexoviaWorkspaceTools.create({
+            api,esc,openModal,showToast
         });
         const publicScopes=['global','featured','individual','group','favourites'];
 
@@ -167,7 +164,7 @@
 
         function openNewCreation(starter){
             if(!owner&&!collaborator)return;
-            window.PortfolioCreation.open({api,ftcPilot,personalOnly:firstMember||pilotMember,reportNumber:number=>openSupport(false,{subject:'FTC #'+number+' team claim review',body:'Please check FTC #'+number+'. Official team link and context: '}),canCreateExamples:owner||canCreateExamples,starter,openModal,workspaceIcon,esc,statuses:PORTFOLIO_STATUSES,saveCreation,focusFor:template=>focusOptions[templateFocus[template]]});
+            window.PortfolioCreation.open({api,personalOnly:firstMember||supervisedMember,reportNumber:number=>openSupport(false,{subject:'FTC #'+number+' team claim review',body:'Please check FTC #'+number+'. Official team link and context: '}),canCreateExamples:owner||canCreateExamples,starter,openModal,workspaceIcon,esc,statuses:PORTFOLIO_STATUSES,saveCreation,focusFor:template=>focusOptions[templateFocus[template]]});
         }
 
         async function saveCreation(template,fields,back,guide=false){
@@ -261,13 +258,12 @@
             m.artworks = Array.isArray(m.artworks) ? m.artworks : [];
             m.musicTracks = Array.isArray(m.musicTracks) ? m.musicTracks : [];
             m.courses = Array.isArray(m.courses) ? m.courses : [];
-            m.finance = Array.isArray(m.finance) ? m.finance : [];
             m.resources = Array.isArray(m.resources) ? m.resources : [];
-            m.financePrivate = m.financePrivate !== false;
             m.resourcesPrivate = m.resourcesPrivate !== false;
             m.memberPortfolioIds = Array.isArray(m.memberPortfolioIds) ? m.memberPortfolioIds : [];
 
-            const requiredOrder = ['about', 'projects', 'artworks', 'music', 'certs', 'jobs', 'goals', 'upcoming', 'todos', 'interests', 'archive', 'finance', 'resources', 'community', 'courses'];
+            const requiredOrder = ['about', 'projects', 'artworks', 'music', 'certs', 'goals', 'upcoming', 'todos', 'interests', 'archive', 'resources', 'community', 'courses'];
+            m.sectionOrder=Array.isArray(m.sectionOrder)?m.sectionOrder.filter(key=>!['jobs','finance','commissions'].includes(key)):[];
             m.hiddenSections=Array.isArray(m.hiddenSections)?m.hiddenSections.filter(key=>key!=='about'):[];
             m.customSections=Array.isArray(m.customSections)?m.customSections:[];
             requiredOrder.push(...m.customSections.map(s=>s.id));
@@ -287,16 +283,16 @@
         let favouriteIds=new Set(),favouriteBusy=false; let hubFilter = 'global'; let discoveryData=[],ownedIds=[],visibilityModes={},publicViewing=false;
         let discoverySignature='',discoveryBusy=false,creationDates={};
         let preferredFocus=[],focusOptions={},templateFocus={},interestTemplates={},reportCategories={};
-        let ftcTeams=[],ftcTargets=[],ftcFirst=true,firstPrograms=[],firstBadges=[],firstMember=false,ftcPilot=false,pilotMember=false;
+        let ftcTeams=[],ftcTargets=[],ftcFirst=true,firstPrograms=[],firstBadges=[],firstMember=false,supervisedSharing=false,supervisedMember=false,supervisedGroups=[];
         async function refreshDiscovery(){if(discoveryBusy)return;discoveryBusy=true;try{
             const workspace=owner||collaborator;
             const [d,v]=await Promise.all([
                 api(workspace?'/api/workspace-discovery':'/api/discovery'),
                 workspace?api('/api/visibility'):{owned:[],modes:{}}
             ]);
-            ftcPilot=!!d.pilot;pilotMember=!!d.pilotMember;
-            const pilotLink=document.getElementById('pilot-link');
-            if(pilotLink)pilotLink.hidden=!(ftcPilot&&(owner||pilotMember));
+            supervisedSharing=!!d.supervisedSharing;supervisedMember=!!d.supervisedMember;supervisedGroups=d.supervisedGroups||[];
+            const supervisedLink=document.getElementById('supervised-sharing-link');
+            if(supervisedLink)supervisedLink.hidden=!(supervisedSharing&&(owner||supervisedMember));
             firstPrograms=d.firstPrograms||[];firstBadges=d.firstBadges||[];firstMember=!!d.firstMember;
             ftcTeams=d.ftcTeams||[];ftcTargets=d.ftcTargets||[];
             const f={ids:d.favourites||[]};
@@ -500,7 +496,7 @@
             const next=pendingPublic;pendingPublic=null;const cards=document.getElementById('hub-cards');const x=cards?.scrollLeft||0,y=window.scrollY;
             refreshDiscovery().catch(()=>{});hubData=next;hubData.portfolios=(hubData.portfolios||[]).map(normalizePortfolio);appData=hubData.portfolios.find(p=>p.id===appData?.id)||hubData.portfolios[0]||createDefaultPortfolio('blank');renderHub();if(cards)cards.scrollLeft=x;window.scrollTo(0,y);
         }
-        async function syncCollaborator(){if(collabBusy||creationBusy||pendingSaves||dirty)return;const generation=saveGeneration;collabBusy=true;try{const r=await fetch('/api/state?revision='+encodeURIComponent(draftRevision)+(currentView==='editor'&&appData?.kind==='group'?'&metadata=1':''),{cache:'no-store'});if(r.status===403){status('Session ended — sign in again');return;}if(!r.ok)return;const d=await r.json();if(generation!==saveGeneration||creationBusy||pendingSaves||dirty)return;if(!d.collaborator){status('Session ended');return;}document.getElementById('platform-inbox').classList.toggle('hidden',!d.manager);if(d.roles){portfolioRoles=d.roles;if(currentView==='editor'&&!isVisitorMode&&portfolioRoles[appData.id]!=='Admin'){isVisitorMode=true;isLockedExport=true;renderAll();}}document.getElementById('finance-workspace')?.classList.toggle('hidden',!d.finance);managerRole=!!d.manager;canCreateExamples=!!d.can_create_examples;verifiedCreator=!!d.verified_creator;document.getElementById('management-dashboard').classList.toggle('hidden',!managerRole);document.body.classList.toggle('management-manager',managerRole);if(currentView==='hub'&&!dirty)status(collaboratorName+' • '+(managerRole?'Website Manager':verifiedCreator?'Verified Creator':'Creator'));if(d.editable)editableProjects=d.editable;if(d.data&&d.revision!==draftRevision&&!dirty&&!scopedSaveBusy&&currentView==='hub'&&!portfolioTransitionRunning&&document.getElementById('modal-overlay').classList.contains('hidden')&&!document.activeElement?.matches('input,textarea,select')){hubData=d.data;hubData.portfolios=hubData.portfolios.map(normalizeDraftPortfolio);appData=hubData.portfolios.find(p=>p.id===appData?.id)||hubData.portfolios[0]||createDefaultPortfolio('blank');draftRevision=d.revision;portfolioRevisions=d.portfolio_revisions||{};collaboratorProjects=d.projects;renderHub();}else if(d.revision!==draftRevision)status('Remote changes available — return to hub or reload');}catch(e){status('Connection interrupted');}finally{collabBusy=false;}}
+        async function syncCollaborator(){if(collabBusy||creationBusy||pendingSaves||dirty)return;const generation=saveGeneration;collabBusy=true;try{const r=await fetch('/api/state?revision='+encodeURIComponent(draftRevision)+(currentView==='editor'&&appData?.kind==='group'?'&metadata=1':''),{cache:'no-store'});if(r.status===403){status('Session ended — sign in again');return;}if(!r.ok)return;const d=await r.json();if(generation!==saveGeneration||creationBusy||pendingSaves||dirty)return;if(!d.collaborator){status('Session ended');return;}document.getElementById('platform-inbox').classList.toggle('hidden',!d.manager);if(d.roles){portfolioRoles=d.roles;if(currentView==='editor'&&!isVisitorMode&&portfolioRoles[appData.id]!=='Admin'){isVisitorMode=true;isLockedExport=true;renderAll();}}managerRole=!!d.manager;canCreateExamples=!!d.can_create_examples;verifiedCreator=!!d.verified_creator;document.getElementById('management-dashboard').classList.toggle('hidden',!managerRole);document.body.classList.toggle('management-manager',managerRole);if(currentView==='hub'&&!dirty)status(collaboratorName+' • '+(managerRole?'Website Manager':verifiedCreator?'Verified Creator':'Creator'));if(d.editable)editableProjects=d.editable;if(d.data&&d.revision!==draftRevision&&!dirty&&!scopedSaveBusy&&currentView==='hub'&&!portfolioTransitionRunning&&document.getElementById('modal-overlay').classList.contains('hidden')&&!document.activeElement?.matches('input,textarea,select')){hubData=d.data;hubData.portfolios=hubData.portfolios.map(normalizeDraftPortfolio);appData=hubData.portfolios.find(p=>p.id===appData?.id)||hubData.portfolios[0]||createDefaultPortfolio('blank');draftRevision=d.revision;portfolioRevisions=d.portfolio_revisions||{};collaboratorProjects=d.projects;renderHub();}else if(d.revision!==draftRevision)status('Remote changes available — return to hub or reload');}catch(e){status('Connection interrupted');}finally{collabBusy=false;}}
         function requestProjectLock(portfolio,project,action,lease) {
             if(!action) return api('/api/project-edit-lock?'+new URLSearchParams({portfolio,project}));
             return api('/api/project-edit-lock',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -862,216 +858,6 @@ const b=openModal({title:'Email & notifications',bodyHTML:`<p>${d.configured?'Ma
                 });
             }catch(error){showToast(error.message);}
         }
-        // A report may move to the dashboard's back stack. Pause polling while detached.
-        class HostingEstimate extends HTMLElement {
-            connectedCallback(){
-                this.refresh();
-            }
-            disconnectedCallback(){
-                clearTimeout(this.timer);
-                this.controller?.abort();
-            }
-            async refresh(){
-                clearTimeout(this.timer);
-                if(!this.isConnected)return;
-                if(document.hidden||!this.getClientRects().length){
-                    this.timer=setTimeout(()=>this.refresh(),5000);
-                    return;
-                }
-                const controller=this.controller=new AbortController();
-                const timeout=setTimeout(()=>controller.abort(),12000);
-                const status=this.querySelector('[data-live-status]');
-                const content=this.querySelector('[data-live-summary]');
-                try{
-                    const item=await api('/api/owner-costs?live=1',{signal:controller.signal});
-                    if(!this.isConnected||this.controller!==controller)return;
-                    this.latest=null;
-                    if(this.dataset.period&&this.dataset.period!==item.period){
-                        content.replaceChildren();
-                        status.textContent='Select the current month for live usage.';
-                        return;
-                    }
-                    this.latest=item;
-                    const usd=(v,digits=2)=>'$'+Number(v).toFixed(digits);
-                    const row=(label,value)=>`<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px"><span>${label}</span><strong>${value}</strong></div>`;
-                    const ref=item.reference;
-                    const rows=[];
-                    if(item.load){
-                        const percent=v=>v==null?'&mdash;':v>0&&v<0.01?'&lt;0.01%':v.toLocaleString(undefined,{maximumFractionDigits:2})+'%';
-                        rows.push(row('Web load &middot; last 30s','CPU '+percent(item.load.cpu)+' &middot; RAM '+percent(item.load.ram)),
-                            '<small>Average of available samples against each replica limit. A dash means no reading.</small>');
-                    }
-                    if(ref){
-                        rows.push(row('Current Railway bill',usd(ref.current_bill)),
-                            row('Railway bill forecast',usd(ref.projected_bill)),
-                            row('Metered usage',usd(ref.usage)),
-                            row('Railway usage forecast',usd(ref.projected_usage)),
-                            ...(ref.plan==='hobby' ? [
-                                row('Hobby forecast before credits',usd(ref.hobby_estimate)),
-                                ...(ref.credits_applied==null?[]:[row('Credits applied to bill',usd(ref.credits_applied))]),
-                                ...(ref.credit_balance==null?[]:[row('Remaining credit balance',usd(ref.credit_balance))]),
-                                '<small>Hobby includes the first $5 of monthly usage. The bill above already reflects applied credits. Taxes may apply.</small>'
-                            ] : []),
-                            `<p>Workspace snapshot · ${esc(ref.captured.slice(0,16).replace('T',' '))} UTC. Billing cycle ${esc(ref.start.slice(0,10))} to ${esc(ref.end.slice(0,10))}. Check Railway for newer figures.</p>`);
-                    }
-                    if(ref?.storage){
-                        const s=ref.storage;
-                        const size=n=>n>=1e9?(n/1e9).toFixed(3)+' GB':(n/1e6).toFixed(2)+' MB';
-                        rows.push('<h4>Storage at this snapshot</h4>',
-                            row('Media bucket',size(s.media)),row('Database recovery bucket',size(s.recovery)),
-                            row('Combined bucket space left',size(s.bucket_free)+' / '+size(s.bucket_limit)),
-                            row('Database disk left',size(Math.max(0,s.db_size-s.db_used))+' / '+size(s.db_size)),
-                            row('Website disk left',size(Math.max(0,s.web_size-s.web_used))+' / '+size(s.web_size)),
-                            '<small>Disks are separate. Bucket space is shared and billed by usage. This is capacity, not free credit or a user allowance.</small>');
-                    }
-                    if(item.ready){
-                        rows.push(row('Web compute · last '+item.seconds+'s',usd(item.recent,6)),
-                            row('Sampled web compute · '+esc(item.period),usd(item.sampled,6)),
-                            `<small>Recent average · ${item.cpu} vCPU · ${item.ram} GiB RAM</small>`,
-                            `<p>Local estimates cover ${item.coverage}% of this month so far. Only sampled CPU and memory count. Missing time is left out. These amounts are not extra charges.</p>`);
-                    }
-                    content.innerHTML=rows.join('');
-                    status.textContent=item.ready?'Local samples updated '+new Date(item.at*1000).toLocaleTimeString()+' · every 30s':'Waiting for fresh usage samples…';
-                }catch(error){
-                    if(this.controller!==controller)return;
-                    this.latest=null;
-                    content.replaceChildren();
-                    status.textContent='Estimate unavailable. Retrying shortly.';
-                }finally{
-                    clearTimeout(timeout);
-                    if(this.isConnected&&this.controller===controller)this.timer=setTimeout(()=>this.refresh(),30000);
-                }
-            }
-        }
-        customElements.define('hosting-estimate',HostingEstimate);
-async function openOwnerCosts(selectedMonth){
-            try{
-                const data=await api('/api/owner-costs'+(selectedMonth?'?period='+encodeURIComponent(selectedMonth):''));
-                const money=cents=>new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'}).format(cents/100);
-                const current=data.items?.find(row=>row.period===data.month);
-                const euro=cents=>new Intl.NumberFormat(undefined,{style:'currency',currency:'EUR'}).format(cents/100);
-                const railway=data.railway;
-                const actual=value=>{
-                    if(value==null)return 'Unavailable';
-                    const usd=Number(value);
-                    const rate=Number(railway?.fx?.usd_per_eur);
-                    return money(usd*100)+(rate>0?' · '+euro(usd/rate*100):'');
-                };
-                const costRows=railway?.services?.map(service=>`<tr><th scope="row">${esc(service.name)}</th>
-                    <td>${actual(service.cpuDollars)}</td><td>${actual(service.memoryDollars)}</td><td>${actual(service.egressDollars)}</td>
-                    <td>${actual(service.volumeDollars)}</td><td>${actual(service.backupDollars)}</td><td>${actual(service.totalDollars)}</td></tr>`).join('')||'';
-                const railwayReport=railway?`<p>Billing period ${esc(railway.start.slice(0,10))} to ${esc(railway.end.slice(0,10))}.
-                    Service snapshot ${esc(railway.captured.slice(0,16).replace('T',' '))} UTC.</p>
-                    <p><strong>${actual(railway.usage)}</strong> in measured project service usage.
-                    ${railway.current_bill==null?'':`Workspace bill ${actual(railway.current_bill)} as of ${esc((railway.bill_captured||railway.captured).slice(0,10))}. Projected workspace bill ${actual(railway.projected_bill)}.`} ${railway.hard_limit==null?'':`Railway usage hard limit ${actual(railway.hard_limit)} as of that snapshot.`}</p>
-                    ${railway.fx?`<small>EUR equivalents use the ECB reference rate dated ${esc(railway.fx.day)}.</small>`:''}
-                    <div class="table-wrap" role="region" aria-label="Railway service costs" tabindex="0" style="overflow:auto">
-                    <table><thead><tr><th>Service</th><th>CPU</th><th>RAM</th><th>Transfer</th><th>Volumes</th><th>Backups</th><th>Usage total</th></tr></thead><tbody>${costRows}</tbody></table></div>
-                    <p>Service figures use Railway’s metered usage at its published rates.</p>`:'<p>No Railway usage snapshot has been imported.</p>';
-                const livePanel=`<hosting-estimate class="card" style="display:block;margin-block:12px" data-period="${esc(data.report?.period||'')}">
-                    <h3>Hosting usage · USD</h3>
-                    <small data-live-status>Reading recent activity…</small>
-                    <div data-live-summary></div>
-                    <small>Live samples never change recorded bills or balances.</small>
-                </hosting-estimate>`;
-                if(data.read_only){openModal({title:'Hosting costs',bodyHTML:livePanel+railwayReport});return;}
-                const report=data.report;
-                const allocation=data.allocation;
-                const gb=n=>(n/1e9).toLocaleString(undefined,{maximumFractionDigits:4})+' GB';
-                const allocationPanel=allocation?`<section class="card"><h3>Media allocations</h3>
-                    <p><strong>${gb(allocation.paused?0:allocation.headroom)}</strong> available to assign under site rules.</p>
-                    <p>${gb(allocation.reserved)} reserved of ${gb(allocation.limit)} allowed. ${allocation.paused?'New uploads are paused.':''}</p>
-                    <small>Current when opened. Reservations can include unused space. Check the bucket snapshot separately.</small></section>`:'';
-                const reportRows=[
-                    ['Recorded payments',report.gross],['Estimated processing fees (3.5%)',-report.fees],
-                    ['Confirmed refunds',-report.refunds],['Manual income adjustments',report.revenue_adjustment],
-                    ['Net recorded revenue',report.net_revenue],['Railway billing',report.railway],
-                    ['Manual expenses',report.cost_adjustment],['Total recorded expenses',report.costs],
-                    ['Recorded balance',report.balance],['Planned malware scanning',report.planned_scanning],
-                    ['Balance including planned scanning',report.forecast_balance]
-                ];
-                const reportTable=reportRows.map(([label,value])=>
-                    `<tr><th scope="row">${label}</th><td>${value==null?'Railway bill or exchange rate needed':euro(value)}</td></tr>`).join('');
-                const body=openModal({title:'Hosting costs',bodyHTML:`<h3>Monthly cost report</h3>
-                    <label>Report month<input class="input" type="month" data-report-month value="${esc(report.period)}"></label>
-                    ${livePanel}
-                    ${report.period===data.month?allocationPanel:''}
-                    <table><tbody>${reportTable}</tbody></table>
-                    <button class="btn btn-surface" type="button" data-export-spending>Download monthly report</button>
-                    <p>Processing fees are an estimate. Use a manual adjustment for extra refund fees or differences on your statement. Undated legacy refunds total ${euro(report.undated_refunds)} and stay outside the monthly calculations.</p>
-                    <form data-spend>
-                    <label>Adjustment type<select class="input" name="category"><option value="cost">Expense</option><option value="revenue">Income</option><option value="malware">Planned malware scanning</option></select></label>
-                    <label>Amount (EUR)<input class="input" type="number" step="0.01" min="-100000" max="100000" required name="amount"></label>
-                    <p>Enter a positive amount to add to the total or a negative amount to subtract. Planned scanning appears in the forecast until you record an actual expense.</p>
-                    <button class="btn btn-primary" type="submit">Add adjustment</button></form>
-                    <h3>Railway billing</h3>${railwayReport}
-                    <details><summary>Refresh service snapshot</summary>
-                    <p>Paste the JSON from <code>railway usage projects --project &lt;project&gt; --json</code>.</p>
-                    <label>Railway usage JSON<textarea class="input" data-railway-usage maxlength="256000"></textarea></label>
-                    <button class="btn btn-surface" type="button" data-import-railway>Import usage</button></details>
-                    <h3>Manual monthly outlook</h3><p><strong>${euro(data.net_plan_mrr)}</strong> in active plans after estimated 3.5% processing · ${data.active_subscribers} paying accounts</p><p><strong>${data.estimate===null?'No estimate entered':euro(data.estimate)}</strong> estimated monthly hosting · <strong>${data.estimate===null?'No comparison yet':euro(Math.abs(data.net_plan_mrr-data.estimate))+' '+(data.net_plan_mrr>=data.estimate?'above':'below')+' estimated costs'}</strong></p><p>Active plan revenue is an estimate based on listed prices.</p><label>Estimated monthly hosting cost (EUR)<input class="input" type="number" step="0.01" min="0" max="100000" data-hosting-estimate value="${data.estimate===null?'':(data.estimate/100).toFixed(2)}"></label><button class="btn btn-surface" data-estimate-save>Save estimate</button><h3>Railway usage snapshots</h3><p>Record older billing totals here if needed.</p><p><strong>${current?money(current.cents):'No entry'} this month</strong> · ${money(data.total)} recorded total</p><p><a href="https://railway.com/dashboard" target="_blank" rel="noopener">Open Railway dashboard</a></p><label>Billing month<input class="input" type="month" data-cost-period value="${esc(data.month)}"></label><label>Usage to date (USD)<input class="input" type="number" step="0.01" min="0" max="100000" data-cost-value value="${current?(current.cents/100).toFixed(2):''}"></label><button class="btn btn-primary" data-cost-save>Record monthly amount</button><div class="hosting-cost-list">${data.items.map(row=>`<p><time>${esc(row.period)}</time> <strong>${money(row.cents)}</strong></p>`).join('')}</div>`});
-                body.querySelector('[data-report-month]').onchange=event=>{
-                    if(event.target.value)openOwnerCosts(event.target.value);
-                };
-                body.querySelector('[data-export-spending]').onclick=()=>{
-                    const lines=['Month,Item,Amount (EUR),Local estimate (USD),Railway snapshot (USD)',...reportRows.map(([label,value])=>
-                        `${report.period},${label},${value==null?'':(value/100).toFixed(2)},,`)];
-                    const live=body.querySelector('hosting-estimate')?.latest;
-                    if(live?.period===report.period){
-                        if(live.ready)lines.push(`${report.period},Sampled web compute through ${new Date(live.at*1000).toISOString()},,${live.sampled},`);
-                        const ref=live.reference;
-                        if(ref)for(const [key,label] of [['usage','Metered usage'],['projected_usage','Usage forecast'],['current_bill','Current bill'],['projected_bill','Bill forecast']]){
-                            lines.push(`${ref.start.slice(0,10)} to ${ref.end.slice(0,10)},Railway ${label} as of ${ref.captured},,,${ref[key]}`);
-                        }
-                    }
-                    const url=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/csv;charset=utf-8'}));
-                    const download=document.createElement('a');
-                    download.href=url;
-                    download.download=`nexovia-monthly-report-${report.period}.csv`;
-                    download.click();
-                    setTimeout(()=>URL.revokeObjectURL(url),1000);
-                };
-                body.querySelector('[data-spend]').onsubmit=async event=>{
-                    event.preventDefault();
-                    const form=event.currentTarget,fields=new FormData(form),button=form.querySelector('button');
-                    button.disabled=true;
-                    try{
-                        await api('/api/owner-costs',{method:'POST',headers:{'Content-Type':'application/json'},
-                            body:JSON.stringify({action:'spend-adjustment',period:report.period,category:fields.get('category'),cents:Math.round(Number(fields.get('amount'))*100)})});
-                        await openOwnerCosts(report.period);
-                    }catch(error){showToast(error.message);button.disabled=false;}
-                };
-                body.querySelector('[data-import-railway]').onclick=async event=>{
-                    const button=event.currentTarget;
-                    const usage=body.querySelector('[data-railway-usage]').value.trim();
-                    if(!usage)return;
-                    button.disabled=true;
-                    try{
-                        await api('/api/owner-costs',{method:'POST',headers:{'Content-Type':'application/json'},
-                            body:JSON.stringify({action:'import-railway',usage})});
-                        await openOwnerCosts();
-                    }catch(error){showToast(error.message);button.disabled=false;}
-                };
-                const estimate=body.querySelector('[data-hosting-estimate]');
-                const estimateButton=body.querySelector('[data-estimate-save]');
-                estimateButton.onclick=async()=>{
-                    if(!estimate.value||!estimate.reportValidity())return;
-                    estimateButton.disabled=true;
-                    try{await api('/api/owner-costs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'estimate',cents:Math.round(Number(estimate.value)*100)})});await openOwnerCosts();}
-                    catch(error){showToast(error.message);estimateButton.disabled=false;}
-                };
-                const amount=body.querySelector('[data-cost-value]');
-                const period=body.querySelector('[data-cost-period]');
-                const save=body.querySelector('[data-cost-save]');
-                period.onchange=()=>{const row=data.items.find(item=>item.period===period.value);amount.value=row?(row.cents/100).toFixed(2):'';};
-                save.onclick=async()=>{
-                    if(!period.value||!amount.value||!amount.reportValidity())return;
-                    save.disabled=true;
-                    try{await api('/api/owner-costs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({period:period.value,cents:Math.round(Number(amount.value)*100)})});await openOwnerCosts();}
-                    catch(error){showToast(error.message);save.disabled=false;}
-                };
-            }catch(error){showToast(error.message);}
-        }
 document.getElementById('hub-moderation-open').onclick=()=>openManagementDashboard('Overview',owner?'':'moderation-queues',true);
         function matchesModerationSearch(query,text){
             return Number.isFinite(window.PortfolioUI.searchRank(query,text));
@@ -1093,7 +879,7 @@ async function openManagementDashboard(tab='Overview',returnPanel='',home=false,
                 provider-security:'shield','server-monitor-button':'server-pulse',
                 'online-sync':'maintenance','account-moderation':'shield','creator-verification':'shield',
                 'platform-inbox':'shield','moderation-portfolios':'file','access-manage':'key','reader-manage':'users',
-                'planned-deletions':'clock','paid-storage':'storage','owner-activity':'clock','authentication-activity':'shield',
+                'planned-deletions':'clock','owner-activity':'clock','authentication-activity':'shield',
                 'audit-log':'file','owner-email':'bell','testing-centre':'bug','owner-maintenance':'server',
                 'account-quotas':'storage','online-backup':'download'
             };
@@ -1101,32 +887,29 @@ async function openManagementDashboard(tab='Overview',returnPanel='',home=false,
             const managementLabel=(label,icon)=>'<span class="management-action-label">'+actionIcon(icon)
                 +'<span class="management-action-text">'+esc(label)+'</span></span>';
             const groups={
-                Overview:d.school_only?[['school-approval','School applications','school'],['owner-costs','Hosting costs','stats']]:d.owner?[['creator-applications','Creator account applications','person'],['illegal-content-reports','Illegal content reports','shield'],['school-approval','School applications','school'],]:d.hosting_usage?[['owner-costs','Hosting costs','stats']]:[],
-                Accounts:d.school_only?[['access-manage','Access keys & invitations']]:[['feature-requests','Feature requests','chat'],['public-website-reviews','Public website reviews','star'],['website-reviews','Private website feedback','chat'],['bug-reports','Bug reports','bug'],
+                Overview:d.school_only?[['school-approval','School applications','school']]:d.owner?[['creator-applications','Creator account applications','person'],['illegal-content-reports','Illegal content reports','shield'],['school-approval','School applications','school']]:[],
+                Accounts:d.school_only?[['access-manage','Access keys & invitations']]:[['feature-requests','Feature requests','chat'],['website-reviews','Private instance feedback','chat'],['bug-reports','Bug reports','bug'],
                     ['message-reports','Reported messages','chat'],['showcase-reviews','Showcase requests','star'],
-                    ['customer-review-reports','Customer review reports','star'],['ftc-awards','FIRST award reviews','file'],
+                    ['ftc-awards','FIRST award reviews','file'],
                     ...(d.owner?[['support-queue','Open support requests','chat'],['ban-appeals','Account appeals','shield']]:[]),
                     ['account-moderation','Account moderation'],['profile-safeguards','Profile safeguards','shield'],['moderation-account-history','Search report history','search'],['creator-requests','Creator verification requests','shield'],...(d.school_approval&&!d.owner?[['school-approval','School applications','school']]:[]),['platform-inbox','Moderation cases & reports'],
                     ['moderation-portfolios','Review portfolios'],['team-limit-requests','Team limit requests','users'],['creator-verification','Creator verification'],['professional-reviews','Professional verification','shield'],
                     ...(!d.owner&&d.security_review?[['access-manage','Access keys & invitations']]:[]),...(d.owner?[['age-safety-review','Age and parental controls','shield'],['access-manage','Access keys & invitations'],...(privatePreview?[]:[['reader-manage','Browsing accounts','users']]),
                                  ['planned-deletions','Planned deletions']]:[])],
                 Activity:[['owner-activity','Owner activity log'],['authentication-activity','Authentication activity'],['audit-log','Security and account audit log']],
-                Storage:[['storage-capacity','Storage allocation','storage'],['owner-costs','Hosting costs','stats'],['manage-schools','Manage schools','school'],['account-quotas','Account quota overrides'],
+                Storage:[['storage-capacity','Storage allocation','storage'],['manage-schools','Manage schools','school'],['account-quotas','Account quota overrides'],
                          ['online-backup','Database backup']],
                 Server:[['owner-maintenance','Server management'],['server-monitor-button','Server diagnostics'],['online-sync','Synchronization settings']],
                 Settings:[['provider-security','External provider security'],['testing-centre','Testing centre'],['security-overview','Download security overview','shield'],['owner-email','Email & notifications']]
             };
             const queueGroups=[
-                ['Support & feedback','chat',['support-queue','feature-requests','bug-reports','website-reviews','public-website-reviews']],
-                ['Safety & reports','flag',['platform-inbox','illegal-content-reports','account-moderation','message-reports','customer-review-reports','ban-appeals','authentication-activity']],
+                ['Support & feedback','chat',['support-queue','feature-requests','bug-reports','website-reviews']],
+                ['Safety & reports','flag',['platform-inbox','illegal-content-reports','account-moderation','message-reports','ban-appeals','authentication-activity']],
                 ['Applications & verification','shield',['creator-applications','school-approval','creator-requests','professional-reviews','team-limit-requests','ftc-awards']],
-                ['Publishing & sales','file',['publication-language','showcase-reviews','offer-reviews','payment-reviews','external-sales','product-photos']]
+                ['Publishing & content','file',['publication-language','showcase-reviews']]
             ];
             const queueActions=Object.fromEntries(Object.values(groups).flat().map(action=>[action[0],action]));
-            if(!d.school_only){
-                queueActions['publication-language']=['publication-language','Publication language reviews','shield'];
-                queueActions['product-photos']=['product-photos','Product photo moderation','image'];
-            }
+            if(!d.school_only)queueActions['publication-language']=['publication-language','Publication language reviews','shield'];
             if(d.owner)groups.Accounts.push(['chat-word-filter','Chat word filter','shield']);
             const queueIds=new Set(queueGroups.flatMap(([, ,ids])=>ids));
             for(const section of tabs)groups[section]=groups[section].filter(([id])=>!queueIds.has(id)&&id!=='moderation-account-history'&&id!=='security-overview');
@@ -1171,7 +954,7 @@ async function openManagementDashboard(tab='Overview',returnPanel='',home=false,
                 });
             };
             b.querySelectorAll('[data-jump]').forEach(button=>button.onclick=()=>selectSection(button.dataset.jump));
-            const queueRoutes={"profile-safeguards": "/management/profile-safeguards", "offer-reviews": "/management/offer-reviews", "moderation-account-history": "/management/account-history", "external-sales": "/management/sales-counts", "creator-requests": "/management/creator-verification", "public-website-reviews": "/management/website-reviews", "showcase-reviews": "/showcase", "customer-review-reports": "/sales/review-queue", "ftc-awards": "/management/ftc-awards", "school-approval": "/schools/provision", "payment-reviews": "/management/payment-links", "professional-reviews": "/management/professions", "paid-storage": accountSettingsPath, "publication-language": "/management/publication-language", "product-photos": "/sales/photo-queue", "security-review": "/management/security", "security-overview": "/management/security-overview"};
+            const queueRoutes={"profile-safeguards": "/management/profile-safeguards", "moderation-account-history": "/management/account-history", "creator-requests": "/management/creator-verification", "showcase-reviews": "/showcase", "ftc-awards": "/management/ftc-awards", "school-approval": "/schools/provision", "professional-reviews": "/management/professions", "publication-language": "/management/publication-language", "security-review": "/management/security", "security-overview": "/management/security-overview"};
             const runAction=(id,panel)=>{
                 if(preview){
                     const label=queueActions[id]?.[1]||panel.previousElementSibling.querySelector('.management-action-text').textContent;
@@ -1199,7 +982,6 @@ async function openManagementDashboard(tab='Overview',returnPanel='',home=false,
                 else if(id==='age-safety-review')location.assign('/age-safety');
                 else if(id==='reader-manage')openBrowsingPanel(panel);
                 else if(id==='creator-verification')openVerification();
-                else if(id==='owner-costs')openOwnerCosts();
                 else if(id==='provider-security')openProviderSecurity();
                 else if(id==='online-sync')openSyncSettings();
                 else document.getElementById(id)?.click();
@@ -1208,7 +990,7 @@ async function openManagementDashboard(tab='Overview',returnPanel='',home=false,
                 const body=renderInlineModal({title:'Requests & reports',bodyHTML:
                     '<label>Find a request or report type<input class="input" type="search" data-queue-filter placeholder="Search request or report types"></label>'
                     +'<details class="card"><summary>Privacy request guidance</summary>'
-                    +'<ul><li>Direct eligible individual creators to Download my data in Account &amp; security. Route requests for extra records, school or business data, or sign-in help to the privacy form.</li>'
+                    +'<ul><li>Direct eligible individual creators to Download my data in Account &amp; security. Route requests for extra records, school records, or sign-in help to the privacy form.</li>'
                     +'<li>Keep identity checks in the authorised review. Never ask for a password, authenticator code, email download code or a copy of the ZIP.</li>'
                     +'<li>For a suspected harmful file, record the page link and approximate time. Escalate it for review. Do not download the file, request an attachment or promise that it was scanned.</li>'
                     +'<li>Escalate school closure requests. Verify the authorised representative through the registered school email and a call to an independently verified school number before proceeding.</li>'
@@ -1646,7 +1428,7 @@ async function openManagementDashboard(tab='Overview',returnPanel='',home=false,
             const drawer=document.getElementById('online-drawer');
             const drawerIcons={
                 'drawer-edit':'edit','personal-workspace':'person','manage-external-apps':'attach',
-                'online-requests':'case','owner-verify':'shield','draft-recovery':'download','management-dashboard':'grid',
+                'owner-verify':'shield','draft-recovery':'download','management-dashboard':'grid',
                 'platform-inbox':'shield','moderation-portfolios':'eyeoff','access-manage':'key','planned-deletions':'trash',
                 'online-storage':'storage','team-notifications':'inbox','account-quotas':'storage','team-limits':'users',
                 'creator-insights':'chart','security-policy':'server','drawer-friend-add':'users',
@@ -1654,7 +1436,7 @@ async function openManagementDashboard(tab='Overview',returnPanel='',home=false,
                 'online-logout':'logout','public-update-log':'file','public-support':'chat',
                 'btn-hub-theme':'sun','drawer-policy-overview':'file','age-safety-link':'shield','showcase-link':'star','server-monitor-button':'server-pulse'
             };
-            const ignoreDuplicates=id=>['team-notifications','online-requests'].includes(id);
+            const ignoreDuplicates=id=>id==='team-notifications';
             const returnToHub=async(action)=>{
                 const previous=quickReturn;quickReturn=null;
                 closeModal();
@@ -1713,7 +1495,7 @@ async function openManagementDashboard(tab='Overview',returnPanel='',home=false,
                 ['Recycle bin','trash',openRecycle]
             ].map(([label,icon,run])=>({label,icon,run}));
             const support=inboxSections().find(section=>section.label==='Help & reporting');
-            const review=owner||managerRole?[{label:'Requests & reports',aliases:'moderation reviews sales ratings product reports',icon:'inbox',run:()=>openManagementDashboard('Overview','moderation-queues')}]:[];
+            const review=owner||managerRole?[{label:'Requests & reports',aliases:'moderation reviews content abuse reports',icon:'inbox',run:()=>openManagementDashboard('Overview','moderation-queues')}]:[];
             const management=owner?[
                 ['Account moderation','users',openAccountReports],
                 ['Authentication activity','shield',openAuthenticationActivity],
@@ -1852,13 +1634,13 @@ async function openManagementDashboard(tab='Overview',returnPanel='',home=false,
         }
 
         const mentorWarning='Team mentors only. This one-hour link is for the named verified adult. They can view and edit assigned projects. Sharing it with a minor or using it to bypass permissions breaks our rules and can lead to suspension.';
-        const pilotHelp='<div class="card"><strong>Supervised FTC pilot</strong><p>Only existing accounts can join, after the coach approves. Use team chat for robot work. Your coach can read group messages. Keep personal information private.</p><a class="btn btn-surface" href="/ftc-pilot">Supervision &amp; approvals</a></div>';
+        const supervisedHelp='<div class="card"><strong>Adult-supervised group</strong><p>Only existing accounts can join, after the adult moderator approves. The moderator can read recent group messages. Keep personal information private.</p><a class="btn btn-surface" href="/supervised-sharing">Settings &amp; approvals</a></div>';
         const teamHelp='<details class="creation-extras"><summary>Team management guide</summary><p>Invite a known account or give a new teammate a private activation key. Choose Edit assigned projects to control what a member can edit. Make Team Admin gives full team management rights.</p><p>Use Team position for a job like Driver or Programmer. This changes neither the username nor permissions.</p></details>';
         async function openTeamInvitations(pid='',mentorId=''){try{const d=await api('/api/team-invitations'+(pid?'?portfolio='+encodeURIComponent(pid):''));const access=pid?await api('/api/portfolio-access?portfolio='+encodeURIComponent(pid)):null;if(mentorId){
                 d.items=d.items.filter(i=>i.id===mentorId&&i.incoming&&i.role==='Mentor');
                 if(!d.items.length)return showToast('This invitation is unavailable. Check your account or ask the team for a new link.');
             }
-            const supervised=ftcPilot&&access?.program==='FTC';if(d.capacity)displayTeamCapacity(pid,d.capacity);const b=openModal({title:pid?'Team members & invitations':'Team invitations',wide:true,bodyHTML:`${access?`${supervised?pilotHelp:teamHelp}<p>${esc(teamCapacityText(d.capacity))}</p><button class="btn btn-surface btn-xs" type="button" id="request-team-capacity">Request more member slots</button><h3>Current members</h3>${access.members.map(m=>`<div class="card"><strong>${esc(m.name)}</strong> · ${esc(m.role)} · ${presenceHTML(m.presence)} ${esc(m.position||'')} ${access.manage?'<button type="button" class="btn btn-surface btn-xs" data-position="'+esc(m.id)+'">Team position</button>':''} ${access.manage&&['Member','Collaborator','Outside Collaborator','Mentor'].includes(m.role)?`<div><small>${m.projects.length} assigned projects</small> <button class="btn btn-surface btn-xs" data-assign-member="${esc(m.id)}">Edit assigned projects</button></div>`:''}${m.can_promote?`<button type="button" class="btn btn-surface btn-xs" data-promote-admin="${esc(m.id)}">Make Team Admin</button>`:""}${!m.creator?`<button class="btn btn-ghost" data-remove="${esc(m.id)}">Remove</button>`:''}</div>`).join('')}${supervised?'':`<h3>Activate a new account</h3>${access.program?'<p>New '+esc(access.program)+' collaborators join this team. They can share three personal portfolios globally with text and links, without file storage. Team verification adds member badges. Keep activation links private.</p>':''}<input class="input" id="team-key-label" placeholder="Account label"><select class="input" id="team-key-preset"><option value="collaborator">Collaborator</option><option value="readonly">Read-only</option></select><button class="btn btn-surface" id="team-key-create">Generate activation key</button><div id="team-key-result"></div>`}<h3>Invite a known account</h3><select class="select" id="invite-target"><option value="">Choose account</option>${d.contacts.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select><select class="select" id="invite-role"><option>Member</option>${supervised?'':`<option>Outside Collaborator</option>${access.program?'<option value="Mentor">Mentor · verified adult only</option>':''}<option value="Admin">Team Admin</option>`}</select><p>Assigned projects</p>${access.projects.map(x=>`<label><input type="checkbox" data-invite-project="${esc(x.id)}"> ${esc(x.title)}</label>`).join('')}<button class="btn btn-primary" id="invite-send">Send invitation</button>`:''}<h3>Pending invitations</h3>${d.items.filter(x=>!pid||x.portfolio===pid).map(x=>`<div class="card"><strong>${esc(x.title)}</strong><p>${esc(x.role)} · ${x.projects.length} assigned projects · ${esc(x.sender)}</p>${x.incoming?`<button class="btn btn-primary" data-invite-action="accept" data-id="${esc(x.id)}">Accept</button><button class="btn btn-surface" data-invite-action="decline" data-id="${esc(x.id)}">Decline</button>`:`<button class="btn btn-surface" data-invite-action="cancel" data-id="${esc(x.id)}">Cancel invitation</button>`}</div>`).join('')||'<p>No pending invitations.</p>'}<button class="btn btn-surface" id="invite-back">Back to chats</button>`});const send=async q=>{try{
+            const supervised=supervisedSharing&&supervisedGroups.includes(pid);if(d.capacity)displayTeamCapacity(pid,d.capacity);const b=openModal({title:pid?'Team members & invitations':'Team invitations',wide:true,bodyHTML:`${access?`${supervised?supervisedHelp:teamHelp}<p>${esc(teamCapacityText(d.capacity))}</p><button class="btn btn-surface btn-xs" type="button" id="request-team-capacity">Request more member slots</button><h3>Current members</h3>${access.members.map(m=>`<div class="card"><strong>${esc(m.name)}</strong> · ${esc(m.role)} · ${presenceHTML(m.presence)} ${esc(m.position||'')} ${access.manage?'<button type="button" class="btn btn-surface btn-xs" data-position="'+esc(m.id)+'">Team position</button>':''} ${access.manage&&['Member','Collaborator','Outside Collaborator','Mentor'].includes(m.role)?`<div><small>${m.projects.length} assigned projects</small> <button class="btn btn-surface btn-xs" data-assign-member="${esc(m.id)}">Edit assigned projects</button></div>`:''}${m.can_promote?`<button type="button" class="btn btn-surface btn-xs" data-promote-admin="${esc(m.id)}">Make Team Admin</button>`:""}${!m.creator?`<button class="btn btn-ghost" data-remove="${esc(m.id)}">Remove</button>`:''}</div>`).join('')}${supervised?'':`<h3>Activate a new account</h3>${access.program?'<p>New '+esc(access.program)+' collaborators join this team. They can share three personal portfolios globally with text and links, without file storage. Team verification adds member badges. Keep activation links private.</p>':''}<input class="input" id="team-key-label" placeholder="Account label"><select class="input" id="team-key-preset"><option value="collaborator">Collaborator</option><option value="readonly">Read-only</option></select><button class="btn btn-surface" id="team-key-create">Generate activation key</button><div id="team-key-result"></div>`}<h3>Invite a known account</h3><select class="select" id="invite-target"><option value="">Choose account</option>${d.contacts.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select><select class="select" id="invite-role"><option>Member</option>${supervised?'':`<option>Outside Collaborator</option>${access.program?'<option value="Mentor">Mentor · verified adult only</option>':''}<option value="Admin">Team Admin</option>`}</select><p>Assigned projects</p>${access.projects.map(x=>`<label><input type="checkbox" data-invite-project="${esc(x.id)}"> ${esc(x.title)}</label>`).join('')}<button class="btn btn-primary" id="invite-send">Send invitation</button>`:''}<h3>Pending invitations</h3>${d.items.filter(x=>!pid||x.portfolio===pid).map(x=>`<div class="card"><strong>${esc(x.title)}</strong><p>${esc(x.role)} · ${x.projects.length} assigned projects · ${esc(x.sender)}</p>${x.incoming?`<button class="btn btn-primary" data-invite-action="accept" data-id="${esc(x.id)}">Accept</button><button class="btn btn-surface" data-invite-action="decline" data-id="${esc(x.id)}">Decline</button>`:`<button class="btn btn-surface" data-invite-action="cancel" data-id="${esc(x.id)}">Cancel invitation</button>`}</div>`).join('')||'<p>No pending invitations.</p>'}<button class="btn btn-surface" id="invite-back">Back to chats</button>`});const send=async q=>{try{
                 if(q.role==='Mentor'||(q.action==='accept'&&d.items.some(i=>i.id===q.id&&i.role==='Mentor'))){
                     if(!confirm(mentorWarning))return;
                     q.confirmed=true;
@@ -1930,7 +1712,6 @@ async function openManagementDashboard(tab='Overview',returnPanel='',home=false,
                 {label:'Help & reporting',actions:[
                     action('inbox-bugs',owner||managerRole?'Bug reports':'Report a bug','bug',()=>openBugReports(!!(owner||managerRole))),
                     action('inbox-support',owner?'Support requests':'See pending support requests','chat',()=>openSupport(owner,null,!owner)),
-                    action('inbox-website-review','Review Nexovia Hub','star',()=>location.assign('/reviews/write'))
                 ]}
             ];
         }
@@ -2150,7 +1931,7 @@ b.querySelector('#cc-revoke').onclick=async()=>{try{await send('revoke');openCon
             return contactsPromise;
         }
         function conversationUrl(id){
-            if(id.startsWith('review:')||id.startsWith('offer:'))return '/api/private-room?room='+encodeURIComponent(id);
+            if(id.startsWith('review:'))return '/api/private-room?room='+encodeURIComponent(id);
             if(id==='staff:moderation')return '/api/moderation-chat';
             return '/api/team-chat?portfolio='+encodeURIComponent(id);
         }
@@ -2166,30 +1947,20 @@ b.querySelector('#cc-revoke').onclick=async()=>{try{await send('revoke');openCon
                 if(!found)return showToast('This participant is unavailable or the review is closed.');
                 pid=found.id;
             }
-            const teams=[...(list.special||[]).map(t=>({...t,kind:'private'})),...(owner||managerRole?[{id:'staff:moderation',title:'Moderation chat',kind:'staff'}]:[]),...list.teams.map(t=>({...t,kind:'team'})),...social.people.filter(p=>p.state==='friend').map(p=>({id:'dm:'+p.id,title:p.name,kind:'dm',unread:p.unread,avatar:p.profile?.avatar,short_id:p.short_id}))];const b=openModal({title:'Chats',wide:true,bodyHTML:`<div class="chat-room"><nav class="chat-nav" aria-label="Team chats"><button class="btn btn-ghost" id="tc-back" hidden>Back to chats</button><strong>Conversations</strong><a class="btn btn-surface" href="/sales/inquiries">${actionIcon('case')} Sales chats &amp; requests</a><div data-sale-rooms></div><input class="input" id="chat-search" placeholder="Search contacts">${owner?'':`<button class="btn btn-surface" id="chat-requests">${actionIcon('users')}Friend requests</button><button class="btn contact-manage-action" id="chat-contacts">${actionIcon('person')}Manage contacts</button>`}<select class="input" id="chat-select" aria-label="Select team">${teams.map(t=>`<option value="${esc(t.id)}">${esc(t.title)}</option>`).join('')}</select>${[ ...(list.special?.length?[['private','Private notices & reviews']]:[]),...(owner||managerRole?[['staff','Moderation']]:[]),['dm','People'],['team','Teams'] ].map(([kind,label])=>`<strong class="chat-category">${label}</strong>${teams.filter(t=>t.kind===kind).map(t=>`<button class="btn btn-surface" data-chat-room="${esc(t.id)}">${kind==='dm'?chatIdentityMarkup(t.title,t.avatar,t.short_id):esc(t.title)}</button>`).join('')||'<small>No conversations</small>'}`).join('')}</nav><div class="chat-main"><button class="btn btn-surface mobile-chat-back" id="mobile-chat-back" type="button">← Back to conversations</button><small>Team messages are visible to authorized team members and the website Owner, including for moderation. Do not share sensitive personal information.</small><div class="chat-toolbar"><strong id="chat-title">Select a team</strong><button class="btn btn-surface btn-xs" id="tc-refresh">Refresh</button><button class="btn btn-surface btn-xs" id="tc-toggle" hidden></button></div><div class="chat-messages" id="chat-messages" aria-live="polite">No team selected.</div><section class="card chat-language-notice" id="chat-language-notice" aria-live="polite" tabindex="-1" hidden><h3></h3><p></p><div class="team-action-row"><a class="btn btn-surface" href="/ban-appeal" hidden>Appeal restriction</a><button type="button" class="btn btn-surface">Dismiss</button></div></section><div class="chat-compose"><textarea class="textarea" id="tc-body" maxlength="1000" rows="3" placeholder="Write a message…"></textarea><div class="chat-compose-actions"><small id="chat-countdown"></small><button class="btn btn-primary" id="tc-post" disabled>Send</button></div></div></div></div>`});const room=b.querySelector('.chat-room'),messages=room.querySelector('#chat-messages'),input=room.querySelector('#tc-body'),post=room.querySelector('#tc-post'),refresh=room.querySelector('#tc-refresh'),toggle=room.querySelector('#tc-toggle'),select=room.querySelector('#chat-select');const salesNav=room.querySelector('[data-sale-rooms]');const languageNotice=room.querySelector('#chat-language-notice');languageNotice.querySelector('button').onclick=()=>{languageNotice.hidden=true;if(!input.disabled)input.focus();else room.querySelector('#mobile-chat-back').focus();};
-            api('/sales/inquiries?view=chats').then(({chats})=>{
-                for(const chat of chats){
-                    const link=document.createElement('a');
-                    link.className='btn btn-surface';
-                    link.href='/sales/inquiries?thread='+encodeURIComponent(chat.id);
-                    link.textContent=chat.title;
-                    salesNav.append(link);
-                }
-            }).catch(()=>{});
-            let active='',deadline=0,refreshUntil=0,busy=false,disabled=true,chatSuspended=false,seq=0,lastHTML='',drafts={},clicks=[];const alive=()=>room.isConnected&&!document.getElementById('modal-overlay').classList.contains('hidden');const tick=()=>{const left=Math.max(0,Math.ceil((deadline-Date.now())/1000)),wait=Math.max(0,Math.ceil((refreshUntil-Date.now())/1000));room.querySelector('#chat-countdown').textContent=disabled?(active.startsWith('offer:')?'Read-only notices':'Chat unavailable'):left?(chatSuspended?'Chat sending paused for '+Math.ceil(left/60)+' min':'Send available in '+left+'s'):'Ready to send';post.disabled=busy||disabled||left>0||!input.value.trim();refresh.disabled=busy||wait>0||!active;refresh.textContent=wait?'Refresh in '+wait+'s':'Refresh';input.disabled=disabled;};const load=async()=>{if(!active||busy||!alive())return;const id=active,n=++seq;try{const dm=id.startsWith('dm:');const d=await api(dm?'/api/social?target='+encodeURIComponent(id.slice(3)):conversationUrl(id));if(dm){d.disabled=false;d.manage=false;d.items=d.items.map(x=>({...x,author:x.own?'You':teams.find(t=>t.id===id).title,account:'owner',remove:false})).reverse();}if(!alive()||n!==seq||id!==active)return;disabled=d.disabled;chatSuspended=!!d.chat_suspended;deadline=Date.now()+d.remaining*1000;toggle.hidden=!d.manage;toggle.textContent=d.disabled?'Enable chat':'Disable chat';const html=[...d.items].reverse().map(x=>`<article class="chat-message ${x.own?'is-own':''}"><header><strong>${x.own||x.account==='owner'?chatIdentityMarkup(x.author,x.avatar,x.short_id):`<button type="button" class="chat-author" data-chat-account="${esc(x.account)}">${chatIdentityMarkup(x.author,x.avatar,x.short_id)}</button>`}</strong><small>${esc(new Date(x.created*1000).toLocaleString())}${x.edited?' · Edited':''}</small></header><p>${esc(x.body)}</p>${x.own&&!x.edited&&!d.disabled&&!d.private_room?`<button class="btn btn-ghost btn-xs" data-tc-edit="${x.id}">Edit once</button>`:''}${dm&&!x.own?`<button class="btn btn-ghost btn-xs" data-unified-report="${x.id}">Report</button>`:''}${x.remove?`<button class="btn btn-ghost btn-xs" data-tc-delete="${x.id}">Delete</button>`:''}</article>`).join('')||(id.startsWith('review:')?'<p>Private review with Nexovia Hub moderation. A report is not a decision. Explain your experience without sharing passwords or personal details. Other participants cannot see this conversation.</p>':id.startsWith('offer:')?'<p>Confirmed sponsor enquiries will appear here. Email verification does not establish identity.</p>':'<p>No messages yet.</p>');if(html!==lastHTML){const bottom=messages.scrollHeight-messages.scrollTop-messages.clientHeight<80;messages.innerHTML=html;if(bottom||!lastHTML)messages.scrollTop=messages.scrollHeight;lastHTML=html;if(!document.hidden&&(!matchMedia('(max-width: 700px)').matches||room.classList.contains('conversation-open'))){if(dm)await socialSend({target:id.slice(3),action:'read'});else if(d.items.length)await api(conversationUrl(id),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'read',last:Math.max(...d.items.map(x=>x.id))})});refreshTeamUnread(true);}}tick();}catch(e){if(n!==seq||!alive())return;disabled=true;toggle.hidden=true;messages.textContent='Chat unavailable. Access may have changed.';lastHTML='';tick();}};const switchRoom=id=>{if(busy||!teams.some(t=>t.id===id))return;if(active)drafts[active]=input.value;active=id;room.classList.add('conversation-open');seq++;input.value=drafts[id]||'';disabled=true;deadline=0;lastHTML='';messages.textContent='Loading…';toggle.hidden=true;select.value=id;const conversation=teams.find(t=>t.id===id);room.querySelector('#chat-title').innerHTML=conversation.kind==='dm'?chatIdentityMarkup(conversation.title,conversation.avatar,conversation.short_id):esc(conversation.title);room.querySelectorAll('[data-chat-room]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.chatRoom===id)));tick();load();};const send=async q=>{if(busy||!active)return;busy=true;seq++;tick();try{if(active.startsWith('dm:'))await socialSend({...q,target:active.slice(3)});else await api(conversationUrl(active),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(q)});if(q.action==='post'){input.value='';drafts[active]='';}}catch(e){if(e.remaining){deadline=Date.now()+e.remaining*1000;chatSuspended=e.reason==='chat_speed_suspended';}showChatLanguageNotice(room,e);}finally{busy=false;await load();tick();}};room.querySelectorAll('[data-chat-room]').forEach(x=>x.onclick=()=>switchRoom(x.dataset.chatRoom));room.querySelector('#tc-back').hidden=true;room.querySelector('#mobile-chat-back').onclick=()=>{room.classList.remove('conversation-open');room.querySelector('#chat-search').focus({preventScroll:true});};room.querySelector('#chat-search').oninput=e=>room.querySelectorAll('[data-chat-room]').forEach(x=>x.hidden=!matchesModerationSearch(e.target.value,x.textContent));if(!owner){room.querySelector('#chat-requests').onclick=()=>openSocial('requests');room.querySelector('#chat-contacts').onclick=()=>openSocial('friends');}select.onchange=()=>switchRoom(select.value);input.oninput=tick;post.onclick=()=>send({action:'post',body:input.value});toggle.onclick=()=>send({action:'toggle'});messages.onclick=e=>{const edit=e.target.closest('[data-tc-edit]');if(edit){const body=prompt('Edit message (one edit per message)',edit.closest('article').querySelector('p').textContent);if(body?.trim())send({action:'edit',id:Number(edit.dataset.tcEdit),body});return;}const report=e.target.closest('[data-unified-report]');if(report){const reason=prompt('Reason for reporting');if(reason)send({action:'report',id:Number(report.dataset.unifiedReport),reason});return;}const contact=e.target.closest('[data-chat-account]');if(contact){openSocialContact(contact.dataset.chatAccount,()=>openTeamChat(active));return;}const x=e.target.closest('[data-tc-delete]');if(x&&confirm('Delete message?'))send({action:'delete',id:Number(x.dataset.tcDelete)});};refresh.onclick=()=>{const now=Date.now();clicks=clicks.filter(t=>now-t<30000);refreshUntil=now+(clicks.length>=3?30000:2000);if(clicks.length<3){clicks.push(now);load();}tick();};const timer=setInterval(()=>{if(!alive()){clearInterval(timer);clearInterval(poll);return;}tick();},250),poll=setInterval(()=>{if(alive()&&!document.hidden)load();},5000);if(teams.length&&(pid||!matchMedia('(max-width: 700px)').matches)){switchRoom(teams.some(t=>t.id===pid)?pid:teams[0].id);if(!pid)room.classList.remove('conversation-open');}else tick();renderNotificationCounts();refreshTeamUnread(true);}catch(e){showToast(e.message);}}
+            const teams=[...(list.special||[]).filter(t=>!t.id.startsWith('offer:')).map(t=>({...t,kind:'private'})),...(owner||managerRole?[{id:'staff:moderation',title:'Moderation chat',kind:'staff'}]:[]),...list.teams.map(t=>({...t,kind:'team'})),...social.people.filter(p=>p.state==='friend').map(p=>({id:'dm:'+p.id,title:p.name,kind:'dm',unread:p.unread,avatar:p.profile?.avatar,short_id:p.short_id}))];const b=openModal({title:'Chats',wide:true,bodyHTML:`<div class="chat-room"><nav class="chat-nav" aria-label="Team chats"><button class="btn btn-ghost" id="tc-back" hidden>Back to chats</button><strong>Conversations</strong><input class="input" id="chat-search" placeholder="Search contacts">${owner?'':`<button class="btn btn-surface" id="chat-requests">${actionIcon('users')}Friend requests</button><button class="btn contact-manage-action" id="chat-contacts">${actionIcon('person')}Manage contacts</button>`}<select class="input" id="chat-select" aria-label="Select team">${teams.map(t=>`<option value="${esc(t.id)}">${esc(t.title)}</option>`).join('')}</select>${[ ...(list.special?.length?[['private','Private notices & reviews']]:[]),...(owner||managerRole?[['staff','Moderation']]:[]),['dm','People'],['team','Teams'] ].map(([kind,label])=>`<strong class="chat-category">${label}</strong>${teams.filter(t=>t.kind===kind).map(t=>`<button class="btn btn-surface" data-chat-room="${esc(t.id)}">${kind==='dm'?chatIdentityMarkup(t.title,t.avatar,t.short_id):esc(t.title)}</button>`).join('')||'<small>No conversations</small>'}`).join('')}</nav><div class="chat-main"><button class="btn btn-surface mobile-chat-back" id="mobile-chat-back" type="button">← Back to conversations</button><small>Team messages are visible to authorized team members and the website Owner, including for moderation. Do not share sensitive personal information.</small><div class="chat-toolbar"><strong id="chat-title">Select a team</strong><button class="btn btn-surface btn-xs" id="tc-refresh">Refresh</button><button class="btn btn-surface btn-xs" id="tc-toggle" hidden></button></div><div class="chat-messages" id="chat-messages" aria-live="polite">No team selected.</div><section class="card chat-language-notice" id="chat-language-notice" aria-live="polite" tabindex="-1" hidden><h3></h3><p></p><div class="team-action-row"><a class="btn btn-surface" href="/ban-appeal" hidden>Appeal restriction</a><button type="button" class="btn btn-surface">Dismiss</button></div></section><div class="chat-compose"><textarea class="textarea" id="tc-body" maxlength="1000" rows="3" placeholder="Write a message…"></textarea><div class="chat-compose-actions"><small id="chat-countdown"></small><button class="btn btn-primary" id="tc-post" disabled>Send</button></div></div></div></div>`});const room=b.querySelector('.chat-room'),messages=room.querySelector('#chat-messages'),input=room.querySelector('#tc-body'),post=room.querySelector('#tc-post'),refresh=room.querySelector('#tc-refresh'),toggle=room.querySelector('#tc-toggle'),select=room.querySelector('#chat-select');const languageNotice=room.querySelector('#chat-language-notice');languageNotice.querySelector('button').onclick=()=>{languageNotice.hidden=true;if(!input.disabled)input.focus();else room.querySelector('#mobile-chat-back').focus();};
+            let active='',deadline=0,refreshUntil=0,busy=false,disabled=true,chatSuspended=false,seq=0,lastHTML='',drafts={},clicks=[];const alive=()=>room.isConnected&&!document.getElementById('modal-overlay').classList.contains('hidden');const tick=()=>{const left=Math.max(0,Math.ceil((deadline-Date.now())/1000)),wait=Math.max(0,Math.ceil((refreshUntil-Date.now())/1000));room.querySelector('#chat-countdown').textContent=disabled?'Chat unavailable':left?(chatSuspended?'Chat sending paused for '+Math.ceil(left/60)+' min':'Send available in '+left+'s'):'Ready to send';post.disabled=busy||disabled||left>0||!input.value.trim();refresh.disabled=busy||wait>0||!active;refresh.textContent=wait?'Refresh in '+wait+'s':'Refresh';input.disabled=disabled;};const load=async()=>{if(!active||busy||!alive())return;const id=active,n=++seq;try{const dm=id.startsWith('dm:');const d=await api(dm?'/api/social?target='+encodeURIComponent(id.slice(3)):conversationUrl(id));if(dm){d.disabled=false;d.manage=false;d.items=d.items.map(x=>({...x,author:x.own?'You':teams.find(t=>t.id===id).title,account:'owner',remove:false})).reverse();}if(!alive()||n!==seq||id!==active)return;disabled=d.disabled;chatSuspended=!!d.chat_suspended;deadline=Date.now()+d.remaining*1000;toggle.hidden=!d.manage;toggle.textContent=d.disabled?'Enable chat':'Disable chat';const html=[...d.items].reverse().map(x=>`<article class="chat-message ${x.own?'is-own':''}"><header><strong>${x.own||x.account==='owner'?chatIdentityMarkup(x.author,x.avatar,x.short_id):`<button type="button" class="chat-author" data-chat-account="${esc(x.account)}">${chatIdentityMarkup(x.author,x.avatar,x.short_id)}</button>`}</strong><small>${esc(new Date(x.created*1000).toLocaleString())}${x.edited?' · Edited':''}</small></header><p>${esc(x.body)}</p>${x.own&&!x.edited&&!d.disabled&&!d.private_room?`<button class="btn btn-ghost btn-xs" data-tc-edit="${x.id}">Edit once</button>`:''}${dm&&!x.own?`<button class="btn btn-ghost btn-xs" data-unified-report="${x.id}">Report</button>`:''}${x.remove?`<button class="btn btn-ghost btn-xs" data-tc-delete="${x.id}">Delete</button>`:''}</article>`).join('')||(id.startsWith('review:')?'<p>Private review with Nexovia Hub moderation. A report is not a decision. Explain your experience without sharing passwords or personal details. Other participants cannot see this conversation.</p>':'<p>No messages yet.</p>');if(html!==lastHTML){const bottom=messages.scrollHeight-messages.scrollTop-messages.clientHeight<80;messages.innerHTML=html;if(bottom||!lastHTML)messages.scrollTop=messages.scrollHeight;lastHTML=html;if(!document.hidden&&(!matchMedia('(max-width: 700px)').matches||room.classList.contains('conversation-open'))){if(dm)await socialSend({target:id.slice(3),action:'read'});else if(d.items.length)await api(conversationUrl(id),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'read',last:Math.max(...d.items.map(x=>x.id))})});refreshTeamUnread(true);}}tick();}catch(e){if(n!==seq||!alive())return;disabled=true;toggle.hidden=true;messages.textContent='Chat unavailable. Access may have changed.';lastHTML='';tick();}};const switchRoom=id=>{if(busy||!teams.some(t=>t.id===id))return;if(active)drafts[active]=input.value;active=id;room.classList.add('conversation-open');seq++;input.value=drafts[id]||'';disabled=true;deadline=0;lastHTML='';messages.textContent='Loading…';toggle.hidden=true;select.value=id;const conversation=teams.find(t=>t.id===id);room.querySelector('#chat-title').innerHTML=conversation.kind==='dm'?chatIdentityMarkup(conversation.title,conversation.avatar,conversation.short_id):esc(conversation.title);room.querySelectorAll('[data-chat-room]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.chatRoom===id)));tick();load();};const send=async q=>{if(busy||!active)return;busy=true;seq++;tick();try{if(active.startsWith('dm:'))await socialSend({...q,target:active.slice(3)});else await api(conversationUrl(active),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(q)});if(q.action==='post'){input.value='';drafts[active]='';}}catch(e){if(e.remaining){deadline=Date.now()+e.remaining*1000;chatSuspended=e.reason==='chat_speed_suspended';}showChatLanguageNotice(room,e);}finally{busy=false;await load();tick();}};room.querySelectorAll('[data-chat-room]').forEach(x=>x.onclick=()=>switchRoom(x.dataset.chatRoom));room.querySelector('#tc-back').hidden=true;room.querySelector('#mobile-chat-back').onclick=()=>{room.classList.remove('conversation-open');room.querySelector('#chat-search').focus({preventScroll:true});};room.querySelector('#chat-search').oninput=e=>room.querySelectorAll('[data-chat-room]').forEach(x=>x.hidden=!matchesModerationSearch(e.target.value,x.textContent));if(!owner){room.querySelector('#chat-requests').onclick=()=>openSocial('requests');room.querySelector('#chat-contacts').onclick=()=>openSocial('friends');}select.onchange=()=>switchRoom(select.value);input.oninput=tick;post.onclick=()=>send({action:'post',body:input.value});toggle.onclick=()=>send({action:'toggle'});messages.onclick=e=>{const edit=e.target.closest('[data-tc-edit]');if(edit){const body=prompt('Edit message (one edit per message)',edit.closest('article').querySelector('p').textContent);if(body?.trim())send({action:'edit',id:Number(edit.dataset.tcEdit),body});return;}const report=e.target.closest('[data-unified-report]');if(report){const reason=prompt('Reason for reporting');if(reason)send({action:'report',id:Number(report.dataset.unifiedReport),reason});return;}const contact=e.target.closest('[data-chat-account]');if(contact){openSocialContact(contact.dataset.chatAccount,()=>openTeamChat(active));return;}const x=e.target.closest('[data-tc-delete]');if(x&&confirm('Delete message?'))send({action:'delete',id:Number(x.dataset.tcDelete)});};refresh.onclick=()=>{const now=Date.now();clicks=clicks.filter(t=>now-t<30000);refreshUntil=now+(clicks.length>=3?30000:2000);if(clicks.length<3){clicks.push(now);load();}tick();};const timer=setInterval(()=>{if(!alive()){clearInterval(timer);clearInterval(poll);return;}tick();},250),poll=setInterval(()=>{if(alive()&&!document.hidden)load();},5000);if(teams.length&&(pid||!matchMedia('(max-width: 700px)').matches)){switchRoom(teams.some(t=>t.id===pid)?pid:teams[0].id);if(!pid)room.classList.remove('conversation-open');}else tick();renderNotificationCounts();refreshTeamUnread(true);}catch(e){showToast(e.message);}}
 
         let notificationData={rooms:{},announcements:{},friends:0,invites:0,lifecycle:0},notificationBusy=false,notificationAt=0;
         const countSum=o=>Object.values(o||{}).reduce((a,b)=>a+Number(b||0),0);
         function countBadge(el,n){if(!el)return;let b=el.querySelector(':scope > .notification-count');if(!b){b=document.createElement('span');b.className='notification-count';el.append(b);}b.hidden=!n;b.textContent=n>99?'99+':String(n);b.setAttribute('aria-label',n+' pending notifications');}
         const moderationTones={
-            'feature-requests':'feedback','public-website-reviews':'feedback','website-reviews':'feedback','support-queue':'feedback','team-limit-requests':'feedback',
-            'bug-reports':'technical','publication-language':'publication','product-photos':'publication',
+            'feature-requests':'feedback','website-reviews':'feedback','support-queue':'feedback','team-limit-requests':'feedback',
+            'bug-reports':'technical','publication-language':'publication',
             'platform-inbox':'safety','message-reports':'safety','account-moderation':'safety',
             'illegal-content-reports':'safety','authentication-activity':'safety','ban-appeals':'safety',
             'school-approval':'verification','creator-applications':'verification','creator-requests':'verification',
             'professional-reviews':'verification',
-            'showcase-reviews':'publication','payment-reviews':'publication','external-sales':'publication',
-            'customer-review-reports':'publication','offer-reviews':'publication','ftc-awards':'publication'
+            'showcase-reviews':'publication','ftc-awards':'publication'
         };
         function renderModerationBadges(queues={},root=document){
             countBadge(document.getElementById('management-dashboard'), countSum(queues));
@@ -2216,7 +1987,7 @@ b.querySelector('#cc-revoke').onclick=async()=>{try{await send('revoke');openCon
                 badge.title=queues[id]+' open '+label.textContent.replace(badge.textContent,'').toLowerCase().trim();
             }
         }
-        function renderNotificationCounts(){renderModerationBadges(notificationData.moderation);const d=notificationData, inbox=countSum(d.announcements)+d.invites+d.lifecycle+(d.jobs||0)+(d.briefs||0)+(d.incidents||0)+(d.commissions||0)+(d.support||0)+(d.bugs||0),chats=countSum(d.rooms)+d.friends;for(const [id,n] of Object.entries({'team-notifications':inbox+chats,'inbox-bugs':d.bugs||0,'inbox-support':d.support||0,'inbox-incidents':d.incidents||0,'inbox-commissions':d.commissions||0,'inbox-job-requests':d.jobs||0,'inbox-briefs':d.briefs||0,'inbox-chats':countSum(d.rooms),'inbox-friends':d.friends,'team-chat-shortcut':chats,'sidebar-chats':inbox+chats,'editor-inbox-menu':inbox+chats,'online-menu-toggle':inbox+chats,'inbox-lifecycle':d.lifecycle,'inbox-invites':d.invites,'inbox-announcements':countSum(d.announcements),'chat-requests':d.friends}))countBadge(document.getElementById(id),n);document.querySelectorAll('[data-chat-room]').forEach(e=>countBadge(e,d.rooms[e.dataset.chatRoom]||0));document.querySelectorAll('[data-tn-team]').forEach(e=>countBadge(e,d.announcements[e.dataset.tnTeam]||0));}
+        function renderNotificationCounts(){renderModerationBadges(notificationData.moderation);const d=notificationData, inbox=countSum(d.announcements)+d.invites+d.lifecycle+(d.incidents||0)+(d.support||0)+(d.bugs||0),chats=countSum(d.rooms)+d.friends;for(const [id,n] of Object.entries({'team-notifications':inbox+chats,'inbox-bugs':d.bugs||0,'inbox-support':d.support||0,'inbox-incidents':d.incidents||0,'inbox-chats':countSum(d.rooms),'inbox-friends':d.friends,'team-chat-shortcut':chats,'sidebar-chats':inbox+chats,'editor-inbox-menu':inbox+chats,'online-menu-toggle':inbox+chats,'inbox-lifecycle':d.lifecycle,'inbox-invites':d.invites,'inbox-announcements':countSum(d.announcements),'chat-requests':d.friends}))countBadge(document.getElementById(id),n);document.querySelectorAll('[data-chat-room]').forEach(e=>countBadge(e,d.rooms[e.dataset.chatRoom]||0));document.querySelectorAll('[data-tn-team]').forEach(e=>countBadge(e,d.announcements[e.dataset.tnTeam]||0));}
         async function refreshTeamUnread(force=false){if(document.hidden||(!owner&&!collaborator)||notificationBusy||(!force&&Date.now()-notificationAt<10000))return;notificationBusy=true;try{notificationData=await api('/api/notification-counts');notificationAt=Date.now();renderNotificationCounts();
                 const stat=document.querySelector('[data-active-people]');
                 if(owner && stat?.getClientRects().length){
@@ -2259,13 +2030,13 @@ b.querySelector('#cc-revoke').onclick=async()=>{try{await send('revoke');openCon
                 };
                 const body=openModal({title:'Storage allocation',wide:true,bodyHTML:
                     '<div class="card"><h3>Media allocations</h3><div data-allocation-media></div></div>'
-                    +'<div class="card"><h3>World capacity</h3><div data-allocation-world role="status"></div></div>'
-                    +'<div class="card"><h3>Raising caps</h3>'
-                    +'<p>Each estimate uses the available budget for one change at a time. Raising several limits would share that same budget. Accounts, pending invitations and reserved plans are included.</p>'
+                    +'<div class="card"><h3>Current storage limits</h3><div data-allocation-status role="status"></div></div>'
+                    +'<div class="card"><h3>Default allocation estimates</h3>'
+                    +'<p>Estimates use current capacity and account defaults. Existing accounts, pending invitations and reserved storage are included.</p>'
                     +'<div data-allocation-defaults></div></div>'
                     +'<p data-allocation-pause role="status"></p>'
                     +'<details><summary>Change capacity or allocation percentage</summary>'
-                    +'<p>Set the assigned media ceiling and the maximum storage your hosting budget can support. Allocations use at most 90% of the host ceiling. Changes require your owner password, recent 2FA and email confirmation.</p>'
+                    +'<p>Set the media capacity and optional physical storage ceiling for this installation. Allocations stay within the configured limits. Changes require your owner password, recent 2FA and email confirmation.</p>'
                     +'<a class="btn btn-surface" href="/two-factor?return=dashboard&amp;tab=Storage&amp;panel=storage-capacity">Verify 2FA</a>'
                     +'<form data-capacity-change>'+sizeField('media','Assigned media ceiling',initial.media.capacity)
                     +sizeField('host','Host storage ceiling',initial.media.host_capacity,false)
@@ -2277,28 +2048,19 @@ b.querySelector('#cc-revoke').onclick=async()=>{try{await send('revoke');openCon
                     +'<button class="btn btn-primary" type="submit">Send verification code</button></form>'
                     +'<form data-capacity-confirm hidden><p data-capacity-reference></p><label>Eight-digit verification code<input class="input" id="sc-code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code" required></label>'
                     +'<button class="btn btn-primary" type="submit">Verify and apply limits</button></form><p data-capacity-feedback role="status"></p></details>'});
-                const dollars=new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'});
                 const paint=data=>{
-                    const {media,world}=data;
-                    const host=media.host_capacity===null?'Host ceiling not set.':('Host ceiling: '+storageAmount(media.host_capacity)
-                        +' · 90% target: '+storageAmount(media.host_target)+'.');
-                    const message=data.paused?'Storage changes are paused.':media.host_capacity===null?'Set the host ceiling to check readiness.'
-                        :world.ready?'There is room for another World subscription.':'Short by '+storageAmount(world.gap)+' under the current limits.';
-                    body.querySelector('[data-allocation-world]').innerHTML='<p><strong>'+esc(message)+'</strong></p><p>Assigned media ceiling: '
-                        +storageAmount(media.capacity)+' · Assigned budget: '+storageAmount(media.assigned_limit)+'. '+esc(host)+'</p>'
-                        +'<p>Projected commitments with one more World subscription: <strong>'+storageAmount(world.projected)
-                        +'</strong>. '+(media.growth_unlocked?'The global increase is already active.':'Includes the first World increase for all eligible plans.')+'</p>'
-                        +(data.funding?'<p>Estimated storage supported by active plans: '+storageAmount(data.funding.funded_bytes)+'.</p>':'')
-                        +(world.funding?'<p><strong>Funding estimate: '+(world.funding.fits?'Fits':'Falls short')+'.</strong> One more World subscription would support '
-                            +storageAmount(world.funding.funded_bytes)+'. Filling the projected allocation would cost '
-                            +dollars.format(world.funding.storage_cents/100)+' per month in bucket storage.</p>'
-                            :'<p>Funding estimate unavailable. Import a current Railway usage snapshot.</p>')
-                        +'<p>The funding estimate updates when subscriptions change. It allows for the existing hosting bill, estimated payment fees, and a 10% margin for transfer and performance. It excludes tax adjustments. The funding estimate also respects the Railway usage hard limit when it appears in the billing snapshot. The configured host ceiling controls checkout.</p>';
+                    const media=data.media;
+                    const host=media.host_capacity===null?'No optional physical storage ceiling is set.':
+                        'Physical storage ceiling: '+storageAmount(media.host_capacity)+' · safety target: '+storageAmount(media.host_target)+'.';
+                    const message=data.paused?'Storage changes are paused.':
+                        media.over?'Current allocations exceed the configured limit by '+storageAmount(media.over)+'.':
+                        'Current allocations fit within the configured limit.';
+                    body.querySelector('[data-allocation-status]').innerHTML='<p><strong>'+esc(message)+'</strong></p><p>Configured media capacity: '
+                        +storageAmount(media.capacity)+' · allocation limit: '+storageAmount(media.limit)+'. '+esc(host)+'</p>';
                     body.querySelector('[data-allocation-media]').innerHTML=allocationDetails(data.media)
                         +'<p>'+data.media.pending+' pending invitations · room for '+data.media.creator_slots+' standard or '+data.media.verified_slots+' verified creator accounts at default quotas.</p>';
-                    const defaultLabels={standard_personal:'Free · personal storage',
-                        standard_shared:'Free · shared team storage', verified_pool:'Verified Creator · combined storage'};
-                    const planLabels={personal:'Personal storage',shared:'Shared team storage',combined:'Combined storage'};
+                    const defaultLabels={standard_personal:'Standard personal storage',
+                        standard_shared:'Standard shared team storage', verified_pool:'Verified Creator pooled storage'};
                     const exactAmount=mb=>{
                         const bytes=mb*storageUnits.MB;
                         const amount=storageAmount(bytes);
@@ -2307,11 +2069,9 @@ b.querySelector('#cc-revoke').onclick=async()=>{try{await send('revoke');openCon
                     const estimate=(label,row)=>'<p><strong>'+esc(label)+'</strong><br>Current default: '+exactAmount(row.current_mb)
                         +(row.recipients?' · '+row.recipients.toLocaleString()+' in this estimate<br>'
                             +(row.increase_mb?'Can add '+exactAmount(row.increase_mb)+' each, up to <strong>'+exactAmount(row.max_mb)+'</strong> per account.':'No room for an increase of 1 MB per account.')
-                            :' · 0 in this estimate<br>Potential increase: <strong>Undefined</strong>')+'</p>';
-                    const plans=(data.media.plan_estimates||[]).map(plan=>'<h4>'+esc(plan.name)+'</h4>'
-                        +Object.entries(plan.allowances).map(([id,row])=>estimate(planLabels[id],row)).join('')).join('');
+                            :' · no current accounts in this estimate')+'</p>';
                     body.querySelector('[data-allocation-defaults]').innerHTML=Object.entries(data.media.default_estimates)
-                        .map(([id,row])=>estimate(defaultLabels[id],row)).join('')+plans;
+                        .map(([id,row])=>estimate(defaultLabels[id],row)).join('');
 
                     body.querySelector('[data-allocation-pause]').textContent=data.paused?'Emergency pause active. Existing content remains available.':'';
                 };
@@ -2364,7 +2124,7 @@ b.querySelector('#cc-revoke').onclick=async()=>{try{await send('revoke');openCon
             }catch(error){showToast(error.message);}
         }
 
-        async function refreshStorageIndicators(){const el=document.getElementById('editing-storage');const editing=currentView==='editor'&&!isVisitorMode&&(owner||collaborator);if(!editing)el.classList.add('hidden');if(storageIndicatorBusy||(!owner&&!collaborator)||document.hidden)return;storageIndicatorBusy=true;const pid=editing?appData.id:'';try{const d=await api('/api/storage-indicators'+(pid?'?portfolio='+encodeURIComponent(pid):''));const global=document.getElementById('online-storage'),personal=document.getElementById('account-quota-label');global.classList.toggle('hidden',!d.owner&&!d.manager);global.textContent=d.global?'Global storage · '+storageText(d.global):'Global storage · unavailable';personal.textContent=d.personal?'Personal storage · '+storageText(d.personal):'Personal storage';const attention=document.getElementById('storage-attention'),warning=d.plan_attention;attention.classList.toggle('hidden',!warning);if(warning){const mb=bytes=>(bytes/1e6).toFixed(1)+' MB';attention.querySelector('span').textContent='Personal '+mb(warning.personal)+' / '+mb(warning.personal_limit)+' after change · teams '+mb(warning.team)+' / '+mb(warning.team_limit)+' · review by '+new Date(warning.review_at*1000).toLocaleDateString();}if(d.editing&&currentView==='editor'&&!isVisitorMode&&appData.id===pid){el.textContent=d.editing.label+' · '+storageText(d.editing);el.classList.remove('hidden');}else el.classList.add('hidden');}catch(e){el.classList.add('hidden');}finally{storageIndicatorBusy=false;}}
+        async function refreshStorageIndicators(){const el=document.getElementById('editing-storage');const editing=currentView==='editor'&&!isVisitorMode&&(owner||collaborator);if(!editing)el.classList.add('hidden');if(storageIndicatorBusy||(!owner&&!collaborator)||document.hidden)return;storageIndicatorBusy=true;const pid=editing?appData.id:'';try{const d=await api('/api/storage-indicators'+(pid?'?portfolio='+encodeURIComponent(pid):''));const global=document.getElementById('online-storage'),personal=document.getElementById('account-quota-label');global.classList.toggle('hidden',!d.owner&&!d.manager);global.textContent=d.global?'Global storage · '+storageText(d.global):'Global storage · unavailable';personal.textContent=d.personal?'Personal storage · '+storageText(d.personal):'Personal storage';document.getElementById('storage-attention').classList.add('hidden');if(d.editing&&currentView==='editor'&&!isVisitorMode&&appData.id===pid){el.textContent=d.editing.label+' · '+storageText(d.editing);el.classList.remove('hidden');}else el.classList.add('hidden');}catch(e){el.classList.add('hidden');}finally{storageIndicatorBusy=false;}}
         async function managerStorage(){try{const d=await api('/api/storage-indicators');if(!d.global)throw Error('Storage unavailable');openModal({title:'Global storage',bodyHTML:`<p>${esc(storageText(d.global))}</p><progress max="${d.global.limit}" value="${Math.min(d.global.used,d.global.limit)}" style="width:100%"></progress><p>Read-only global media usage. Only the Owner can change the storage limit or migrate files.</p>`});}catch(e){showToast(e.message);}}
         setInterval(refreshStorageIndicators,60000);
         document.addEventListener('click',e=>{if(e.target.closest('[data-personal-backups]'))openPortableBackups();if(e.target.id==='quota-cleanup')openMediaCleanup();});
@@ -2464,7 +2224,7 @@ function personalBanner(p){return /^\/media\/image\/[a-f0-9]{40}\.(jpg|jpeg|png|
 <div><strong>Enabled accounts</strong><p id="ak-count">${d.active_accounts}${d.max_active_accounts===null?' | No cap':' of '+d.max_active_accounts}</p><small>Activated accounts count while offline. Unused invitations do not count. Lowering the cap leaves existing accounts enabled.</small></div>
 ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <a href="/two-factor?return=access-keys">Verify 2FA and return here</a></p>':'<p><a href="/two-factor?return=access-keys">Verify 2FA to change access</a></p>'}</div>${d.capacity?'<div class="card" data-key-allocation>'+allocationDetails(d.capacity)+'</div>':''}<div class="field"><label for="ak-label">Invitation name</label><input id="ak-label" class="input" maxlength="100"></div><label class="toggle-row"><input type="checkbox" id="ak-adult"> Adult account label (requires recent 2FA)</label><div class="field"><label>Login allowance (blank = unlimited)</label><input id="ak-limit" class="input" type="number" min="1" max="100000"></div><div class="field"><label>Activation validity (hours)<input class="input" type="number" id="ak-activation-hours" min="1" max="720" value="24" required></label></div><div class="field"><label for="ak-hours">Session hours (1–24)</label><input id="ak-hours" class="input" type="number" min="1" max="24" step="1" value="8" required></div><div class="field"><label>Expiration date (optional)</label><input id="ak-expiry" class="input" type="date"></div><div class="field"><label>Account preset</label><select class="input" id="ak-preset"><option value="creator">Creator — create portfolios and teams</option>${owner?'<option value="special_creator">Verified Creator (requires recent 2FA)</option>':''}<option value="collaborator">Collaborator — assigned projects</option><option value="readonly">Read-only — no editing</option></select><small>Team access is assigned separately through invitations.</small></div><button class="btn btn-primary" id="ak-create">Issue invitation</button><div id="ak-secret" style="overflow-wrap:anywhere"></div><button class="btn btn-surface" id="ak-refresh">Refresh key list</button><hr><details><summary>Public browsing keys · ${(d.public_keys||[]).filter(k=>k.status==='Activated').length} / ${d.public_cap}</summary>${(d.public_keys||[]).map(k=>`<p>${esc(k.email)} · ${esc(k.status)}</p>`).join('')||'No browsing keys issued.'}</details><h3>Creator and staff keys</h3><input class="input" id="ak-search" placeholder="Search name or User ID">${d.keys.map(k=>`<div class="card" data-account-name="${esc([k.label,k.display].join(' '))}" data-account-search="${esc([k.id,k.label,k.display||''].join(' ').toLowerCase())}"><strong>${esc(k.label)}</strong><p><small>User ID: ${esc(k.id)}</small></p><div data-presence="${esc(k.id)}">${presenceHTML(k.presence)}</div><p data-ak-activation="${esc(k.id)}">${activationLabel(k)}</p><p data-ak-status="${esc(k.id)}">${esc(k.display||'Not registered')} · Moderation: ${esc(k.account_status==='Active'?'Normal':k.account_status||k.status)} · ${k.used}/${k.allowance??'Unlimited'} logins · ${k.sessions} sessions</p><small>Created ${esc(new Date(k.created*1000).toLocaleString())} · Last login ${k.last_login?esc(new Date(k.last_login*1000).toLocaleString()):'Never'}</small><div style="display:flex;flex-wrap:wrap;gap:6px">${[...(k.account_created?['rotate']:['reactivate-key']),'settings','terminate','reset-name',k.edit_projects?'read-only':'allow-edit','suspend','activate','ban','revoke',...(owner?['delete']:[])].map(a=>`<button class="btn btn-surface btn-xs" data-ak-action="${a}" data-ak-id="${esc(k.id)}">${a}</button>`).join('')}</div></div>`).join('')}<details><summary>Security activity</summary>${d.events.map(e=>`<p>${esc(new Date(e.at*1000).toLocaleString())} · ${esc(e.event)} · ${esc(e.kid.slice(0,8))}</p>`).join('')}</details>`});const send=q=>api('/api/access-keys',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(q)});
         body.querySelector('#ak-search').oninput=e=>body.querySelectorAll('[data-account-search]').forEach(x=>x.hidden=!x.dataset.accountSearch.includes(e.target.value.trim().toLowerCase())&&!matchesModerationSearch(e.target.value,x.dataset.accountName));const refreshKeys=async()=>{if(!body.isConnected)return;try{const fresh=await api('/api/access-keys');if(!body.isConnected)return;const allocation=body.querySelector('[data-key-allocation]');if(allocation&&fresh.capacity)allocation.innerHTML=allocationDetails(fresh.capacity);body.querySelector('#ak-count').textContent=fresh.active_accounts+(fresh.max_active_accounts===null?' | No cap':' of '+fresh.max_active_accounts);for(const k of fresh.keys){const pr=body.querySelector('[data-presence="'+k.id+'"]');if(pr)pr.innerHTML=presenceHTML(k.presence);const activation=body.querySelector('[data-ak-activation="'+k.id+'"]');if(activation)activation.textContent=activationLabel(k);const el=body.querySelector('[data-ak-status="'+k.id+'"]');if(el)el.textContent=(k.display||'Not registered')+' · '+(k.account_status||k.status)+' · '+k.used+'/'+(k.allowance??'Unlimited')+' logins · '+k.sessions+' sessions';}}catch(e){}};body.querySelector('#ak-refresh').onclick=()=>manageAccessKeys();const timer=setInterval(()=>{if(!body.isConnected){clearInterval(timer);return;}if(!document.hidden)refreshKeys();},15000);body.querySelector('#ak-create').onclick=async()=>{try{const expiry=body.querySelector('#ak-expiry').value;const r=await send({action:'create',preset:body.querySelector('#ak-preset').value,edit_projects:body.querySelector('#ak-preset').value!=='readonly',label:body.querySelector('#ak-label').value,allowance:body.querySelector('#ak-limit').value?Number(body.querySelector('#ak-limit').value):null,hours:Number(body.querySelector('#ak-hours').value),activation_hours:body.querySelector('#ak-activation-hours').valueAsNumber,adult:body.querySelector('#ak-adult').checked,expires:expiry?Date.parse(expiry+'T23:59:59')/1000:null,portfolios:[]});showIssuedKey(body,r.key,body.querySelector('#ak-label').value);body.querySelector('#ak-create').disabled=true;refreshKeys();}catch(e){showToast(e.message);}};body.querySelectorAll('[data-ak-action]').forEach(b=>b.onclick=async()=>{const k=d.keys.find(x=>x.id===b.dataset.akId);if(b.dataset.akAction==='settings'){const m=openModal({title:'Account settings',bodyHTML:`<div class="field"><label>Account label</label><input class="input" id="as-label" value="${esc(k.label)}"></div><div class="field"><label>Total login allowance (blank unlimited; used ${k.used})</label><input class="input" type="number" min="1" max="100000" id="as-limit" value="${k.allowance??''}"></div><div class="field"><label>Future session duration</label><input class="input" id="as-hours" type="number" min="1" max="24" step="1" value="${k.hours}" required></div>`,onSave:async()=>{try{await send({action:'settings',id:k.id,label:m.querySelector('#as-label').value,allowance:m.querySelector('#as-limit').value?Number(m.querySelector('#as-limit').value):null,hours:Number(m.querySelector('#as-hours').value)});setTimeout(()=>manageAccessKeys(),100);return true;}catch(e){showToast(e.message);return false;}}});return;}if(b.dataset.akAction==='delete'){
-                const dialog=openModal({title:'Delete account',saveLabel:'Delete account',bodyHTML:'<p>This ends sign-in and schedules cleanup of owned work. We email the reason to the verified account address, when available.</p><label>Reason for closure<select class="input" data-delete-reason><option value="administrative">Administrative closure</option><option value="requested">Account holder requested closure</option><option value="sales">Confirmed sales or scam violation</option><option value="conduct">Confirmed content or conduct violation</option><option value="privacy">Confirmed privacy or credential-sharing violation</option></select></label>',onSave:async()=>{
+                const dialog=openModal({title:'Delete account',saveLabel:'Delete account',bodyHTML:'<p>This ends sign-in and schedules cleanup of owned work. We email the reason to the verified account address, when available.</p><label>Reason for closure<select class="input" data-delete-reason><option value="administrative">Administrative closure</option><option value="requested">Account holder requested closure</option><option value="scam">Confirmed scam or harmful behavior</option><option value="conduct">Confirmed content or conduct violation</option><option value="privacy">Confirmed privacy or credential-sharing violation</option></select></label>',onSave:async()=>{
                     try{await send({action:'delete',id:k.id,reason:dialog.querySelector('[data-delete-reason]').value});setTimeout(()=>manageAccessKeys(),100);return true;}
                     catch(e){showToast(e.message);return false;}
                 }});return;
@@ -2486,7 +2246,7 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
             const result = await api('/api/state');
             const parentalNotice = document.getElementById('hub-parental-notice');
             if (parentalNotice) parentalNotice.hidden = !result.parental_restricted;
-            owner=result.owner; collaborator=!!result.collaborator;document.getElementById('finance-workspace')?.classList.toggle('hidden',!owner&&!result.finance);verifiedCreator=!!result.verified_creator;if(!owner&&!collaborator&&['mine','workspace','favourites'].includes(hubFilter))hubFilter='global';portfolioRoles=result.roles||{};portfolioRevisions=result.portfolio_revisions||{};editableProjects=result.editable||{};managerRole=!!result.manager;canCreateExamples=!!result.can_create_examples;document.getElementById('hub-moderation-open').classList.toggle('hidden',!owner&&!managerRole);document.getElementById('management-dashboard').classList.toggle('hidden',!owner&&!managerRole);document.body.classList.toggle('management-owner',owner);document.body.classList.toggle('management-manager',!owner&&managerRole);document.getElementById('moderation-portfolios').classList.toggle('hidden',!owner&&!managerRole);document.getElementById('platform-inbox').classList.toggle('hidden',!result.owner&&!result.manager);collaboratorEdit=!!result.edit;collaboratorProjects=result.projects||{};collaboratorName=result.display||''; csrf=result.csrf;draftRevision=result.revision;syncRevision="";pendingPublic=null;
+            owner=result.owner; collaborator=!!result.collaborator;verifiedCreator=!!result.verified_creator;if(!owner&&!collaborator&&['mine','workspace','favourites'].includes(hubFilter))hubFilter='global';portfolioRoles=result.roles||{};portfolioRevisions=result.portfolio_revisions||{};editableProjects=result.editable||{};managerRole=!!result.manager;canCreateExamples=!!result.can_create_examples;document.getElementById('hub-moderation-open').classList.toggle('hidden',!owner&&!managerRole);document.getElementById('management-dashboard').classList.toggle('hidden',!owner&&!managerRole);document.body.classList.toggle('management-owner',owner);document.body.classList.toggle('management-manager',!owner&&managerRole);document.getElementById('moderation-portfolios').classList.toggle('hidden',!owner&&!managerRole);document.getElementById('platform-inbox').classList.toggle('hidden',!result.owner&&!result.manager);collaboratorEdit=!!result.edit;collaboratorProjects=result.projects||{};collaboratorName=result.display||''; csrf=result.csrf;draftRevision=result.revision;syncRevision="";pendingPublic=null;
             isLockedExport=!owner; isVisitorMode=!owner;
             hubData=result.data || {title:'Nexovia Hub',subtitle:'Projects and creative work',dark:false,portfolios:[]};
             teamBaselines.clear();
@@ -2501,7 +2261,6 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
             document.getElementById('online-backup').classList.toggle('hidden',!owner);
             document.getElementById('online-storage').classList.toggle('hidden',owner||!managerRole);refreshStorageIndicators();
             document.getElementById('owner-verify').classList.toggle('hidden',!owner);
-            document.getElementById('online-requests').classList.toggle('hidden',!owner);
             document.getElementById('online-publish').classList.toggle('hidden',!owner&&!collaborator);
             status(owner?'Owner • draft':collaborator?collaboratorName+' • '+(managerRole?'Website Manager':verifiedCreator?'Verified Creator':'Creator'):'Public view');
             if(owner||collaborator)refreshTeamUnread(true);
@@ -2654,10 +2413,10 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
             const current=options.includes(portfolio.visibility)?portfolio.visibility:'private';
             const selected=resume?portfolio.resume_audience||'':
                 options.includes(preferred)?preferred:(portfolio.published?current:'public');
-            const pilot=ftcPilot&&portfolio.template==='ftc-team';
+            const supervised=supervisedSharing&&supervisedGroups.includes(portfolio.id);
             const labels=resume?{'':'Choose an audience',public:'Public · anyone can find it',
-                unlisted:'Invite only · anyone with your sharing link',private:'Private snapshot'}:pilot?{...publicationAudiences,public:'Verified FTC network · coach review'}:publicationAudiences;
-            return `${pilot?'<p>Only the team summary goes to the coach. Public sharing needs a separate request in FTC pilot.</p>':''}<label class="field">Who can see it?
+                unlisted:'Invite only · anyone with your sharing link',private:'Private snapshot'}:supervised?{...publicationAudiences,public:'Public summary · adult review'}:publicationAudiences;
+            return `${supervised?'<p>Only the group title and short summary are shared through supervised sharing. Public sharing needs a separate adult review.</p>':''}<label class="field">Who can see it?
                 <select class="input" data-mp-audience="${esc(portfolio.id)}">${options.map(mode=>`<option value="${mode}" ${mode===selected?'selected':''}>${labels[mode]}</option>`).join('')}</select>
             </label>`;
         }
@@ -2682,15 +2441,15 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
             </details>`;
         }
 
-        async function myPublication(onlyId="", afterPublish=null, preferredAudience=null){if(typeof onlyId!=="string")onlyId="";try{await flushSave();const d=await api('/api/my-publication');if(onlyId){d.portfolios=d.portfolios.filter(p=>p.id===onlyId);if(!d.portfolios.length){showToast('Only the portfolio owner can publish');return;}}const b=openModal({title:onlyId?(d.portfolios[0].published?'Publishing & visibility':'Publish portfolio'):'My publication manager',wide:true,bodyHTML:`${onlyId?'':`<p>${d.portfolios.filter(p=>p.published).length} published / ${d.portfolios.length} owned</p>`}<button class="btn btn-surface" id="mp-unpublish-all" ${d.portfolios.some(p=>p.published)?'':'disabled'}>Unpublish all my portfolios & teams</button>${d.portfolios.map(p=>`<div class="card"><strong>${esc(p.title)}</strong>${!p.published&&!p.offline_at?` <button class="btn btn-surface btn-xs" style="color:#b84b4b" data-mp-delete="${esc(p.id)}">Delete draft</button>`:''}<p>${p.published?'Published · '+esc(publicationAudiences[p.visibility]||'Private'):p.offline_at?'Offline · draft retained':'Draft'}</p>${offlineMarkup(p.offline_at)}${p.protected?'<p role="status">Protected against report abuse. Editing ends this protection and sends the portfolio for review. Automated holds can then apply again.</p>':''}${p.safety_review?'<p role="status">Public access is paused while this portfolio is reviewed.</p>':''}${publicationAudiencePicker(p,preferredAudience)}${publicationRecentChoice(p)}${publicationSectionPicker(p,d.focus,d.interest_groups)}<div class="publication-focus"><p role="status" class="${p.focus.eligible?'':'focus-issue'}"><strong>${p.focus.eligible?'Eligible to publish':'Preference mismatch'}</strong>${p.focus.issues.map(issue=>`<br>${esc(issue)}`).join('')}</p><label>Content identity <select class="input" data-mp-identity="${esc(p.id)}">${Object.entries(d.focus).map(([key,label])=>`<option value="${esc(key)}" ${p.focus.identity===key?'selected':''}>${esc(label)}</option>`).join('')}</select></label><div><button type="button" class="btn btn-surface" data-mp-save-identity="${esc(p.id)}">Save identity</button> <button type="button" class="btn btn-surface" data-open-mp-draft="${esc(p.id)}">Open draft</button></div></div>${p.projects.length?'<p>Choose projects to include</p>':''}${p.projects.map(x=>`<label class="toggle-row">${esc(x.title)} · ${x.published?'Published':'Private'}<input type="checkbox" data-mp-pf="${esc(p.id)}" data-mp-project="${esc(x.id)}" ${x.published?'checked':''}></label>`).join('')}<p class="muted">${p.commission_review==='pending'?'Commission offer pending review':p.commission_review==='declined'?'Commission offer declined':p.commission_review==='approved'?'Commission offer approved':''}</p><button class="btn btn-primary" data-mp-publish="${esc(p.id)}" ${p.focus.eligible&&!p.safety_review?'':'disabled'}>Publish</button>${p.published?`<button class="btn btn-surface" data-mp-unpublish="${esc(p.id)}">Unpublish</button>`:''}</div>`).join('')||'<p>No owned portfolios yet.</p>'}${owner?'<button class="btn btn-surface" id="mp-emergency">Global emergency unpublish</button>':''}`});const run=async(pid,action)=>{const p=d.portfolios.find(x=>x.id===pid);const audience=[...b.querySelectorAll('[data-mp-audience]')].find(input=>input.dataset.mpAudience===pid).value;const recent=[...b.querySelectorAll('[data-mp-recent]')].find(input=>input.dataset.mpRecent===pid);if(action==='publish'&&!audience)return;if(!confirm((action==='publish'?(ftcPilot&&p.template==='ftc-team'&&audience==='public'?'Submit for coach review':publishLabels[audience]):'Unpublish')+' “'+p.title+'”?'))return;try{const selected=[...b.querySelectorAll('[data-mp-project]:checked')].filter(x=>x.dataset.mpPf===pid).map(x=>x.dataset.mpProject);const r=await api('/api/my-publication',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({portfolio:pid,action,projects:selected,revision:p.revision,...(action==='publish'?{visibility:audience,...(audience==='public'?{recent_opt_in:recent.checked}:{}),sections:[...b.querySelectorAll('[data-mp-section]:checked')].filter(input=>input.dataset.mpSection===pid).map(input=>input.value)}:{})})});portfolioRevisions[pid]=r.revision;draftRevision=r.draft_revision;const local=hubData.portfolios.find(x=>x.id===pid);if(local){local.onlinePublic=action==='publish';if(action==='publish'){local.discoverySections=r.sections;if(local.template==='resume'&&audience!=='private')local.resumeAudience=audience;}local.projects.forEach(x=>x.onlinePublic=action==='publish'&&selected.includes(x.id));}if(r.visibility)visibilityModes[pid]=r.visibility;await refreshDiscovery().catch(()=>{});showToast(r.commission_review==='pending'?'Saved. Your commission offer is pending review.':action==='unpublish'?'Unpublished':ftcPilot&&d.portfolios.some(p=>p.id===pid&&p.template==='ftc-team')?'Summary submitted for FTC network review. Public sharing is separate.':audience==='public'?'Published globally':audience==='private'?'Private snapshot saved':'Published');if(currentView==='hub')renderHub();else if(appData.id===pid)renderAll();if(action==='publish'&&afterPublish){closeModal();await afterPublish();}else await myPublication(onlyId,afterPublish);}catch(e){showToast(e.message);}};b.querySelectorAll('[data-open-mp-draft]').forEach(button=>button.onclick=()=>openPortfolioReference(button.dataset.openMpDraft,true));b.querySelectorAll('[data-mp-save-identity]').forEach(button=>button.onclick=async()=>{const p=d.portfolios.find(x=>x.id===button.dataset.mpSaveIdentity);const select=[...b.querySelectorAll('[data-mp-identity]')].find(input=>input.dataset.mpIdentity===p.id);try{const result=await api('/api/my-publication',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({portfolio:p.id,action:'identity',revision:p.revision,focus:select.value})});const local=hubData.portfolios.find(x=>x.id===p.id);if(local)local.contentFocus=result.focus.identity;portfolioRevisions[p.id]=result.revision;draftRevision=result.draft_revision;myPublication(onlyId,afterPublish,preferredAudience);}catch(error){showToast(error.message);}});b.querySelectorAll('[data-mp-delete]').forEach(x=>x.onclick=()=>deleteOwnedPortfolio(x.dataset.mpDelete,true));b.querySelectorAll('[data-mp-publish]').forEach(button=>{
+        async function myPublication(onlyId="", afterPublish=null, preferredAudience=null){if(typeof onlyId!=="string")onlyId="";try{await flushSave();const d=await api('/api/my-publication');if(onlyId){d.portfolios=d.portfolios.filter(p=>p.id===onlyId);if(!d.portfolios.length){showToast('Only the portfolio owner can publish');return;}}const b=openModal({title:onlyId?(d.portfolios[0].published?'Publishing & visibility':'Publish portfolio'):'My publication manager',wide:true,bodyHTML:`${onlyId?'':`<p>${d.portfolios.filter(p=>p.published).length} published / ${d.portfolios.length} owned</p>`}<button class="btn btn-surface" id="mp-unpublish-all" ${d.portfolios.some(p=>p.published)?'':'disabled'}>Unpublish all my portfolios & teams</button>${d.portfolios.map(p=>`<div class="card"><strong>${esc(p.title)}</strong>${!p.published&&!p.offline_at?` <button class="btn btn-surface btn-xs" style="color:#b84b4b" data-mp-delete="${esc(p.id)}">Delete draft</button>`:''}<p>${p.published?'Published · '+esc(publicationAudiences[p.visibility]||'Private'):p.offline_at?'Offline · draft retained':'Draft'}</p>${offlineMarkup(p.offline_at)}${p.protected?'<p role="status">Protected against report abuse. Editing ends this protection and sends the portfolio for review. Automated holds can then apply again.</p>':''}${p.safety_review?'<p role="status">Public access is paused while this portfolio is reviewed.</p>':''}${publicationAudiencePicker(p,preferredAudience)}${publicationRecentChoice(p)}${publicationSectionPicker(p,d.focus,d.interest_groups)}<div class="publication-focus"><p role="status" class="${p.focus.eligible?'':'focus-issue'}"><strong>${p.focus.eligible?'Eligible to publish':'Preference mismatch'}</strong>${p.focus.issues.map(issue=>`<br>${esc(issue)}`).join('')}</p><label>Content identity <select class="input" data-mp-identity="${esc(p.id)}">${Object.entries(d.focus).map(([key,label])=>`<option value="${esc(key)}" ${p.focus.identity===key?'selected':''}>${esc(label)}</option>`).join('')}</select></label><div><button type="button" class="btn btn-surface" data-mp-save-identity="${esc(p.id)}">Save identity</button> <button type="button" class="btn btn-surface" data-open-mp-draft="${esc(p.id)}">Open draft</button></div></div>${p.projects.length?'<p>Choose projects to include</p>':''}${p.projects.map(x=>`<label class="toggle-row">${esc(x.title)} · ${x.published?'Published':'Private'}<input type="checkbox" data-mp-pf="${esc(p.id)}" data-mp-project="${esc(x.id)}" ${x.published?'checked':''}></label>`).join('')}<button class="btn btn-primary" data-mp-publish="${esc(p.id)}" ${p.focus.eligible&&!p.safety_review?'':'disabled'}>Publish</button>${p.published?`<button class="btn btn-surface" data-mp-unpublish="${esc(p.id)}">Unpublish</button>`:''}</div>`).join('')||'<p>No owned portfolios yet.</p>'}${owner?'<button class="btn btn-surface" id="mp-emergency">Global emergency unpublish</button>':''}`});const run=async(pid,action)=>{const p=d.portfolios.find(x=>x.id===pid);const audience=[...b.querySelectorAll('[data-mp-audience]')].find(input=>input.dataset.mpAudience===pid).value;const recent=[...b.querySelectorAll('[data-mp-recent]')].find(input=>input.dataset.mpRecent===pid);if(action==='publish'&&!audience)return;if(!confirm((action==='publish'?(supervisedSharing&&supervisedGroups.includes(p.id)&&audience==='public'?'Submit for adult review':publishLabels[audience]):'Unpublish')+' “'+p.title+'”?'))return;try{const selected=[...b.querySelectorAll('[data-mp-project]:checked')].filter(x=>x.dataset.mpPf===pid).map(x=>x.dataset.mpProject);const r=await api('/api/my-publication',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({portfolio:pid,action,projects:selected,revision:p.revision,...(action==='publish'?{visibility:audience,...(audience==='public'?{recent_opt_in:recent.checked}:{}),sections:[...b.querySelectorAll('[data-mp-section]:checked')].filter(input=>input.dataset.mpSection===pid).map(input=>input.value)}:{})})});portfolioRevisions[pid]=r.revision;draftRevision=r.draft_revision;const local=hubData.portfolios.find(x=>x.id===pid);if(local){local.onlinePublic=action==='publish';if(action==='publish'){local.discoverySections=r.sections;if(local.template==='resume'&&audience!=='private')local.resumeAudience=audience;}local.projects.forEach(x=>x.onlinePublic=action==='publish'&&selected.includes(x.id));}if(r.visibility)visibilityModes[pid]=r.visibility;await refreshDiscovery().catch(()=>{});showToast(action==='unpublish'?'Unpublished':supervisedSharing&&supervisedGroups.includes(pid)?'Group summary submitted for adult review. Public sharing is separate.':audience==='public'?'Published globally':audience==='private'?'Private snapshot saved':'Published');if(currentView==='hub')renderHub();else if(appData.id===pid)renderAll();if(action==='publish'&&afterPublish){closeModal();await afterPublish();}else await myPublication(onlyId,afterPublish);}catch(e){showToast(e.message);}};b.querySelectorAll('[data-open-mp-draft]').forEach(button=>button.onclick=()=>openPortfolioReference(button.dataset.openMpDraft,true));b.querySelectorAll('[data-mp-save-identity]').forEach(button=>button.onclick=async()=>{const p=d.portfolios.find(x=>x.id===button.dataset.mpSaveIdentity);const select=[...b.querySelectorAll('[data-mp-identity]')].find(input=>input.dataset.mpIdentity===p.id);try{const result=await api('/api/my-publication',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({portfolio:p.id,action:'identity',revision:p.revision,focus:select.value})});const local=hubData.portfolios.find(x=>x.id===p.id);if(local)local.contentFocus=result.focus.identity;portfolioRevisions[p.id]=result.revision;draftRevision=result.draft_revision;myPublication(onlyId,afterPublish,preferredAudience);}catch(error){showToast(error.message);}});b.querySelectorAll('[data-mp-delete]').forEach(x=>x.onclick=()=>deleteOwnedPortfolio(x.dataset.mpDelete,true));b.querySelectorAll('[data-mp-publish]').forEach(button=>{
                 const audience=[...b.querySelectorAll('[data-mp-audience]')].find(input=>input.dataset.mpAudience===button.dataset.mpPublish);
                 const recentRow=[...b.querySelectorAll('[data-mp-recent-row]')].find(row=>row.dataset.mpRecentRow===button.dataset.mpPublish);
                 const update=()=>{
-                    const pilot=ftcPilot&&d.portfolios.some(p=>p.id===button.dataset.mpPublish&&p.template==='ftc-team');
-                    button.textContent=pilot&&audience.value==='public'?'Submit for coach review':publishLabels[audience.value]||'Choose an audience';
+                    const supervised=supervisedSharing&&supervisedGroups.includes(button.dataset.mpPublish);
+                    button.textContent=supervised&&audience.value==='public'?'Submit for adult review':publishLabels[audience.value]||'Choose an audience';
                     button.disabled=!audience.value||button.dataset.publishBlocked==='true';
-                    recentRow.hidden=pilot||audience.value!=='public';
-                    if(pilot)recentRow.querySelector('input').checked=false;
+                    recentRow.hidden=supervised||audience.value!=='public';
+                    if(supervised)recentRow.querySelector('input').checked=false;
                     recentRow.querySelector('input').disabled=recentRow.hidden;
                 };
                 button.dataset.publishBlocked=String(button.disabled);
@@ -3088,7 +2847,7 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
             });
         }catch(error){showToast(error.message);}}
 
-        const sidebarDefault=['personal-workspace','manage-external-apps', 'drawer-quick-search', 'team-notifications', 'drawer-contact-quick', 'creator-insights', 'account-security', 'online-publish', 'management-dashboard', 'online-requests', 'draft-recovery', 'platform-inbox', 'moderation-portfolios', 'access-manage', 'planned-deletions', 'online-storage', 'team-limits', 'security-policy', 'online-backup'];
+        const sidebarDefault=['personal-workspace','manage-external-apps', 'drawer-quick-search', 'team-notifications', 'drawer-contact-quick', 'creator-insights', 'account-security', 'online-publish', 'management-dashboard', 'draft-recovery', 'platform-inbox', 'moderation-portfolios', 'access-manage', 'planned-deletions', 'online-storage', 'team-limits', 'security-policy', 'online-backup'];
         let sidebarOrder=[], sidebarLoaded=false;
         function applySidebarOrder(order){
             const drawer=document.getElementById('online-drawer');
@@ -3585,14 +3344,13 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
         function getVisibleSections() {
             const m = appData.modules;
             return appData.sectionOrder.filter(key => {
-                if (key === 'commissions') return false;
+                if (['jobs','finance','commissions'].includes(key)) return false;
                 if ((appData.hiddenSections||[]).includes(key)) return false;
                 if(key.startsWith("custom_")) return (appData.customSections||[]).some(s=>s.id===key && (!isVisitorMode||!s.private));
-                if (['finance','resources','courses'].includes(key)) return !!m[key] && (!isVisitorMode || appData[key+'Private']===false);
+                if (['resources','courses'].includes(key)) return !!m[key] && (!isVisitorMode || appData[key+'Private']===false);
                 if (key === 'certs' && !m.certs) return false;
                 if (key === 'artworks' && !m.art) return false;
                 if (key === 'music' && !m.music) return false;
-                if (key === 'jobs' && !m.jobs && appData.template!=='job-application' && !appData.jobs) return false;
                 if (key === 'todos') {
                     if (!m.todos) return false;
                     if (isVisitorMode && appData.todoSettings.private) return false;
@@ -3602,14 +3360,11 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
         }
 
         const isBookPortfolio = portfolio => ['writer','mangaka'].includes(portfolio.template);
-        const hasCatalogue = portfolio => portfolio.template==='sales' || isBookPortfolio(portfolio);
         function getDefaultSectionLabel(key) {
             if(key==='artworks' && isBookPortfolio(appData))return 'Book pages';
             if(key.startsWith('custom_')) return (appData.customSections||[]).find(s=>s.id===key)?.title||'Custom section';
             if (key === 'community') return 'Community';
             if (key === 'courses') return 'Courses';
-            if (key === 'jobs') return 'Jobs & opportunities';
-            if (key === 'finance') return 'Finance & Charts';
             if (key === 'resources') return 'Team Resources';
             if (key === 'about') return appData.kind === 'group' ? t('team') : t('about');
             return t(key);
@@ -3623,7 +3378,7 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
 
         function sectionPrivacy(key) {
             if (key==='todos') return [appData.todoSettings,'private'];
-            if (['resources','finance','courses'].includes(key)) return [appData,key+'Private'];
+            if (['resources','courses'].includes(key)) return [appData,key+'Private'];
             return [appData.customSections?.find(section=>section.id===key),'private'];
         }
         function privacyPill(key) {
@@ -3643,7 +3398,7 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
         }
 
         function getSectionCount(key) {
-            if(key.startsWith('custom_')){const section=appData.customSections?.find(s=>s.id===key);return (section?.creativeWork?.entries || section?.commissionSet?.tiers || section?.photoGallery?.photos || section?.items || []).length;}
+            if(key.startsWith('custom_')){const section=appData.customSections?.find(s=>s.id===key);return (section?.creativeWork?.entries || section?.photoGallery?.photos || section?.items || []).length;}
             if (key === 'about') return appData.kind === 'group' ? (appData.profiles.length) : appData.profiles.length;
             if (key === 'projects') return appData.projects.filter(p => p.status !== 'completed' && p.status !== 'archived').length;
             if (key === 'archive') return appData.projects.filter(p => p.status === 'completed' || p.status === 'archived').length;
@@ -3654,7 +3409,7 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
             if (key === 'certs') return appData.certs.length;
             if (key === 'artworks') return appData.artworks.length;
             if (key === 'music') return appData.musicTracks.length;
-            if (['finance','resources','courses'].includes(key)) return (appData[key]||[]).length;
+            if (['resources','courses'].includes(key)) return (appData[key]||[]).length;
             return '';
         }
 
@@ -3677,7 +3432,7 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
         }
 
 
-        function sectionIcon(k){const sec=(appData.customSections||[]).find(x=>x.id===k);if(sec?.saleListingId)return 'case';if(sec?.photoGallery)return 'image';return sec?.engineering?.kind||(sec?.spreadsheet?'spreadsheet':({projects:'folder',archive:'folder',about:'users',community:'users',jobs:'case',courses:'book',music:'music',resources:'folder',upcoming:'gantt'}[k]||'file'));}
+        function sectionIcon(k){const sec=(appData.customSections||[]).find(x=>x.id===k);if(sec?.photoGallery)return 'image';return sec?.engineering?.kind||(sec?.spreadsheet?'spreadsheet':({projects:'folder',archive:'folder',about:'users',community:'users',courses:'book',music:'music',resources:'folder',upcoming:'gantt'}[k]||'file'));}
         function renderSidebar() {
             document.getElementById('hub-count-badge').textContent = hubData.portfolios.length;
             document.getElementById('chk-compact').checked = !!appData.settings.compact;
@@ -3711,11 +3466,9 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
             document.getElementById('chk-todo-private').checked = !!appData.todoSettings.private;
             document.getElementById('row-todo-private').classList.toggle('hidden', !appData.modules.todos);
 
-            for(const k of ['finance','resources']) {
-                document.getElementById('chk-mod-'+k).checked=!!appData.modules[k];
-                document.getElementById('chk-'+k+'-private').checked=appData[k+'Private']!==false;
-                document.getElementById('row-'+k+'-private').classList.toggle('hidden',!appData.modules[k]);
-            }
+            document.getElementById('chk-mod-resources').checked=!!appData.modules.resources;
+            document.getElementById('chk-resources-private').checked=appData.resourcesPrivate!==false;
+            document.getElementById('row-resources-private').classList.toggle('hidden',!appData.modules.resources);
             // Color pickers & swatches
             document.getElementById('inp-color-1').value = appData.settings.color1 || '#C85A32';
             document.getElementById('inp-color-2').value = appData.settings.color2 || '#3A6B7C';
@@ -4019,47 +3772,36 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
         }
 
         /* ================= SECTION RENDERERS ================= */
-        function extraChart(c) {
-            const rows=c.rows||[], vals=rows.map(r=>Number(r.value)||0), lo=Math.min(0,...vals), hi=Math.max(0,...vals), span=hi-lo||1;
-            const y=v=>145-(v-lo)/span*125, x=i=>30+i*300/Math.max(1,rows.length-1), color=/^#[0-9a-f]{6}$/i.test(c.color)?c.color:'#64748b';
-            let graphic='';
-            if(c.type==='line') graphic=`<polyline points="${vals.map((v,i)=>`${x(i)},${y(v)}`).join(' ')}" fill="none" stroke="${color}" stroke-width="3"/>${vals.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="${validColor(rows[i].color)||color}"/>`).join('')}`;
-            else {const w=300/Math.max(1,rows.length);graphic=vals.map((v,i)=>`<rect x="${30+i*w+w*.15}" y="${Math.min(y(v),y(0))}" width="${w*.7}" height="${Math.abs(y(v)-y(0))}" fill="${validColor(rows[i].color)||color}" rx="2"/>`).join('');}
-            return `<svg viewBox="0 0 360 160" role="img" aria-label="${esc(c.title)}" style="width:100%;max-height:230px"><line x1="20" x2="340" y1="${y(0)}" y2="${y(0)}" stroke="currentColor" opacity=".4"/>${graphic}</svg><div class="extra-values">${rows.map(r=>`<div><span>${esc(r.label)}</span><strong>${esc(Number(r.value).toLocaleString())} ${esc(c.unit||'')}</strong></div>`).join('')}</div>`;
-        }
         function renderExtraSection(sec,key) {
-            const list=appData[key]||[], chart=key==='finance';
-            sec.innerHTML=`<div class="section-head">${renderSectionTitleHTML(key)}<button class="btn btn-primary btn-sm edit-only" data-extra-add>+ ${chart?'Chart':'Link'}</button></div><div class="grid-projects">${list.map((item,i)=>`<article class="card"><div class="extra-head"><strong>${esc(item.title)}</strong><span class="edit-only"><button class="btn btn-ghost btn-xs" data-extra-edit="${i}">Edit</button><button class="btn btn-ghost btn-xs" data-extra-delete="${i}">Delete</button></span></div>${chart?extraChart(item):`<p>${esc(item.description||'')}</p>${window.PortfolioUI.portfolioLink(item.url)?`<a class="link-chip" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">Open resource ↗</a>`:'<small>Resource link unavailable</small>'}`}</article>`).join('')}</div>${!list.length?'<div class="card section-empty">Nothing added yet.</div>':''}`;
+            const list=appData[key]||[];
+            sec.innerHTML=`<div class="section-head">${renderSectionTitleHTML(key)}<button class="btn btn-primary btn-sm edit-only" data-extra-add>+ Link</button></div><div class="grid-projects">${list.map((item,i)=>`<article class="card"><div class="extra-head"><strong>${esc(item.title)}</strong><span class="edit-only"><button class="btn btn-ghost btn-xs" data-extra-edit="${i}">Edit</button><button class="btn btn-ghost btn-xs" data-extra-delete="${i}">Delete</button></span></div><p>${esc(item.description||'')}</p>${window.PortfolioUI.portfolioLink(item.url)?`<a class="link-chip" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">Open resource ↗</a>`:'<small>Resource link unavailable</small>'}</article>`).join('')}</div>${!list.length?'<div class="card section-empty">Nothing added yet.</div>':''}`;
             sec.querySelector('[data-extra-add]').onclick=()=>editExtra(key,-1);
             sec.querySelectorAll('[data-extra-edit]').forEach(b=>b.onclick=()=>editExtra(key,Number(b.dataset.extraEdit)));
             sec.querySelectorAll('[data-extra-delete]').forEach(b=>b.onclick=()=>openConfirmModal('Delete this item?',()=>{appData[key].splice(Number(b.dataset.extraDelete),1);saveData();renderAll();}));
         }
         function editExtra(key,i) {
             if(!canEditPortfolio())return;
-            const chart=key==='finance', item=appData[key][i]||{title:'',type:'bar',unit:'EUR',color:appData.settings.color1,rows:[],url:'',description:''};
-            const body=openModal({title:chart?'Chart settings':'Team resource',bodyHTML:`<div class="field"><label>Title</label><input class="input" id="extra-title" maxlength="120" value="${esc(item.title)}"></div>${chart?`<div class="field-row"><div class="field"><label>Chart type</label><select class="select" id="extra-type"><option value="bar" ${item.type==='bar'?'selected':''}>Bar</option><option value="line" ${item.type==='line'?'selected':''}>Line</option></select></div><div class="field"><label>Unit</label><input class="input" id="extra-unit" maxlength="20" value="${esc(item.unit||'')}"></div><div class="field"><label>Color</label><input type="color" id="extra-color" value="${esc(item.color||'#64748b')}"></div></div><div class="field"><label>Data — one label and value per line, separated by a semicolon; optional third field: #RRGGBB</label><textarea class="textarea" id="extra-data" rows="8" placeholder="Budget;1000&#10;Expenses;450">${esc((item.rows||[]).map(r=>r.label+';'+r.value+(r.color?';'+r.color:'')).join('\n'))}</textarea></div>`:`<div class="field"><label>HTTPS URL</label><input class="input" id="extra-url" value="${esc(item.url||'')}"></div><div class="field"><label>Description</label><textarea class="textarea" id="extra-desc">${esc(item.description||'')}</textarea></div>`}`,onSave:()=>{
+            const item=appData[key][i]||{title:'',url:'',description:''};
+            const body=openModal({title:'Team resource',bodyHTML:`<div class="field"><label>Title</label><input class="input" id="extra-title" maxlength="120" value="${esc(item.title)}"></div><div class="field"><label>HTTPS URL</label><input class="input" id="extra-url" value="${esc(item.url||'')}"></div><div class="field"><label>Description</label><textarea class="textarea" id="extra-desc">${esc(item.description||'')}</textarea></div>`,onSave:()=>{
                 const title=body.querySelector('#extra-title').value.trim();if(!title){showToast('Enter a title');return false;}let value={title};
-                if(chart){const lines=body.querySelector('#extra-data').value.split(/\r?\n/).filter(x=>x.trim());const rows=lines.map(l=>{const parts=l.split(';');return {label:parts[0].trim(),value:(parts.length===2||parts.length===3)&&parts[1].trim()?Number(parts[1]):NaN,...(parts.length===3?{color:parts[2].trim()}: {})};});if(!rows.length||rows.length>50||rows.some(r=>!r.label||r.label.length>120||(r.color!==undefined&&!validColor(r.color))||!Number.isFinite(r.value)||Math.abs(r.value)>1e12)){showToast('Enter 1–50 valid label;value rows');return false;}value={...value,rows,type:body.querySelector('#extra-type').value,unit:body.querySelector('#extra-unit').value.trim(),color:body.querySelector('#extra-color').value};}
-                else {let url;try{url=window.PortfolioUI.portfolioLink(body.querySelector('#extra-url').value.trim());if(!url)throw Error();}catch(e){showToast('Enter a valid HTTPS URL');return false;}value={...value,url:url.href,description:body.querySelector('#extra-desc').value.trim()};}
+                let url;try{url=window.PortfolioUI.portfolioLink(body.querySelector('#extra-url').value.trim());if(!url)throw Error();}catch(e){showToast('Enter a valid HTTPS URL');return false;}value={...value,url:url.href,description:body.querySelector('#extra-desc').value.trim()};
                 if(i<0)appData[key].push(value);else appData[key][i]=value;saveData();renderAll();
             }});
         }
 
-        async function manageSections(initialListingId){
+        async function manageSections(){
             if(!canEditPortfolio())return;
             const portfolioId=appData.id;
             const connected=await api('/api/my-connected-platforms').then(d=>d.items).catch(()=>[]);
             if(appData.id!==portfolioId||!canEditPortfolio())return;
-            const groups=[['Engineering & management',[['gantt','Gantt planning'],['bom','Bill of Materials'],['requirements','Requirements'],['risk','Risk register'],['validation','Test & validation'],['issues','Issue tracker'],['ftc-team','FIRST Tech Challenge team']]],['Documents & data',[['spreadsheet','Excel spreadsheet'],['calculations','Technical calculations'],['text','Custom module'],['case-study','Case study'],['connections','Connected platforms'],['code','Code samples'],['finance','Finance & charts'],['resources','Team resources']]],['Creative & community',[['artworks',isBookPortfolio(appData)?'Book pages':'Media gallery'],['music','Music'],['community','Community engagement'],['jobs','Jobs & opportunities'],['courses','Courses']]]];
+            const groups=[['Engineering & management',[['gantt','Gantt planning'],['bom','Bill of Materials'],['requirements','Requirements'],['risk','Risk register'],['validation','Test & validation'],['issues','Issue tracker'],['ftc-team','FIRST Tech Challenge team']]],['Documents & data',[['spreadsheet','Excel spreadsheet'],['calculations','Technical calculations'],['text','Custom module'],['case-study','Case study'],['connections','Connected platforms'],['code','Code samples'],['resources','Team resources']]],['Creative & community',[['artworks',isBookPortfolio(appData)?'Book pages':'Media gallery'],['music','Music'],['community','Community engagement'],['courses','Courses']]]];
             groups.push(['Documents',[['file-document','PDF document']]]);
             if(appData.template==='ftc-archive'||window.PortfolioCreation.roboticsCode(appData.template))groups[0][1]=groups[0][1].filter(([key])=>key!=='ftc-team');
             groups[2][1].unshift(['photo-gallery','Photo canvas']);
             groups.unshift(['Professional workflows',[...Object.entries(window.NexoviaCreativeLibrary.labels)]]);
             if(appData.template==='researcher')groups[1][1].unshift(['dataset','Dataset versions']);
             if(appData.template==='architect')groups[1][1].unshift(['drawing','Drawing revisions']);
-            const salesTemplate=hasCatalogue(appData);
-            if(salesTemplate)groups.unshift(['Sales catalogue',[['sale-listing',isBookPortfolio(appData)?'Book listing':'Sales listing']]]);
-            let selected='text';const built={finance:'finance',resources:'resources',artworks:'art',music:'music',community:null,jobs:'jobs',
+            let selected='text';const built={resources:'resources',artworks:'art',music:'music',community:null,
                 courses:'courses',projects:null,certs:'certs',goals:null,upcoming:null,todos:'todos',interests:null,archive:null};
             groups.push(['Restore a built-in module',[
                 ['projects','Active projects'],['certs','Certificates and studies'],['goals','Goals'],['upcoming','Upcomings'],
@@ -4078,7 +3820,7 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
                 });
             }
             if(restore.length)groups.unshift(['Built-in sections · Add or restore',restore]);
-            const body=openModal({title:'Add module',wide:true,saveLabel:'Add module',bodyHTML:`<div class="field"><label for="module-search">Search modules</label><div class="module-search-row"><input class="input" id="module-search" placeholder="Search modules…" aria-controls="module-library"><button type="button" class="btn btn-surface btn-sm" id="module-clear" hidden>Clear</button></div><small role="status" id="module-results"></small></div><div id="module-library">${groups.map(([group,items])=>`<div class="module-group"><h4>${esc(group)}</h4><div class="module-grid">${items.map(([k,label])=>`<button type="button" class="btn btn-surface module-choice" data-kind="${k}" aria-pressed="${k==='text'}">${workspaceIcon(['sale-listing','case-study','ftc-team'].includes(k)?'case':k==='photo-gallery'?'image':k==='file-document'?'file':k)}${esc(label)}</button>`).join('')}</div></div>`).join('')}</div><div class="field" id="module-title-field"><label>Module name</label><input class="input" id="custom-new" maxlength="100" value="Custom module"></div><fieldset id="module-connections" hidden><legend>Import connected identities</legend>${connected.map((item,i)=>`<label class="toggle-row">${esc(item.provider)}${item.provider==='Twitch'?' channel link':''} · ${esc(item.label)} <input type="checkbox" data-import-identity="${i}"></label>`).join('')||'<p>Connect an account in Manage External Apps first.</p>'}<p>The new module starts private. Publish it only if you want to share these identities.</p></fieldset>`,onSave:()=>{if(!canEditPortfolio())return false;if(body.querySelector('.module-choice[aria-pressed="true"]')?.hidden){showToast('Select a visible module');return false;}if(selected==='sale-listing')return addListing();if(Object.hasOwn(built,selected)){if(appData.id!==portfolioId||layoutLocked()){showToast('Layout unavailable. Reopen Add module when editing is available.');return false;}appData.hiddenSections=appData.hiddenSections.filter(k=>k!==selected);if(built[selected])appData.modules[built[selected]]=true;saveData();renderAll();return;}const title=body.querySelector('#custom-new').value.trim();if(!title){showToast('Enter a module name');return false;}if(appData.customSections.length>=30){showToast('Maximum 30 custom sections');return false;}const items=selected==='connections'?[...body.querySelectorAll('[data-import-identity]:checked')].map(input=>{const source=connected[Number(input.dataset.importIdentity)];return {title:source.provider,text:source.label,url:source.url};}):[];if(selected==='case-study')items.push(...window.PortfolioCreation.caseStudyItems());if(selected==='connections'&&!items.length){showToast('Choose a connected platform');return false;}const id='custom_'+uid();appData.customSections.push({id,title,private:true,items,...(selected==='commission-set'?{commissionSet:emptyCommissionSet()}:Object.hasOwn(window.NexoviaCreativeLibrary.labels,selected)?{creativeWork:window.NexoviaCreativeLibrary.empty(selected)}:['drawing','dataset'].includes(selected)?{revisionKind:selected,versions:[]}:selected==='photo-gallery'?{photoGallery:window.NexoviaPhotos.empty()}:selected==='spreadsheet'?{spreadsheet:{sheets:[]}}:selected==='code'?{format:'code'}:selected==='file-document'?{document:{file:'',allowDownload:false}}:selected==='ftc-team'?{ftcTeam:{number:'',season:'',summary:'',pdf:''}}:['text','connections','case-study'].includes(selected)?{}:{engineering:{kind:selected,rows:[],downloads:false,hidePrices:true}})});appData.sectionOrder.push(id);saveData();renderAll();}});
+            const body=openModal({title:'Add module',wide:true,saveLabel:'Add module',bodyHTML:`<div class="field"><label for="module-search">Search modules</label><div class="module-search-row"><input class="input" id="module-search" placeholder="Search modules…" aria-controls="module-library"><button type="button" class="btn btn-surface btn-sm" id="module-clear" hidden>Clear</button></div><small role="status" id="module-results"></small></div><div id="module-library">${groups.map(([group,items])=>`<div class="module-group"><h4>${esc(group)}</h4><div class="module-grid">${items.map(([k,label])=>`<button type="button" class="btn btn-surface module-choice" data-kind="${k}" aria-pressed="${k==='text'}">${workspaceIcon(['case-study','ftc-team'].includes(k)?'case':k==='photo-gallery'?'image':k==='file-document'?'file':k)}${esc(label)}</button>`).join('')}</div></div>`).join('')}</div><div class="field" id="module-title-field"><label>Module name</label><input class="input" id="custom-new" maxlength="100" value="Custom module"></div><fieldset id="module-connections" hidden><legend>Import connected identities</legend>${connected.map((item,i)=>`<label class="toggle-row">${esc(item.provider)}${item.provider==='Twitch'?' channel link':''} · ${esc(item.label)} <input type="checkbox" data-import-identity="${i}"></label>`).join('')||'<p>Connect an account in Manage External Apps first.</p>'}<p>The new module starts private. Publish it only if you want to share these identities.</p></fieldset>`,onSave:()=>{if(!canEditPortfolio())return false;if(body.querySelector('.module-choice[aria-pressed="true"]')?.hidden){showToast('Select a visible module');return false;}if(Object.hasOwn(built,selected)){if(appData.id!==portfolioId||layoutLocked()){showToast('Layout unavailable. Reopen Add module when editing is available.');return false;}appData.hiddenSections=appData.hiddenSections.filter(k=>k!==selected);if(built[selected])appData.modules[built[selected]]=true;saveData();renderAll();return;}const title=body.querySelector('#custom-new').value.trim();if(!title){showToast('Enter a module name');return false;}if(appData.customSections.length>=30){showToast('Maximum 30 custom sections');return false;}const items=selected==='connections'?[...body.querySelectorAll('[data-import-identity]:checked')].map(input=>{const source=connected[Number(input.dataset.importIdentity)];return {title:source.provider,text:source.label,url:source.url};}):[];if(selected==='case-study')items.push(...window.PortfolioCreation.caseStudyItems());if(selected==='connections'&&!items.length){showToast('Choose a connected platform');return false;}const id='custom_'+uid();appData.customSections.push({id,title,private:true,items,...(Object.hasOwn(window.NexoviaCreativeLibrary.labels,selected)?{creativeWork:window.NexoviaCreativeLibrary.empty(selected)}:['drawing','dataset'].includes(selected)?{revisionKind:selected,versions:[]}:selected==='photo-gallery'?{photoGallery:window.NexoviaPhotos.empty()}:selected==='spreadsheet'?{spreadsheet:{sheets:[]}}:selected==='code'?{format:'code'}:selected==='file-document'?{document:{file:'',allowDownload:false}}:selected==='ftc-team'?{ftcTeam:{number:'',season:'',summary:'',pdf:''}}:['text','connections','case-study'].includes(selected)?{}:{engineering:{kind:selected,rows:[],downloads:false,hidePrices:true}})});appData.sectionOrder.push(id);saveData();renderAll();}});
             const search=body.querySelector('#module-search');
             const clear=body.querySelector('#module-clear');
             const results=body.querySelector('#module-results');
@@ -4104,49 +3846,7 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
             search.oninput=filterModules;
             clear.onclick=()=>{search.value='';filterModules();search.focus();};
             filterModules();
-            body.querySelectorAll('.module-choice').forEach(b=>b.onclick=()=>{selected=b.dataset.kind;body.querySelectorAll('.module-choice').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));body.querySelector('#custom-new').value=b.textContent.trim();body.querySelector('#module-title-field').hidden=Object.hasOwn(built,selected)||selected==='sale-listing';if(salesTemplate)toggleListingPicker(selected==='sale-listing');body.querySelector('#module-connections').hidden=selected!=='connections';filterModules();});
-            let listingPicker, listingSelect, listingRequest;
-            function toggleListingPicker(show){
-                listingPicker.hidden=!show;
-                if(!show||listingRequest)return;
-                listingRequest=api('/sales/'+encodeURIComponent(portfolioId)+'?view=editor-modules')
-                    .then(({listings})=>{
-                        listingSelect.replaceChildren(new Option(listings.length?'Choose a listing':'No saved listings yet',''));
-                        for(const item of listings){
-                            listingSelect.add(new Option(item.title+(item.available?'':' · Hidden'),String(item.id)));
-                        }
-                        if(Number.isSafeInteger(initialListingId))listingSelect.value=String(initialListingId);
-                        listingSelect.disabled=!listings.length;
-                    }).catch(()=>{
-                        listingSelect.replaceChildren(new Option('Could not load listings. Reopen to retry.',''));
-                        listingRequest=null;
-                    });
-            }
-            async function addListing(){
-                if(appData.id!==portfolioId||!canEditPortfolio())return false;
-                const id=Number(listingSelect.value);
-                if(!Number.isSafeInteger(id)||id<1){showToast('Choose a saved listing');return false;}
-                if(appData.customSections.some(section=>section.saleListingId===id)){
-                    showToast('This listing already has a module');return false;
-                }
-                if(appData.customSections.length>=30){showToast('Maximum 30 custom sections');return false;}
-                const key='custom_'+uid();
-                appData.customSections.push({id:key,title:'Sales listing',private:!listingPicker.querySelector('[data-publish]').checked,items:[],saleListingId:id});
-                appData.sectionOrder.push(key);
-                saveData();
-                renderAll();
-                await flushSave();
-                document.getElementById('sec-'+key)?.scrollIntoView({block:'nearest'});
-                showToast('Listing added to your portfolio draft');
-            }
-            if(salesTemplate){
-                listingPicker=document.createElement('div');
-                listingPicker.hidden=true;
-                listingPicker.innerHTML=`<label class="field">Saved item or bundle<select class="select" disabled><option value="">Loading listings…</option></select></label><label class="toggle-row">Show this module when published<input type="checkbox" data-publish checked></label><a class="link-chip" href="/sales/${encodeURIComponent(portfolioId)}">Manage catalogue listings</a>`;
-                listingSelect=listingPicker.querySelector('select');
-                body.querySelector('#module-title-field').after(listingPicker);
-                if(Number.isSafeInteger(initialListingId))body.querySelector('[data-kind="sale-listing"]').click();
-            }
+            body.querySelectorAll('.module-choice').forEach(b=>b.onclick=()=>{selected=b.dataset.kind;body.querySelectorAll('.module-choice').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));body.querySelector('#custom-new').value=b.textContent.trim();body.querySelector('#module-title-field').hidden=Object.hasOwn(built,selected);body.querySelector('#module-connections').hidden=selected!=='connections';filterModules();});
             const github=document.createElement('div');
             body.prepend(github);
             const portfolio=appData;
@@ -4394,7 +4094,7 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
                 await flushSave();
                 const data=await api('/api/ftc-team?portfolio='+encodeURIComponent(pid));
                 const form=openModal({title:data.program+' team management',bodyHTML:
-                    (ftcPilot&&data.program==='FTC'?pilotHelp:teamHelp+'<p>Choose an admin as captain. To invite a mentor, select a known account in Team members and choose Mentor. Only verified adults can accept. Team badges never unlock sensitive material such as distressing news. Sexual content is banned.</p>')+
+                    (supervisedSharing&&supervisedGroups.includes(pid)?supervisedHelp:teamHelp+'<p>Choose an admin as captain. To invite a mentor, select a known account in Team members and choose Mentor. Only verified adults can accept. Team badges never unlock sensitive material such as distressing news. Sexual content is banned.</p>')+
                     (data.original?'<details class="creation-extras"><summary>Verified '+esc(data.program)+' Team Maker</summary><p>Staff check the original team maker and official team page. Approval gives the maker a combined 2 GB on the free plan, once per account. Members get a team badge. Use a public team page without personal details.</p>'+
                         (data.maker_status?'<p>Review status · '+esc(data.maker_status)+'</p>':'<label>Official team page<input class="input" type="url" maxlength="500" placeholder="https://" data-maker-source></label>'+(data.program==='FTC'?'<label>Team contact email<input class="input" type="email" data-review-email required autocomplete="off" maxlength="254"></label><label>Team Discord username (optional)<input class="input" data-review-discord maxlength="32" autocomplete="off" placeholder="Without @"></label><small>Use a team-managed address and handle. Only reviewers can see these fields. We clear them after the decision. You can publish before approval.</small>':'')+'<button class="btn btn-primary" data-maker-submit>Request team verification</button>')+'</details>':'')+
 
@@ -4467,7 +4167,7 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
         function editCustomSection(key){
             if(!canEditPortfolio())return;
             const original=appData.customSections.find(x=>x.id===key);if(!original)return;
-            if(original.creativeWork||original.commissionSet){
+            if(original.creativeWork){
                 const portfolio=appData;
                 const modal=openModal({title:'Module settings',bodyHTML:'<label>Module name<input class="input" data-module-name maxlength="100" value="'+esc(original.title)+'"></label><label><input type="checkbox" data-module-private'+(original.private?' checked':'')+'> Private module</label>',saveLabel:'Save module settings',onSave:()=>{
                     if(!canEditPortfolio()||appData!==portfolio||!portfolio.customSections.includes(original))return false;
@@ -4478,7 +4178,7 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
                 }});
                 return;
             }
-            if(original.saleListingId){location.assign('/sales/'+encodeURIComponent(appData.id)+'?edit='+original.saleListingId);return;}if(original.photoGallery)return editPhotoGallery(original);if(original.ftcTeam)return editFtcTeam(original);if(original.document)return editDocument(original);if(original.revisionKind)return editVersions(original);if(original.engineering)return editEngineering(original);if(original.spreadsheet)return editSpreadsheet(original);
+            if(original.photoGallery)return editPhotoGallery(original);if(original.ftcTeam)return editFtcTeam(original);if(original.document)return editDocument(original);if(original.revisionKind)return editVersions(original);if(original.engineering)return editEngineering(original);if(original.spreadsheet)return editSpreadsheet(original);
             const d=JSON.parse(JSON.stringify(original));
             const body=openModal({title:'Customize section',wide:true,bodyHTML:`<div class="field"><label>Section name</label><input class="input" id="cs-title" maxlength="100" value="${esc(getSectionLabel(key))}"></div><label class="toggle-row">Private (excluded from publication)<input type="checkbox" id="cs-private" ${d.private?'checked':''}></label><div id="cs-items"></div><button class="btn btn-primary" id="cs-add">+ Add item</button> <button class="btn btn-surface" id="cs-delete">Delete section</button>`,onSave:()=>{const title=body.querySelector('#cs-title').value.trim();if(!title||d.items.some(it=>!it.title.trim())){showToast('Enter all titles');return false;}for(const it of d.items){it.title=it.title.trim();it.url=(it.url||'').trim();if(it.url){try{const u=window.PortfolioUI.portfolioLink(it.url);if(!u)throw Error();it.url=u.href;}catch(e){showToast('Enter valid HTTPS links');return false;}}}d.title=title;d.private=body.querySelector('#cs-private').checked;Object.assign(original,d);delete appData.customTitles[key];saveData();renderAll();}});
             const draw=()=>{const el=body.querySelector('#cs-items');el.innerHTML=d.items.map((it,i)=>`<div class="card" style="margin:10px 0"><strong>Item ${i+1}</strong> <button class="btn btn-surface btn-xs" data-remove="${i}">Remove</button> <button class="btn btn-surface btn-xs" data-up="${i}" ${i===0?'disabled':''}>↑</button> <button class="btn btn-surface btn-xs" data-down="${i}" ${i===d.items.length-1?'disabled':''}>↓</button><div class="field"><label>Title</label><input class="input" maxlength="120" data-f="title" data-i="${i}" value="${esc(it.title)}"></div><div class="field"><label>Content</label><textarea class="textarea" maxlength="20000" data-f="text" data-i="${i}">${esc(it.text||'')}</textarea></div><div class="field"><label>Text box shape<select class="select" data-f="shape" data-i="${i}">${textShapeOptions(it.shape)}</select></label></div><div class="field"><label>HTTPS link (optional)</label><input class="input" maxlength="2048" data-f="url" data-i="${i}" value="${esc(it.url||'')}"></div></div>`).join('');el.querySelectorAll('[data-f]').forEach(x=>x.oninput=()=>d.items[+x.dataset.i][x.dataset.f]=x.value);el.querySelectorAll('[data-remove]').forEach(x=>x.onclick=()=>{d.items.splice(+x.dataset.remove,1);draw();});const move=(i,n)=>{[d.items[i],d.items[i+n]]=[d.items[i+n],d.items[i]];draw();};el.querySelectorAll('[data-up]').forEach(x=>x.onclick=()=>move(+x.dataset.up,-1));el.querySelectorAll('[data-down]').forEach(x=>x.onclick=()=>move(+x.dataset.down,1));};draw();body.querySelector('#cs-add').onclick=()=>{if(d.items.length>=100)return showToast('Maximum 100 items');d.items.push({title:'',text:'',url:''});draw();body.querySelectorAll('[data-f="title"]')[d.items.length-1].focus();};body.querySelector('#cs-delete').onclick=()=>{if(!confirm('Delete this section and all items?'))return;appData.customSections=appData.customSections.filter(x=>x.id!==key);appData.sectionOrder=appData.sectionOrder.filter(x=>x!==key);appData.hiddenSections=appData.hiddenSections.filter(x=>x!==key);delete appData.customTitles[key];saveData();closeModal();renderAll();};
@@ -4514,7 +4214,7 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
                 save:()=>{saveData();renderAll();}
             });
         }
-        function renderCustomSection(sec,key){const s=appData.customSections.find(x=>x.id===key);if(!s)return;if(s.commissionSet)return renderCommissionsSection(sec,s);if(s.creativeWork)return renderCreativeSection(sec,s);if(s.ftcTeam)return renderFtcTeam(sec,s);if(s.document)return renderDocument(sec,s);if(s.photoGallery)return renderPhotoGallery(sec,s,key);if(s.saleListingId){sec.dataset.saleListing=s.saleListingId;sec.innerHTML=`<div class="section-head">${renderSectionTitleHTML(key)}</div><div class="card" data-sale-card role="status">Loading listing…</div>`;return;}if(s.revisionKind){sec.dataset.downloadPortfolio=appData.id;sec.innerHTML=revisionHeader(s);return window.NexoviaVersions.render(sec,s,()=>editVersions(s));}if(s.engineering)return renderEngineering(sec,s);if(s.spreadsheet)return renderSpreadsheet(sec,s);const edit=canEditPortfolio();sec.innerHTML=`<div class="section-head custom-section-head"><h3><span>${esc(getSectionLabel(key))}</span>${privacyPill(key)}${edit?`<button type="button" class="btn btn-ghost btn-xs custom-pencil" data-custom-settings title="Edit section (${s.private?'Private':'Public on publish'})" aria-label="Edit section">✎</button>`:''}</h3>${edit?'<button type="button" class="btn btn-primary btn-sm" data-custom-add>Add</button>':''}</div>${edit&&s.format==='code'?'<p>Anyone with access can copy these samples. Remove passwords, tokens and sensitive information before sharing.</p>':''}<div class="grid-2 custom-item-grid">${s.items.map((it,index)=>`<article class="card" data-text-shape="${Object.hasOwn(textShapes,it.shape)?it.shape:'rounded'}"><div class="custom-item-head"><strong>${esc(it.title)}</strong>${edit?`<button type="button" class="btn btn-ghost btn-icon" data-text-shape-edit="${index}" aria-label="Edit text box shape" title="Edit text box shape">${workspaceIcon('edit')}</button>`:''}</div>${s.format==='code'?`<pre style="white-space:pre-wrap;overflow-wrap:anywhere"><code>${esc(it.text||'')}</code></pre>`:`<p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(it.text||'')}</p>`}${window.PortfolioUI.portfolioLink(it.url)?`<a class="link-chip" href="${esc(safeUrl(it.url))}" target="_blank" rel="noopener noreferrer">Open link</a>`:''}</article>`).join('')}</div>`;if(edit){sec.querySelector('[data-custom-settings]').onclick=()=>editCustomSection(key);sec.querySelector('[data-custom-add]').onclick=()=>quickAddCustomItem(key);sec.querySelectorAll('[data-text-shape-edit]').forEach(button=>button.onclick=()=>editTextShape(s,Number(button.dataset.textShapeEdit)));}}
+        function renderCustomSection(sec,key){const s=appData.customSections.find(x=>x.id===key);if(!s)return;if(s.creativeWork)return renderCreativeSection(sec,s);if(s.ftcTeam)return renderFtcTeam(sec,s);if(s.document)return renderDocument(sec,s);if(s.photoGallery)return renderPhotoGallery(sec,s,key);if(s.revisionKind){sec.dataset.downloadPortfolio=appData.id;sec.innerHTML=revisionHeader(s);return window.NexoviaVersions.render(sec,s,()=>editVersions(s));}if(s.engineering)return renderEngineering(sec,s);if(s.spreadsheet)return renderSpreadsheet(sec,s);const edit=canEditPortfolio();sec.innerHTML=`<div class="section-head custom-section-head"><h3><span>${esc(getSectionLabel(key))}</span>${privacyPill(key)}${edit?`<button type="button" class="btn btn-ghost btn-xs custom-pencil" data-custom-settings title="Edit section (${s.private?'Private':'Public on publish'})" aria-label="Edit section">✎</button>`:''}</h3>${edit?'<button type="button" class="btn btn-primary btn-sm" data-custom-add>Add</button>':''}</div>${edit&&s.format==='code'?'<p>Anyone with access can copy these samples. Remove passwords, tokens and sensitive information before sharing.</p>':''}<div class="grid-2 custom-item-grid">${s.items.map((it,index)=>`<article class="card" data-text-shape="${Object.hasOwn(textShapes,it.shape)?it.shape:'rounded'}"><div class="custom-item-head"><strong>${esc(it.title)}</strong>${edit?`<button type="button" class="btn btn-ghost btn-icon" data-text-shape-edit="${index}" aria-label="Edit text box shape" title="Edit text box shape">${workspaceIcon('edit')}</button>`:''}</div>${s.format==='code'?`<pre style="white-space:pre-wrap;overflow-wrap:anywhere"><code>${esc(it.text||'')}</code></pre>`:`<p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(it.text||'')}</p>`}${window.PortfolioUI.portfolioLink(it.url)?`<a class="link-chip" href="${esc(safeUrl(it.url))}" target="_blank" rel="noopener noreferrer">Open link</a>`:''}</article>`).join('')}</div>`;if(edit){sec.querySelector('[data-custom-settings]').onclick=()=>editCustomSection(key);sec.querySelector('[data-custom-add]').onclick=()=>quickAddCustomItem(key);sec.querySelectorAll('[data-text-shape-edit]').forEach(button=>button.onclick=()=>editTextShape(s,Number(button.dataset.textShapeEdit)));}}
 
 
         function revisionHeader(s){
@@ -4609,7 +4309,6 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
             const root = document.getElementById('sections-root');
             root.innerHTML = engagementMarkup(appData,true);
             const network=appData.template==='publisher'||(!publicViewing&&(owner||ownedIds.includes(appData.id))&&['writer','journalist','animator','mangaka','art','creator'].includes(appData.template));
-            if(hasCatalogue(appData))root.insertAdjacentHTML('beforeend',`<a class="btn btn-surface publishing-link" href="/sales/${encodeURIComponent(appData.id)}">${workspaceIcon('case')}${!publicViewing&&(owner||ownedIds.includes(appData.id))?(isBookPortfolio(appData)?'Manage book listings':'Manage sales catalogue'):(isBookPortfolio(appData)?'Browse books':'Browse sales catalogue')}</a>`);
             if(network)root.insertAdjacentHTML('beforeend',`<a class="btn btn-surface publishing-link" href="/publishing-network?portfolio=${encodeURIComponent(appData.id)}">${workspaceIcon('book')}${appData.template==='publisher'?'Publishing catalogue':'Publisher discovery'}</a>`);
             if(canEditPortfolio()){
                 const tools=document.createElement('div');
@@ -4688,18 +4387,6 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
                 else if (key === 'certs') renderCertificatesSection(sec);
                 else if (key === 'artworks') renderArtworksSection(sec);
                 else if (key === 'music') renderMusicSection(sec);
-                else if (key === 'jobs') {
-                    const portfolio=appData;
-                    portfolioJobs.render(sec,portfolio,{
-                        editable:canEditPortfolio(),signedIn:owner||collaborator,owns:ownedIds.includes(portfolio.id),
-                        publicView:publicViewing,title:getSectionLabel('jobs'),save:settings=>{
-                            if(!canEditPortfolio()||appData!==portfolio)return false;
-                            portfolio.jobs=settings;
-                            saveData();
-                            renderAll();
-                        }
-                    });
-                }
                 else if (key === 'courses') {
                     const portfolio=appData;
                     window.NexoviaCourses.render(sec,portfolio,{
@@ -4710,35 +4397,13 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
                     });
                 }
                 else if (key === 'community') mountCommunity(sec);
-                else if (key === 'finance' || key === 'resources') renderExtraSection(sec,key);
+                else if (key === 'resources') renderExtraSection(sec,key);
                 else if(key.startsWith('custom_'))renderCustomSection(sec,key);
                 const cleanup=window.NexoviaSectionLayout.mount(outer,sec,key,{...layoutApi,label:getSectionLabel(key)});
                 if(cleanup)layoutCleanups.push(cleanup);
             });
 
-            const saleSections=root.querySelectorAll('[data-sale-listing]');
-            if(saleSections.length)renderSaleCards(saleSections,appData.id,canEditPortfolio(),publicViewing);
             updateScrollSpy();
-        }
-
-        async function renderSaleCards(sections,pid,editable,publicView){
-            const path='/sales/'+encodeURIComponent(pid);
-            try{
-                const view=editable?'editor-modules':publicView?'public-modules':'preview-modules';
-                const {listings,seller_badges=[]}=await api(path+'?view='+view);
-                const byId=new Map(listings.map(item=>[String(item.id),item]));
-                for(const section of sections){
-                    if(!section.isConnected)continue;
-                    const item=byId.get(section.dataset.saleListing);
-                    if(!item&&!editable){section.hidden=true;continue;}
-                    const card=section.querySelector('[data-sale-card]');
-                    if(!item){card.textContent='This listing is unavailable.';continue;}
-                    const price=new Intl.NumberFormat(undefined,{style:'currency',currency:'EUR'}).format(item.cents/100);
-                    card.innerHTML=`<h4>${esc(item.title)}</h4><strong>${esc(price)}</strong> · ${item.kind==='bundle'?'Bundle':'Item'}${!item.available?' · Hidden in catalogue':''}${item.sales_badge?' <span class="badge badge-success">'+esc(item.sales_badge)+'</span>':''}${/^\/sales\/photo\/[a-f0-9]{32}$/.test(item.photo||'')?`<img class="sale-product-photo" src="${esc(item.photo)}" alt="Photo of ${esc(item.title)}" loading="lazy">`:''}<p>${esc(item.description)}</p><p>${seller_badges.length?'Reviewed profession: '+seller_badges.map(b=>esc(b.name)).join(', '):'No public verified profession. Check buyer reviews before paying.'}</p><p>★ ${item.reviews?Number(item.rating).toFixed(1):0} / 5 · ${item.reviews} ${item.reviews===1?'review':'reviews'}${!editable&&item.sold!==null?' · '+item.sold+' sold':''}</p><a class="link-chip" href="${path}#listing-${item.id}">View listing</a> <a class="link-chip" href="${path}?reviews=${item.id}">Reviews</a>`;
-                }
-            }catch{
-                for(const section of sections)if(section.isConnected)section.querySelector('[data-sale-card]').textContent='The listing could not be loaded.';
-            }
         }
 
         function validColor(c){return typeof c==='string' && /^#[0-9a-f]{6}$/i.test(c)?c:'';}
@@ -5280,110 +4945,6 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
             updateAllAudioUI();
         }
 
-        /* ================= COMMISSIONS BUILDER ================= */
-        function emptyCommissionSet(){
-            return {status:'closed',currency:'€',contactEmail:'',terms:'',pendingLimit:50,tiers:[],addons:[]};
-        }
-        function renderCommissionsSection(sec, section=null) {
-            const c = section?.commissionSet || appData.commissions;
-            const key = section?.id || 'commissions';
-            const selected = sec.commissionChoices ||= {tier:null,addons:new Set()};
-            const selectedCommAddons = selected.addons;
-            let selectedCommTierId = selected.tier;
-            const cur = c.currency || '€';
-            const tiers = c.tiers || [];
-            const addons = c.addons || [];
-            if (!tiers.some(tier=>tier.id===selectedCommTierId)) selectedCommTierId = tiers[0]?.id || null;
-            selected.tier=selectedCommTierId;
-
-            const activeTier = tiers.find(x => x.id === selectedCommTierId) || null;
-            let total = activeTier ? (Number(activeTier.price) || 0) : 0;
-            const chosenAddons = addons.filter(a => selectedCommAddons.has(a.id));
-            chosenAddons.forEach(a => total += (Number(a.price) || 0));
-
-            sec.innerHTML = `
-                <div class="section-head">
-                    ${renderSectionTitleHTML(key, `<span class="badge ${c.status === 'open' ? 'badge-success' : c.status === 'waitlist' ? 'badge-warn' : 'badge-danger'}">${c.status === 'open' ? '● Open' : c.status === 'waitlist' ? workspaceIcon('clock')+' Waitlist' : '● Closed'}</span>`)}
-                    <button type="button" class="btn btn-surface btn-sm edit-only" data-config-comm>${workspaceIcon('gear')} Configure commissions</button>
-                </div>
-                <div class="grid-2">
-                    ${tiers.map(tr => `
-                        <div class="comm-tier ${selectedCommTierId === tr.id ? 'selected' : ''}" data-pick-tier="${tr.id}">
-                            <div style="display:flex; justify-content:space-between; align-items:center;">
-                                <strong style="font-size:16px;">${esc(tr.name)}</strong>
-                                <strong style="font-size:18px; color:var(--accent);">${esc(cur)}${esc(tr.price)}</strong>
-                            </div>
-                            ${tr.turnaround ? `<div style="font-size:12px; color:var(--text-muted);">⏱ ${esc(tr.turnaround)}</div>` : ''}
-                            ${tr.description ? `<p style="font-size:13.5px; color:var(--text-muted);">${esc(tr.description)}</p>` : ''}
-                        <a class="btn btn-surface btn-sm" href="/offer/${encodeURIComponent(appData.id)}/commission/${encodeURIComponent(tr.id)}/payment${canEditPortfolio()?'?edit=1':''}">${canEditPortfolio()?'Manage payment link':'Payment details'}</a>
-                        </div>
-                    `).join('')}
-                </div>
-                ${addons.length ? `
-                    <div style="display:flex; flex-direction:column; gap:8px;">
-                        <div style="font-size:13px; font-weight:700; color:var(--text-muted);">Optional add-ons</div>
-                        <div class="grid-2">
-                            ${addons.map(ad => `
-                                <div class="comm-addon ${selectedCommAddons.has(ad.id) ? 'selected' : ''}" data-pick-addon="${ad.id}">
-                                    <span>${selectedCommAddons.has(ad.id) ? '☑' : '☐'} ${esc(ad.name)}</span>
-                                    <strong>+${esc(cur)}${esc(ad.price)}</strong>
-                                </div>
-                            `).join('')}
-                        </div>
-                    </div>
-                ` : ''}
-                <div class="card" style="flex-direction:row; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px;">
-                    <div>
-                        <div style="font-size:12.5px; color:var(--text-muted);">Estimated total (${activeTier ? esc(activeTier.name) : 'Choose a package'})</div>
-                        <div style="font-size:24px; font-weight:800; color:var(--accent);">${esc(cur)}${total}</div>
-                        ${c.terms ? `<div style="font-size:12px; color:var(--text-muted); margin-top:4px;">${esc(c.terms)}</div>` : ''}
-                    </div>
-                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                        ${c.status==='closed'||!actionAvailable(appData,'commissions')?'':`<button type="button" class="btn btn-primary btn-sm" data-request-comm ${!activeTier?'disabled':''}>Send request</button>`}
-                    </div>
-                </div>
-            `;
-
-            const editBtn = sec.querySelector('[data-config-comm]');
-            if (editBtn) editBtn.onclick = ()=>openCommissionsModal(section);
-
-            sec.querySelectorAll('[data-pick-tier]').forEach(el => {
-                el.onclick = () => { selected.tier = el.dataset.pickTier; renderCommissionsSection(sec,section); };
-            });
-            sec.querySelectorAll('[data-pick-addon]').forEach(el => {
-                el.onclick = () => {
-                    const id = el.dataset.pickAddon;
-                    if (selectedCommAddons.has(id)) selectedCommAddons.delete(id); else selectedCommAddons.add(id);
-                    renderCommissionsSection(sec,section);
-                };
-            });
-
-            const cpBtn = sec.querySelector('[data-request-comm]');
-            if(cpBtn) cpBtn.onclick=()=>openRequestForm(appData.id,activeTier,chosenAddons,cur,total,key);
-
-        }
-
-        function openRequestForm(pid,tier,addons,cur,total,module){
-            if(!tier)return;
-            const body=openModal({title:'Send commission request',bodyHTML:`<p>${esc(tier.name)} — estimated ${esc(cur)}${esc(total)}</p><p>No payment or binding order is created.</p><div class="field"><label>Name or display name<input class="input" id="rq-name" maxlength="80" autocomplete="nickname"></label></div><div class="field"><label>Contact email<input class="input" id="rq-contact" type="email" maxlength="160" autocomplete="email"></label></div><div class="field"><label>Describe your request<textarea class="input" id="rq-message" maxlength="2000" rows="5"></textarea></label></div><label><input type="checkbox" id="rq-consent"> I agree that the portfolio owner may store these details and contact me about this request. Do not include sensitive information.</label><p id="rq-result" role="status"></p>`,saveLabel:'Send request',onSave:async()=>{
-                const button=document.getElementById('modal-save-btn'); if(button.disabled)return false;
-                const q={portfolio:pid,module,tier:tier.id,addons:addons.map(a=>a.id),name:body.querySelector('#rq-name').value.trim(),contact:body.querySelector('#rq-contact').value.trim(),message:body.querySelector('#rq-message').value.trim(),consent:body.querySelector('#rq-consent').checked};
-                const result=body.querySelector('#rq-result');
-                if(!q.name||!body.querySelector('#rq-contact').checkValidity()||!q.contact||!q.message||!q.consent){result.textContent='Complete all fields and confirm consent.';return false;}
-                button.disabled=true;
-                try{const r=await policyFetch('/api/requests',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify(q)});const d=await r.json();if(!r.ok){result.textContent=(d.error||'Request failed')+(d.retry_after?' — try again in '+Math.ceil(d.retry_after/60)+' minute(s).':'');return false;}body.innerHTML='<p>Request received. The creator can contact you by email. You may send another request in 10 minutes.</p>';button.classList.add('hidden');return false;}catch(e){result.textContent='Could not send request. Please try again.';return false;}finally{button.disabled=false;}
-            }});
-        }
-        async function refreshRequests(){
-            if(!owner&&!collaborator)return [];
-            try{const d=await api('/api/requests');if(document.getElementById('online-requests'))document.getElementById('online-requests').textContent='Requests ('+d.requests.filter(x=>x.status==='new').length+')';return d.requests;}catch(e){if(document.getElementById('online-requests'))document.getElementById('online-requests').textContent='Requests';throw e;}
-        }
-        async function openRequests(){
-            try{const items=await refreshRequests();const body=openModal({title:'Commission waiting list',wide:true,bodyHTML:`<p>${items.filter(r=>r.status!=='closed').length} pending · ${items.filter(r=>r.status==='closed').length} closed</p>`+(items.length?items.map((r,i)=>`<div class="card" style="margin-bottom:10px;overflow-wrap:anywhere"><strong>${esc(r.name)} — ${esc(r.status)}</strong><small>${esc(new Date(r.created_at).toLocaleString())} · ${esc(r.portfolio)}</small><p>${esc(r.contact)}</p><p>${r.module_title?esc(r.module_title)+' · ':''}${esc(r.package)} · ${esc(r.addons.join(', '))}</p><p style="white-space:pre-wrap">${esc(r.message)}</p><div style="display:flex;gap:6px;flex-wrap:wrap">${['read','new','closed','delete'].map(a=>`<button class="btn btn-surface btn-sm" data-req-index="${i}" data-req-action="${a}">${a==='delete'?'Delete':a==='closed'?'Close request':a==='new'?'Mark new':'Mark read'}</button>`).join('')}</div></div>`).join(''):'<p>No requests yet.</p>')});
-                body.querySelectorAll('[data-req-action]').forEach(b=>b.onclick=async()=>{const action=b.dataset.reqAction;if(action==='delete'&&!confirm('Permanently delete this request?'))return;b.disabled=true;try{await api('/api/requests/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:items[Number(b.dataset.reqIndex)].id,action})});await openRequests();}catch(e){showToast(e.message);b.disabled=false;}});
-            }catch(e){showToast(e.message);}
-        }
-
         /* ================= GOALS, UPCOMINGS, TODOS, INTERESTS ================= */
         function renderGoalsSection(sec) {
             sec.innerHTML = `
@@ -5802,12 +5363,11 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
         function openProfileModal(profId) {
             const existing = profId ? appData.profiles.find(x => x.id === profId) : null;
             const prof = existing ? JSON.parse(JSON.stringify(existing)) : { id: uid(), name: '', role: '', bio: '', avatar: '', links: [] };
-            const businessProfile = ['business','professional','sales','freelancer','consultant','nonprofit'].includes(appData.template);
 
             const body = openModal({
                 title: existing ? 'Edit profile' : 'Add profile',
                 bodyHTML: `
-                    ${businessProfile?'<details data-linkedin-import><summary>Import from LinkedIn</summary></details>':''}
+                    <details data-linkedin-import><summary>Import from LinkedIn</summary></details>
                     <div class="field-row">
                         <div class="field"><label>Name *</label><input class="input" id="pr-name" maxlength="32" value="${esc(prof.name)}"></div>
                         <div class="field"><label>Role / Title</label><input class="input" id="pr-role" value="${esc(prof.role)}"></div>
@@ -6490,89 +6050,6 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
             };
         }
 
-        function openCommissionsModal(section=null) {
-            const portfolio=appData;
-            const c = structuredClone(section?.commissionSet || portfolio.commissions);
-            const body = openModal({
-                title: 'Configure Commissions',
-                wide: true,
-                bodyHTML: `
-                    <div class="field-row">
-                        <div class="field"><label>Status</label>
-                            <select class="select" id="co-stat">
-                                <option value="open" ${c.status === 'open' ? 'selected' : ''}>Open</option>
-                                <option value="waitlist" ${c.status === 'waitlist' ? 'selected' : ''}>Waitlist</option>
-                                <option value="closed" ${c.status === 'closed' ? 'selected' : ''}>Closed</option>
-                            </select>
-                        </div>
-                        <div class="field"><label>Currency & Contact email</label>
-                            <div style="display:flex; gap:6px;">
-                                <input class="input" id="co-cur" value="${esc(c.currency || '€')}" style="width:60px;">
-                                <input class="input" id="co-mail" value="${esc(c.contactEmail || '')}" placeholder="you@email.com">
-                            </div>
-                        </div>
-                    </div>
-                    <div class="field"><label>Maximum pending requests (0–50)</label><input class="input" type="number" min="0" max="50" step="1" id="co-limit" value="${Number.isInteger(c.pendingLimit)?Math.max(0,Math.min(50,c.pendingLimit)):50}"><small>New and read requests occupy a slot. Closing a request frees a slot. Publish changes to apply.</small></div><div class="field"><label>Terms</label><input class="input" id="co-terms" value="${esc(c.terms || '')}"></div>
-                    <div class="field">
-                        <div style="display:flex; justify-content:space-between;"><label>Packages</label><button type="button" class="btn btn-surface btn-xs" id="co-add-t">+ Package</button></div>
-                        <div id="co-tiers" style="display:flex; flex-direction:column; gap:8px;"></div>
-                    </div>
-                    <div class="field">
-                        <div style="display:flex; justify-content:space-between;"><label>Optional add-ons</label><button type="button" class="btn btn-surface btn-xs" id="co-add-a">+ Add-on</button></div>
-                        <div id="co-addons" style="display:flex; flex-direction:column; gap:8px;"></div>
-                    </div>
-                `,
-                onSave: () => {
-                    const limit=Number(body.querySelector('#co-limit').value);if(!body.querySelector('#co-limit').value||!Number.isInteger(limit)||limit<0||limit>50){showToast('Enter a whole number from 0 to 50');return false;}c.pendingLimit=limit;
-                    c.status = body.querySelector('#co-stat').value;
-                    c.currency = body.querySelector('#co-cur').value.trim() || '€';
-                    c.contactEmail = body.querySelector('#co-mail').value.trim();
-                    c.terms = body.querySelector('#co-terms').value.trim();
-                    c.tiers = (c.tiers || []).filter(x => x.name.trim());
-                    c.addons = (c.addons || []).filter(x => x.name.trim());
-                    if(!canEditPortfolio()||appData!==portfolio||(section&&!portfolio.customSections.includes(section)))return false;
-                    if(c.currency.length>12||c.contactEmail.length>160||c.terms.length>3000||c.tiers.length>25||c.addons.length>25
-                            ||[...c.tiers,...c.addons].some(entry=>entry.name.length>120||entry.price<0||entry.price>1000000||entry.description?.length>3000||entry.turnaround?.length>120)){
-                        showToast('Shorten the package details or adjust the prices before saving.');return false;
-                    }
-                    if(section)section.commissionSet=c;else portfolio.commissions=c;
-                    saveData(); renderAll(); showToast(t('saved'));
-                }
-            });
-
-            function draw() {
-                body.querySelector('#co-tiers').innerHTML = c.tiers.map((tr, i) => `
-                    <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-                        <input class="input" data-ct-n="${i}" value="${esc(tr.name)}" placeholder="Name" style="flex:1.2;">
-                        <input class="input" type="number" data-ct-p="${i}" value="${tr.price}" placeholder="Price" style="width:85px;">
-                        <input class="input" data-ct-t="${i}" value="${esc(tr.turnaround || '')}" placeholder="Turnaround" style="flex:0.8;">
-                        <input class="input" data-ct-d="${i}" value="${esc(tr.description || '')}" placeholder="Description" style="flex:1.5;">
-                        <button type="button" class="btn btn-ghost btn-xs" data-ct-del="${i}">✕</button>
-                    </div>
-                `).join('');
-                body.querySelector('#co-addons').innerHTML = c.addons.map((ad, i) => `
-                    <div style="display:flex; gap:6px; align-items:center;">
-                        <input class="input" data-ca-n="${i}" value="${esc(ad.name)}" placeholder="Add-on name" style="flex:1;">
-                        <input class="input" type="number" data-ca-p="${i}" value="${ad.price}" placeholder="Price" style="width:90px;">
-                        <button type="button" class="btn btn-ghost btn-xs" data-ca-del="${i}">✕</button>
-                    </div>
-                `).join('');
-
-                body.querySelectorAll('[data-ct-n]').forEach(e => e.oninput = () => c.tiers[e.dataset.ctN].name = e.value);
-                body.querySelectorAll('[data-ct-p]').forEach(e => e.oninput = () => c.tiers[e.dataset.ctP].price = Number(e.value) || 0);
-                body.querySelectorAll('[data-ct-t]').forEach(e => e.oninput = () => c.tiers[e.dataset.ctT].turnaround = e.value);
-                body.querySelectorAll('[data-ct-d]').forEach(e => e.oninput = () => c.tiers[e.dataset.ctD].description = e.value);
-                body.querySelectorAll('[data-ct-del]').forEach(e => e.onclick = () => { c.tiers.splice(Number(e.dataset.ctDel), 1); draw(); });
-
-                body.querySelectorAll('[data-ca-n]').forEach(e => e.oninput = () => c.addons[e.dataset.caN].name = e.value);
-                body.querySelectorAll('[data-ca-p]').forEach(e => e.oninput = () => c.addons[e.dataset.caP].price = Number(e.value) || 0);
-                body.querySelectorAll('[data-ca-del]').forEach(e => e.onclick = () => { c.addons.splice(Number(e.dataset.caDel), 1); draw(); });
-            }
-            draw();
-            body.querySelector('#co-add-t').onclick = () => { c.tiers.push({ id: uid(), name: '', price: 25, turnaround: '', description: '' }); draw(); };
-            body.querySelector('#co-add-a').onclick = () => { c.addons.push({ id: uid(), name: '', price: 10 }); draw(); };
-        }
-
         function openGoalModal(id=null) {
             const existing=appData.goals.find(x=>x.id===id);
             const body = openModal({
@@ -6787,14 +6264,12 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
             document.getElementById('online-menu-close').onclick=()=>setOnlineMenu(false);
             document.getElementById('online-drawer-backdrop').onclick=()=>setOnlineMenu(false);
             document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('online-menu-open'))setOnlineMenu(false);});
-            document.getElementById('online-drawer').addEventListener('click',e=>{if(e.target.closest('#online-publish,#online-requests,#online-storage,#online-backup,#online-logout'))setOnlineMenu(false);},true);
+            document.getElementById('online-drawer').addEventListener('click',e=>{if(e.target.closest('#online-publish,#online-storage,#online-backup,#online-logout'))setOnlineMenu(false);},true);
             
             document.getElementById('access-login').onclick=()=>location.href='/sign-in';
             document.getElementById('draft-recovery').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(hubData,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='unsaved-draft.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
             document.getElementById('access-manage').onclick=()=>{setOnlineMenu(false);manageAccessKeys();};
             document.getElementById("online-publish").onclick=()=>myPublication();
-            document.getElementById("online-requests").onclick=openRequests;
-            if(owner){refreshRequests().catch(()=>{});setInterval(()=>{if(!document.hidden)refreshRequests().catch(()=>{});},60000);}
             document.getElementById("online-storage").onclick=()=>{if(!owner&&managerRole)managerStorage();};
             document.getElementById("owner-verify").onclick=event=>{event.preventDefault();confirmOwnerVerification();};
             document.getElementById("online-backup").onclick=openDatabaseBackups;
@@ -6882,10 +6357,8 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
             document.getElementById('chk-mod-todo').onchange = e => { appData.modules.todos = e.target.checked; saveData(); renderAll(); };
             document.getElementById('chk-todo-private').onchange = e => { appData.todoSettings.private = e.target.checked; saveData(); renderAll(); };
 
-            for(const k of ['finance','resources']) {
-                document.getElementById('chk-mod-'+k).onchange=e=>{appData.modules[k]=e.target.checked;saveData();renderAll();};
-                document.getElementById('chk-'+k+'-private').onchange=e=>{appData[k+'Private']=e.target.checked;saveData();renderAll();};
-            }
+            document.getElementById('chk-mod-resources').onchange=e=>{appData.modules.resources=e.target.checked;saveData();renderAll();};
+            document.getElementById('chk-resources-private').onchange=e=>{appData.resourcesPrivate=e.target.checked;saveData();renderAll();};
             // Theme mode & color controls
             document.querySelectorAll('#theme-mode-switch [data-theme-mode]').forEach(btn => {
                 btn.onclick = () => {
@@ -6974,15 +6447,7 @@ ${owner?'<p><a href="/server-management#storage">Manage the account cap</a> · <
                     document.getElementById('hub-search-start').scrollIntoView({block:'start',behavior:reduced?'instant':'smooth'});
                 });
             }
-            const listingId=Number(returnUrl.searchParams.get('add_listing'));
-            const listingPortfolio=listingId>0&&Number.isSafeInteger(listingId)&&hubData.portfolios.find(
-                p=>p.id===returnUrl.searchParams.get('portfolio')&&hasCatalogue(p));
-            const shared=listingPortfolio&&(owner||portfolioRoles[listingPortfolio.id]==='Admin')
-                ? (async()=>{
-                    hubFilter='workspace';openPortfolioById(listingPortfolio.id);
-                    await manageSections(listingId);
-                })()
-                : openSharedProject();
+            const shared=openSharedProject();
             let discoveryError;
             await refreshDiscovery().catch(e=>{discoveryError=e;});
             if(currentView==='hub')renderHub();
@@ -7057,7 +6522,7 @@ new MutationObserver(records=>records.forEach(record=>{
 
 document.addEventListener('click',e=>{if(e.target.closest?.('#all-accounts-search'))ownerAccountSearch();});
 async function ownerAccountSearch(){try{const b=openModal({title:'Account & staff management',wide:true,bodyHTML:'<div class="row"><input class="input" id="oa-search" placeholder="Search username, display name or User ID" aria-label="Search all accounts"><button class="btn btn-surface" id="oa-go">Search</button></div><p>Search by account name or ID, including inactive accounts.</p><div id="oa-results" role="status"></div>'});const input=b.querySelector('#oa-search'),el=b.querySelector('#oa-results');let seq=0,timer;async function load(){const n=++seq;el.textContent='Loading accounts…';try{const d=await api('/api/owner-accounts?q='+encodeURIComponent(input.value.trim()));if(n!==seq||!el.isConnected)return;el.innerHTML=d.items.map(x=>`<div class="card"><strong>${esc(x.name)}</strong><p>${esc(x.username)} · ${esc(x.id)} · ${x.staff==='mod'?'Server Mod':x.staff==='manager'?'Website Manager':'Account'}</p><button class="btn btn-surface" data-oa="${esc(x.id)}">Manage</button></div>`).join('')||'No matching accounts';el.querySelectorAll('[data-oa]').forEach(x=>x.onclick=()=>ownerAccountDetail(x.dataset.oa));}catch(e){if(n===seq&&el.isConnected)el.textContent='Account search failed: '+e.message;}}input.oninput=()=>{clearTimeout(timer);++seq;timer=setTimeout(load,120);};input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(timer);load();}};b.querySelector('#oa-go').onclick=()=>{clearTimeout(timer);load();};await load();}catch(e){showToast(e.message);}}
-async function ownerAccountDetail(id){try{const d=await api('/api/owner-accounts?id='+encodeURIComponent(id));const field=(k,label,max,min=0)=>`<label>${label}<input class="input" type="number" min="${min}" max="${max}" id="oa-${k}" value="${d[k]??''}" placeholder="Use default"></label>`;const b=openModal({title:'Manage account',wide:true,bodyHTML:`<p>${esc(d.id)} · ${esc(d.username)} · ${esc(d.status)}</p>${owner?'<p><a href="/two-factor?return=managed-account&amp;account='+encodeURIComponent(d.id)+'">Verify 2FA and return here</a></p>':''}<label>Display name<input class="input" id="oa-name" maxlength="32" value="${esc(d.name)}"></label><label>Account type<select class="input" id="oa-preset">${[['creator','Creator'],...(owner||d.preset==='special_creator'?[['special_creator','Verified Creator']]:[]),...(d.preset==='first_member'?[['first_member','FIRST member']]:[]),['collaborator','Collaborator'],['readonly','Read-only']].map(([value,label])=>`<option value="${value}" ${value===d.preset?'selected':''}>${label}</option>`).join('')}</select></label><label>Staff role<select class="input" id="oa-staff">${[['','None'],['manager','Website Manager'],['mod','Server Mod']].map(([v,n])=>`<option value="${v}" ${v===d.staff?'selected':''}>${n}</option>`).join('')}</select></label>${['inbox','remove'].map(x=>`<label><input type="checkbox" id="oa-${x}" ${d.permissions.includes(x)?'checked':''}> ${x==='inbox'?'Moderation access and case resolution':'Portfolio removal'}</label>`).join('')}<p><a class="btn btn-surface" href="/management/professions/account/${encodeURIComponent(d.id)}">Manage professions</a></p><h3>Age status</h3><label>Age classification<select class="input" id="oa-age-status"><option value="unverified">Unverified</option><option value="minor">Under 18</option><option value="adult-label">Adult label · contact protections only</option><option value="adult">Verified adult · 18+ feature access</option></select></label><label id="oa-age-confirm-row" hidden><input type="checkbox" id="oa-age-confirm"> I verified this person’s age outside Nexovia Hub.</label><div class="row"><button type="button" class="btn btn-surface" id="oa-age-save">Save age status</button><button type="button" class="btn btn-surface" id="oa-preview">Preview moderation view</button></div><p id="oa-age-note" role="status"></p><details><summary>Advanced account limits</summary><p>Active plan · ${esc(d.effective_upload.plan==='creator'?'Pro Creator':d.effective_upload.plan)}. Clear the upload override to use this plan’s limit.</p>${d.effective_upload.label?'<span class="badge">'+esc(d.effective_upload.label)+'</span>':''}<p>Used: ${(d.used/1e6).toFixed(2)} MB. Blank means default. Changes end existing sessions.</p>${field('storage','Base personal storage MB',d.storage_max)}<small>Current personal allowance: ${d.storage_effective/1e6} MB</small>${field('upload','Upload override (MB per file)',d.upload_max)}${field('created','Teams created',100)}${field('memberships','Team memberships',100)}${field('stream_refresh_min','Verified Creator minimum refresh (seconds)',300,30)}</details><h3>Owned portfolios and teams</h3>${d.portfolios.map(p=>`<div class="card">${esc(p.title)} · ${esc(p.id)}${p.team?`<button class="btn btn-surface" data-oa-team="${esc(p.id)}">Storage: ${p.limit} MB</button>`:''}</div>`).join('')}<h3>Memberships</h3>${d.teams.map(t=>`<p>${esc(t.title)} · ${esc(t.role)}</p>`).join('')}`,onSave:async()=>{const val=k=>b.querySelector('#oa-'+k).value;const num=k=>val(k)===''?null:Number(val(k));await api('/api/owner-accounts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'save',id,name:val('name'),preset:val('preset'),staff:val('staff'),permissions:['inbox','remove'].filter(k=>b.querySelector('#oa-'+k).checked),storage:num('storage'),upload:num('upload'),created:num('created'),memberships:num('memberships'),stream_refresh_min:num('stream_refresh_min')})});showToast('Account updated');}});wireOwnerAgeControls(b,d);b.querySelectorAll('[data-oa-team]').forEach(x=>x.onclick=async()=>{const v=prompt('Base team storage MB before paid add-ons (blank = default)');if(v===null)return;try{await api('/api/owner-accounts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'team',id,pid:x.dataset.oaTeam,mb:v.trim()===''?null:Number(v)})});showToast('Team storage updated');}catch(e){showToast(e.message);}});}catch(e){showToast(e.message);}}
+async function ownerAccountDetail(id){try{const d=await api('/api/owner-accounts?id='+encodeURIComponent(id));const field=(k,label,max,min=0)=>`<label>${label}<input class="input" type="number" min="${min}" max="${max}" id="oa-${k}" value="${d[k]??''}" placeholder="Use default"></label>`;const b=openModal({title:'Manage account',wide:true,bodyHTML:`<p>${esc(d.id)} · ${esc(d.username)} · ${esc(d.status)}</p>${owner?'<p><a href="/two-factor?return=managed-account&amp;account='+encodeURIComponent(d.id)+'">Verify 2FA and return here</a></p>':''}<label>Display name<input class="input" id="oa-name" maxlength="32" value="${esc(d.name)}"></label><label>Account type<select class="input" id="oa-preset">${[['creator','Creator'],...(owner||d.preset==='special_creator'?[['special_creator','Verified Creator']]:[]),...(d.preset==='first_member'?[['first_member','FIRST member']]:[]),['collaborator','Collaborator'],['readonly','Read-only']].map(([value,label])=>`<option value="${value}" ${value===d.preset?'selected':''}>${label}</option>`).join('')}</select></label><label>Staff role<select class="input" id="oa-staff">${[['','None'],['manager','Website Manager'],['mod','Server Mod']].map(([v,n])=>`<option value="${v}" ${v===d.staff?'selected':''}>${n}</option>`).join('')}</select></label>${['inbox','remove'].map(x=>`<label><input type="checkbox" id="oa-${x}" ${d.permissions.includes(x)?'checked':''}> ${x==='inbox'?'Moderation access and case resolution':'Portfolio removal'}</label>`).join('')}<p><a class="btn btn-surface" href="/management/professions/account/${encodeURIComponent(d.id)}">Manage professions</a></p><h3>Age status</h3><label>Age classification<select class="input" id="oa-age-status"><option value="unverified">Unverified</option><option value="minor">Under 18</option><option value="adult-label">Adult label · contact protections only</option><option value="adult">Verified adult · 18+ feature access</option></select></label><label id="oa-age-confirm-row" hidden><input type="checkbox" id="oa-age-confirm"> I verified this person’s age outside Nexovia Hub.</label><div class="row"><button type="button" class="btn btn-surface" id="oa-age-save">Save age status</button><button type="button" class="btn btn-surface" id="oa-preview">Preview moderation view</button></div><p id="oa-age-note" role="status"></p><details><summary>Advanced account limits</summary><p>Global file limits apply unless an operator override is set.</p>${d.effective_upload.label?'<span class="badge">'+esc(d.effective_upload.label)+'</span>':''}<p>Used: ${(d.used/1e6).toFixed(2)} MB. Blank means default. Changes end existing sessions.</p>${field('storage','Base personal storage MB',d.storage_max)}<small>Current personal allowance: ${d.storage_effective/1e6} MB</small>${field('upload','Upload override (MB per file)',d.upload_max)}${field('created','Teams created',100)}${field('memberships','Team memberships',100)}${field('stream_refresh_min','Verified Creator minimum refresh (seconds)',300,30)}</details><h3>Owned portfolios and teams</h3>${d.portfolios.map(p=>`<div class="card">${esc(p.title)} · ${esc(p.id)}${p.team?`<button class="btn btn-surface" data-oa-team="${esc(p.id)}">Storage: ${p.limit} MB</button>`:''}</div>`).join('')}<h3>Memberships</h3>${d.teams.map(t=>`<p>${esc(t.title)} · ${esc(t.role)}</p>`).join('')}`,onSave:async()=>{const val=k=>b.querySelector('#oa-'+k).value;const num=k=>val(k)===''?null:Number(val(k));await api('/api/owner-accounts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'save',id,name:val('name'),preset:val('preset'),staff:val('staff'),permissions:['inbox','remove'].filter(k=>b.querySelector('#oa-'+k).checked),storage:num('storage'),upload:num('upload'),created:num('created'),memberships:num('memberships'),stream_refresh_min:num('stream_refresh_min')})});showToast('Account updated');}});wireOwnerAgeControls(b,d);b.querySelectorAll('[data-oa-team]').forEach(x=>x.onclick=async()=>{const v=prompt('Base team storage override in MB (blank = default)');if(v===null)return;try{await api('/api/owner-accounts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'team',id,pid:x.dataset.oaTeam,mb:v.trim()===''?null:Number(v)})});showToast('Team storage updated');}catch(e){showToast(e.message);}});}catch(e){showToast(e.message);}}
 function wireOwnerAgeControls(body,account){
     const select=body.querySelector('#oa-age-status'), confirmAge=body.querySelector('#oa-age-confirm');
     const save=body.querySelector('#oa-age-save'), note=body.querySelector('#oa-age-note');
@@ -7140,7 +6605,7 @@ async function openPublicPerson(token){
 // Decorative, local SVG navigation icons; no external assets or click handlers.
 (()=>{
 const paths={user:'<circle cx="12" cy="8" r="3"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>',chat:'<path d="M21 11a8 8 0 0 1-8 8H8l-5 3 1-6a8 8 0 1 1 17-5Z"/>',inbox:'<path d="M3 13 6 4h12l3 9v7H3zM3 13h5l2 3h4l2-3h5"/>',case:'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 13h18"/>',shield:'<path d="M12 22S4 18 4 11V5l8-3 8 3v6c0 7-8 11-8 11Z"/><path d="m9 12 2 2 4-4"/>',users:'<circle cx="9" cy="7" r="3"/><path d="M2 21v-3a7 7 0 0 1 14 0v3M16 4a3 3 0 0 1 0 6M18 14a5 5 0 0 1 4 5v2"/>',bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',key:'<circle cx="8" cy="8" r="5"/><path d="m12 12 9 9m-4-4 3-3"/>',storage:'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 4 18 4 18 0V5M3 12c0 4 18 4 18 0"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3"/>',file:'<path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8m-8 4h8"/>',globe:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',logout:'<path d="M10 3H4v18h6m4-14 5 5-5 5m-6-5h11"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'};
-const ids={'public-support':'chat','inbox-support':'chat','personal-workspace':'user','portable-portfolios':'file','team-notifications':'inbox','drawer-friend-add':'users','account-quotas':'storage','account-security':'shield','online-publish':'globe','management-dashboard':'grid','online-requests':'case','online-sync':'maintenance','draft-recovery':'download','platform-inbox':'shield','moderation-portfolios':'file','access-manage':'key','planned-deletions':'clock','online-storage':'storage','team-limits':'users','creator-insights':'storage','security-policy':'server','online-backup':'download','online-logout':'logout','online-login':'key','access-login':'key','inbox-incidents':'shield','inbox-chats':'chat','inbox-commissions':'case','inbox-friends':'users','inbox-lifecycle':'bell','inbox-invites':'users','inbox-announcements':'bell','hub-chats':'chat','sidebar-chats':'chat','team-chat-shortcut':'chat'};
+const ids={'public-support':'chat','inbox-support':'chat','personal-workspace':'user','portable-portfolios':'file','team-notifications':'inbox','drawer-friend-add':'users','account-quotas':'storage','account-security':'shield','online-publish':'globe','management-dashboard':'grid','online-sync':'maintenance','draft-recovery':'download','platform-inbox':'shield','moderation-portfolios':'file','access-manage':'key','planned-deletions':'clock','online-storage':'storage','team-limits':'users','creator-insights':'storage','security-policy':'server','online-backup':'download','online-logout':'logout','online-login':'key','access-login':'key','inbox-incidents':'shield','inbox-chats':'chat','inbox-friends':'users','inbox-lifecycle':'bell','inbox-invites':'users','inbox-announcements':'bell','hub-chats':'chat','sidebar-chats':'chat','team-chat-shortcut':'chat'};
 const labels={'Bug reports':'bug','Report a bug':'bug','Server maintenance':'server','Server diagnostics':'server','Review / remove portfolios':'shield','Account & staff management':'users','Storage increase requests':'storage','Commission request inbox':'case','Audit log':'file','Moderation cases & reports':'shield','Commission requests':'case','Team invitations':'users','Friend requests':'users','Authentication activity':'shield','Chats':'chat','Account & security':'shield','Storage overview':'storage','My publication manager':'globe','Platform terms & privacy notice':'file'};
 function decorate(el){if(el.querySelector('svg')||el.tagName!=='BUTTON')return;const kind=ids[el.dataset.dashboardAction]||ids[el.id]||labels[el.textContent.trim().replace(/\s+\d+\+?$/,'')];if(!kind)return;const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');for(const [k,v] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.7','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',focusable:'false',class:'nav-outline-icon'}))svg.setAttribute(k,v);if(['bug','video','chat','users','server','server-pulse','banknote','card-pay','maintenance','gear','stats'].includes(kind)){el.insertAdjacentHTML('afterbegin',workspaceIcon(kind));return;}svg.innerHTML=paths[kind];el.prepend(svg);}
 function addUiIcon(el){if(!el.firstElementChild)el.innerHTML=workspaceIcon(el.dataset.uiIcon);}

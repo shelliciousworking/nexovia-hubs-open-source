@@ -367,7 +367,7 @@
             async function reload(){
                 try{
                     const [{items},incidents]=await Promise.all([api('/api/integration-policies'),api('/api/provider-status')]);
-                    cards=await Promise.all(items.filter(item=>item.key!=='stripe').map(async item=>{
+                    cards=await Promise.all(items.map(async item=>{
                         const actions=platforms[item.key];
                         if(incidents.hacked.includes(item.key))return {item,actions,status:{configured:false,hacked:true}};
                         if(!actions)return {item,actions:null,status:{configured:false}};

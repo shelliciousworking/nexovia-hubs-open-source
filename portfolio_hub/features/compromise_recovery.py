@@ -9,7 +9,7 @@ from flask import abort, redirect, render_template, request, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .owner_guard import digest
-from .membership import tables as membership_tables
+from .account_limits import tables as account_tables
 from ..web.origin import public_origin
 
 
@@ -28,7 +28,7 @@ def register_recovery(app,db,csrf,mail_send,access_event):
         now=time.time()
         with closing(db()) as c,c:
             c.execute('BEGIN IMMEDIATE')
-            membership_tables(c)
+            account_tables(c)
             row=c.execute("""SELECT a.kid,a.password_hash,e.address,i.updated FROM account_credentials a
                 JOIN auth_incidents i ON i.kid=a.kid JOIN access_keys k ON k.id=a.kid
                 LEFT JOIN account_email e ON e.kid=a.kid

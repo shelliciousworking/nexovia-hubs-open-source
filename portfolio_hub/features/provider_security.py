@@ -1,12 +1,8 @@
 """Persist provider incident holds and fail closed for affected connections."""
 from contextlib import closing
-import json
-import os
 import time
 
 from flask import abort, jsonify, request
-
-from .payments import stripe_signature
 
 PROVIDERS={
     'discord': 'Discord',
@@ -20,7 +16,6 @@ PROVIDERS={
 
 def incident_tables(c):
     c.execute('CREATE TABLE IF NOT EXISTS provider_incidents (provider TEXT PRIMARY KEY, hacked INTEGER NOT NULL, changed REAL NOT NULL, incident TEXT NOT NULL)')
-    c.execute('CREATE TABLE IF NOT EXISTS provider_signals (id TEXT PRIMARY KEY, received REAL NOT NULL)')
 
 
 def provider_for(path):
@@ -54,24 +49,6 @@ def register_provider_security(app,db,is_owner,owner_recent):
         with closing(db()) as c,c:
             incident_tables(c)
             c.execute('INSERT OR REPLACE INTO provider_incidents VALUES (?,?,?,?)',(provider,int(hacked),time.time(),'owner'))
-        return jsonify(ok=True)
-
-    @app.post('/security/provider-incident')
-    def signed_provider_incident():
-        if request.content_length is None or request.content_length>4096:abort(413)
-        payload=request.get_data(cache=False)
-        now=time.time()
-        if not stripe_signature(payload,request.headers.get('Nexovia-Incident-Signature',''),os.getenv('PROVIDER_INCIDENT_SECRET',''),now):abort(400)
-        try:
-            body=json.loads(payload)
-            provider,signal=body['provider'],body['id']
-        except (ValueError,TypeError,KeyError):abort(400)
-        if provider not in PROVIDERS or body.get('status')!='confirmed_compromise' or not isinstance(signal,str) or not 1<=len(signal)<=120:abort(400)
-        with closing(db()) as c,c:
-            incident_tables(c)
-            c.execute('BEGIN IMMEDIATE')
-            if c.execute('INSERT OR IGNORE INTO provider_signals VALUES (?,?)',(signal,now)).rowcount:
-                c.execute('INSERT OR REPLACE INTO provider_incidents VALUES (?,1,?,?)',(provider,now,signal))
         return jsonify(ok=True)
 
     @app.before_request

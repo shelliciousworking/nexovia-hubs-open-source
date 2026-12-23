@@ -1,0 +1,89 @@
+{% extends "feature_page.html" %}
+{% block metadata %}<meta name="robots" content="noindex">{% endblock %}
+{% macro fields(action) %}
+<input type="hidden" name="csrf" value="{{ token }}"><input type="hidden" name="action" value="{{ action }}">
+{% endmacro %}
+{% block content %}
+<article class="card">
+<h2>Adult-supervised group sharing</h2>
+<p>This optional workflow covers one group portfolio at a time. It does not isolate that group from the rest of this self-hosted instance. The operator remains responsible for access, privacy, reports, incidents and backups.</p>
+<p>Keep personal contact details, schedules and sensitive information out of shared work. Group messages are visible to the accepted adult moderator. Talk to a trusted person if anything feels wrong.</p>
+<a class="btn btn-surface" href="/?support=general">Contact the instance operator or report</a>
+</article>
+{% if owner and not record %}
+<form class="card" method="post">{{ fields('nominate') }}
+<h2>Choose a group and moderator</h2>
+<p>Confirm the adult through a separate, trusted channel. Never request identity documents in chat.</p>
+<label>Group portfolio<select required class="select" name="pid"><option value="">Choose group</option>
+{% for pid,group in groups.items() %}<option value="{{pid}}">{{group.get('banner',{}).get('title',pid)}}</option>{% endfor %}</select></label>
+<label>Moderator's existing verified adult account ID<input required class="input" name="moderator" maxlength="100"></label>
+<label><input required type="checkbox" name="confirm" value="yes"> I independently confirmed this adult, have permission to enable supervised sharing, and have a tested recovery plan.</label>
+<button class="btn btn-primary">Set up supervised sharing</button>
+</form>
+{% elif moderator and not active %}
+<form class="card" method="post">{{ fields('accept') }}
+<h2>Confirm your moderation role</h2>
+<p>Accept only if you are responsible for this group. Review messages regularly, check permissions with the group and organisation, and pause supervision if you cannot continue.</p>
+<label><input type="checkbox" required name="confirm" value="yes"> I am the designated adult moderator for {{group_title}} and agree to supervise.</label>
+<button class="btn btn-primary">Accept responsibility</button>
+</form>
+{% elif active and moderator %}
+<article class="card"><h2>Member requests</h2>
+{% for i,name,k in invites %}<form method="post">{{fields('join')}}<input type="hidden" name="invite" value="{{i}}">
+<label><input type="checkbox" name="confirm" value="yes" required> I checked that {{name}} ({{k}}) belongs in this group and has permission to join.</label>
+<button class="btn btn-surface">Approve joining</button></form>{% else %}<p>No pending member requests.</p>{% endfor %}</article>
+<article class="card"><h2>Latest group messages</h2><p>Refresh to check for new messages. The latest 100 are shown; this is not live monitoring or a complete history.</p>
+{% for name,message in messages %}<p><strong>{{name}}</strong> {{message}}</p>{% else %}<p>No messages since you accepted.</p>{% endfor %}</article>
+{% else %}
+<p>Only the group's title and summary can be shared through this workflow. The moderator reviews the summary before group members can see it. Sharing through a read-only link or publicly requires separate approval. Files, projects and other portfolio details are not included. Other portfolios keep their own visibility settings.</p>
+{% endif %}
+{% if active and (owner or maker or moderator) %}
+<article class="card">
+<h2>Summary sharing controls</h2>
+<p>Only the title and short summary are included. Members, files, projects and other portfolio details stay private through this workflow. Check the text for identifying details before approving.</p>
+{% if candidate %}
+<h3>{{candidate.banner.title}}</h3>
+{% if candidate.banner.subtitle %}<p>{{candidate.banner.subtitle}}</p>{% endif %}
+<p><strong>Audience</strong> · {% if record.public==version %}Anyone online{% elif record.approved==version %}Group members{% else %}Not shared{% endif %}</p>
+<p>People who can read a summary may copy it. Public sharing can be indexed and redistributed.</p>
+{% if moderator and record.approved!=version %}
+<form method="post">{{fields('approve')}}<input type="hidden" name="version" value="{{version}}">
+<label><input type="checkbox" name="confirm" value="yes" required> I checked permission, accuracy and that there are no personal details.</label>
+<button class="btn btn-primary">Approve for group members</button></form>{% endif %}
+<h3>Anyone with the link</h3>
+<p>Read-only, without signing in. The link can be forwarded or copied. It does not list the summary in public search.</p>
+{% if record.read_version==version and read_link %}
+<label>Approved summary link<input class="input" id="summary-link" readonly value="{{read_link}}"></label>
+<button type="button" class="btn btn-primary" id="copy-summary">Copy link</button>
+<script src="/assets/supervised-read.js" defer></script>
+{% elif record.read_request==version %}<p>Waiting for moderator approval.</p>{% endif %}
+{% if record.read_version==version or record.read_request==version %}
+<form method="post">{{fields('revoke-link')}}<button class="btn btn-surface" name="confirm" value="yes">{{'Disable link' if record.read_version==version else 'Cancel link request'}}</button></form>
+{% endif %}
+{% if (maker and record.read_version!=version and record.read_request!=version) or (moderator and record.read_request==version) %}
+<form method="post">{{fields('request-link' if maker else 'approve-link')}}<input type="hidden" name="version" value="{{version}}">
+<label><input required type="checkbox" name="risk" value="yes"> I understand anyone with this link can read and copy this summary.</label>
+<label><input required type="checkbox" name="confirm" value="yes"> I checked for personal details and have permission to share this summary.</label>
+<button class="btn btn-primary">{{'Request read-only link' if maker else 'Approve read-only link'}}</button></form>
+{% endif %}
+{% if record.requested_public==version %}<p>Public sharing requested. Awaiting separate moderator approval.</p>{% endif %}
+{% if record.public==version or record.requested_public==version %}
+<form method="post">{{fields('network')}}<button class="btn btn-surface" name="confirm" value="yes">Withdraw public sharing</button></form>
+{% elif maker or moderator %}<p>Sharing beyond the group is optional.</p>{% endif %}
+{% if (maker and record.public!=version and record.requested_public!=version) or (moderator and record.requested_public==version) %}
+<details><summary>{{'Request public sharing' if maker else 'Review public sharing request'}}</summary>
+<p><strong>Higher privacy risk.</strong> Anyone can find, screenshot, index and redistribute a public summary. Hiding it later cannot recall copies. Leave out names, locations, schedules and contact details.</p>
+<form method="post">{{fields('request-public' if maker else 'approve-public')}}<input type="hidden" name="version" value="{{version}}">
+<label><input required type="checkbox" name="risk" value="yes"> I understand the risks of sharing publicly.</label>
+<label><input required type="checkbox" name="confirm" value="yes"> I have permission to share this exact summary publicly.</label>
+<button class="btn btn-primary">{{'Send request to moderator' if maker else 'Approve for everyone online'}}</button></form></details>
+{% endif %}
+{% else %}<p>No summary ready. The group owner can publish a title and short summary, then request review.</p>{% endif %}
+{% if record.approved or record.requested_public or record.read_version or record.read_request %}
+<form method="post">{{fields('hide')}}<button class="btn btn-surface" name="confirm" value="yes">Hide from everyone</button></form>{% endif %}
+</article>{% endif %}
+{% if owner and record %}
+<p>{{'Supervision active' if active else 'Supervision paused or awaiting confirmation'}}</p>
+<form method="post">{{fields('stop')}}<button class="btn btn-surface" name="confirm" value="yes">Pause supervised sharing and remove moderator</button></form>
+{% endif %}
+{% endblock %}

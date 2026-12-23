@@ -1,6 +1,6 @@
 ﻿from portfolio_hub.features import email_reveal
 from portfolio_hub.features.browser_preferences import browser_choice, sign_in_hint, save_hint, set_browser_choice
-from portfolio_hub.features import ftc_pilot, outreach, first_roles, ftc_challenges, media_downloads, project_locks, team_drafts, team_capacity
+from portfolio_hub.features import supervised_sharing, outreach, first_roles, ftc_challenges, media_downloads, project_locks, team_drafts, team_capacity
 from portfolio_hub.features.activation import activation_window, consume_activation, invitation_by_key, issue_invitation
 import os, json, sqlite3, secrets, re, time, tempfile, zipfile, hashlib
 from datetime import datetime, timezone, timedelta
@@ -19,17 +19,12 @@ from portfolio_hub.features import birthday_rotation, owner_guard, readers
 from portfolio_hub.features.reader_authenticator import register_reader_authenticator
 from portfolio_hub.database import SQLiteStore
 from portfolio_hub import erasure_register
-from portfolio_hub.features.commissions import (
-    commission_allowed, commission_rows, commission_scope as scoped_commissions, valid_commission_sets,
-)
-from portfolio_hub.features import client_briefs, creative_library, moderation_queue, website_reviews
+from portfolio_hub.features import creative_library, moderation_queue
 from portfolio_hub.features.helpdesk import application_counts, bug_tables, new_bug_count, purge_reviewed_reports, register_helpdesk_routes, support_tables
-from portfolio_hub.features.jobs import action_available, job_tables, sanitize_job_settings, valid_job_settings
 from portfolio_hub.features import storage_capacity
-from portfolio_hub.features.storage_plans import storage_plan_bonus, storage_plan_tables
-from portfolio_hub.features import browsing_profiles, professions, seller_checkout, deletion_notices
+from portfolio_hub.features import browsing_profiles, professions, deletion_notices
 from portfolio_hub.features.verification import VERIFIED_CREATOR, register_verification_routes
-from portfolio_hub.features import external_sales, verification
+from portfolio_hub.features import verification
 from portfolio_hub.features.preferences import SIDEBAR_ACTIONS, normalize_sidebar_order
 from portfolio_hub.features.youtube_connections import remove_connection
 from portfolio_hub.features.policies import POLICY_VERSION, create_policy_blueprint, policy_accepted, policy_record
@@ -37,7 +32,7 @@ from portfolio_hub.features.spreadsheets import register_spreadsheet_routes, val
 from portfolio_hub.features.testing_centre import register_testing_centre
 from portfolio_hub.features.upload_allowances import MEDIA_FILE_MAX_MB, UPLOAD_DEFAULTS, file_allowance
 from portfolio_hub.features import dropped_portfolios, upload_processing
-from portfolio_hub.features.membership import workspace_ceiling, COMBINED_PLANS, VERIFIED_CREATOR_POOL_BYTES, active_plan, at_creation_limit, includes_unlimited_workspaces, name_taken, plan_catalog, pooled_usage, storage_label
+from portfolio_hub.features.account_limits import DEFAULT_PERSONAL_STORAGE_MB, VERIFIED_CREATOR_POOL_BYTES, VERIFIED_CREATOR_POOL_MB, at_creation_limit, change_display_name, name_taken, pooled_usage, storage_label
 from portfolio_hub.features import reader_portfolios
 from portfolio_hub.features.publication_review import REPORT_CATEGORIES, active_showcase_ids, credential_location, review_tables, register_reviews, screen_publication
 from portfolio_hub.features.image_ocr import OCRUnavailable, image_text
@@ -45,7 +40,6 @@ from portfolio_hub.features.content_focus import (FOCUS, INTEREST_GROUPS, INTERE
     focus_status, normalize_preferences, portfolio_focus, portfolio_interests, read_preferences, write_preferences)
 from portfolio_hub.web.tour import register_tour
 from portfolio_hub.schools.portal import register_schools
-from portfolio_hub.features.marketplace import CATALOGUE_TEMPLATES, delete_sales_data
 from portfolio_hub.features.staff_contact import register_staff_contact
 from portfolio_hub.features.publishing_network import register_publishing_network
 from portfolio_hub.features.polls import editable_after, mark_public_polls, publication_time
@@ -57,7 +51,7 @@ from portfolio_hub.web.origin import move_legacy_domain, public_host, public_ori
 from portfolio_hub.web.traffic import ApiBudget, DEFAULT_API_LIMITS
 from portfolio_hub.features.identity_connections import DISCORD_COMMUNITY_SETTING, discord_invite
 from portfolio_hub.web.pages import AUTH_PAGE_ASSETS, INDEXABLE_PUBLIC_PAGES, public_home, register_public_routes
-from portfolio_hub.features import chat_language, content_language, google_signin, offer_review, profile_review, public_language
+from portfolio_hub.features import chat_language, content_language, google_signin, profile_review, public_language
 import logging
 import hmac
 import math
@@ -105,10 +99,6 @@ with closing(db()) as connection,connection:
     connection.execute('BEGIN IMMEDIATE')
     vault_host.pin(connection)
     owner_guard.tables(connection)
-
-
-def commission_scope(c,actor):
-    return scoped_commissions(c,actor,workspace_tables=workspace_tables,profile_owned=profile_owned)
 
 
 def visibility_tables(c):
@@ -169,7 +159,7 @@ def consider_safety_hold(c,case,portfolio,creator,now):
 
 
 def review_urgent_notice(c,location):
-    from portfolio_hub.features.membership import tables as membership_tables
+    from portfolio_hub.features.account_limits import tables as membership_tables
     actor,identity=profile_actor(c)
     if not identity:
         return
@@ -208,9 +198,9 @@ def report_summary(c,pid):
     protected=bool(c.execute('SELECT 1 FROM portfolio_protection WHERE pid=?',(pid,)).fetchone())
     return dict(report_count=count,flagged=count>=25,protected=protected)
 
-def visible_snapshot(c=None, discovery=False, *, library_index=None, metadata=None,ftc_network_view=False):
+def visible_snapshot(c=None, discovery=False, *, library_index=None, metadata=None,supervised_network_view=False):
     if c is None:
-        with closing(db()) as conn,conn:return visible_snapshot(conn,discovery,library_index=library_index,metadata=metadata,ftc_network_view=ftc_network_view)
+        with closing(db()) as conn,conn:return visible_snapshot(conn,discovery,library_index=library_index,metadata=metadata,supervised_network_view=supervised_network_view)
     visibility_tables(c)
     row=c.execute("SELECT value FROM state WHERE name='public'").fetchone();data=json.loads(row[0]) if row else {'portfolios':[]}
     rules={pid:(mode,token) for pid,mode,token in c.execute('SELECT pid,mode,token FROM portfolio_visibility')}
@@ -227,13 +217,13 @@ def visible_snapshot(c=None, discovery=False, *, library_index=None, metadata=No
     access_tables(c)
     verified={kid for kid, in c.execute("SELECT k.id FROM access_keys k JOIN account_presets a ON a.kid=k.id WHERE a.preset=? AND k.status='active' AND (k.expires IS NULL OR k.expires>?) AND NOT EXISTS (SELECT 1 FROM moderation_holds h WHERE h.kid=k.id)",(VERIFIED_CREATOR,time.time()))}
     owners=dict(c.execute('SELECT pid,kid FROM portfolio_owners'))
-    if ftc_pilot.enabled():
-        data['portfolios']=[safe for p in data['portfolios'] if (safe:=ftc_pilot.public_view(c,p,owners.get(p['id']),network=ftc_network_view))]
+    if supervised_sharing.enabled():
+        data['portfolios']=[safe for p in data['portfolios'] if (safe:=supervised_sharing.public_view(c,p,owners.get(p['id']),network=supervised_network_view))]
     professions.tables(c)
     verified_professions={kid for kid, in c.execute(
         "SELECT DISTINCT p.kid FROM professional_profiles p JOIN profession_consent v USING(kid,profession) WHERE p.status='verified'")}
     for kid,portfolio in reader_portfolios.published(c):
-        if ftc_pilot.enabled() and portfolio.get('template') in ('ftc-team','ftc-archive'):continue
+        if supervised_sharing.enabled() and portfolio['id'] in supervised_sharing.scope(c)[0]:continue
         owners[portfolio['id']]=kid
         data['portfolios'].append(portfolio)
     public_language.tables(c)
@@ -254,14 +244,12 @@ def visible_snapshot(c=None, discovery=False, *, library_index=None, metadata=No
     public_names={}
     for kid,display,raw in c.execute("SELECT p.kid,k.display,p.data FROM personal_profiles p JOIN access_keys k ON k.id=p.kid WHERE k.status='active' AND (k.expires IS NULL OR k.expires>?) AND NOT EXISTS (SELECT 1 FROM moderation_holds h WHERE h.kid=k.id) AND NOT EXISTS (SELECT 1 FROM auth_incidents i WHERE i.kid=k.id AND i.restriction!='none')",(time.time(),)):
         profile=json.loads(raw)
-        if profile.get('visibility')=='public' and not ftc_pilot.participant(c,kid):
+        if profile.get('visibility')=='public' and not supervised_sharing.participant(c,kid):
             if display:public_names[kid]=display
             if profile.get('avatar'):public_avatars[kid]=profile['avatar']
     review_tables(c)
     featured=active_showcase_ids(c,time.time())
     flagged={r[0] for r in c.execute("SELECT pid FROM publication_flags UNION SELECT pid FROM public_review_holds")}
-    commission_review=offer_review.settings(c)['commission']
-    commission_decisions=offer_review.decisions(c,'commission') if commission_review else {}
     if metadata is None:metadata=discovery_portfolio_metadata(c)
     example_staff={'owner':True}
     data['portfolios']=[p for p in data['portfolios'] if p['id'] not in flagged]
@@ -274,9 +262,6 @@ def visible_snapshot(c=None, discovery=False, *, library_index=None, metadata=No
     team_badges=first_roles.badges(c,{p['id'] for p in data['portfolios'] if rules.get(p['id'],('private',))[0]=='public'})
     for p in data['portfolios']:
         creative_library.filter_books(p,book_audience)
-        offer_review.restrict_public_commission(p,commission_review,commission_decisions)
-        seller_checkout.protect_public_links(p)
-        for course in p.get('courses',[]):course['checkout']=''
         for project in p.get('projects',[]):
             project['showcased']=p['id']+':'+project['id'] in featured
         p['showcased']=p['id'] in featured
@@ -303,10 +288,10 @@ def visible_snapshot(c=None, discovery=False, *, library_index=None, metadata=No
     for p in data['portfolios']:p['memberPortfolioIds']=[i for i in p.get('memberPortfolioIds',[]) if i in ids]
     ftc_challenges.public_awards(c,data['portfolios'])
     ftc_challenges.public_connections(c,data['portfolios'])
-    if ftc_pilot.enabled():
+    if supervised_sharing.enabled():
         for p in data['portfolios']:
-            if p.get('template')=='ftc-team':
-                safe=ftc_pilot.summary(p)
+            if p['id'] in supervised_sharing.scope(c)[0]:
+                safe=supervised_sharing.summary(p)
                 adult_only=p.get('adultOnly',False)
                 p.clear()
                 p.update(safe,adultOnly=adult_only)
@@ -371,7 +356,7 @@ def discovery(workspace=False):
             actor,identity=profile_actor(c)
             if not actor:abort(403)
         meta=discovery_portfolio_metadata(c)
-        data=visible_snapshot(c,True,metadata=meta,ftc_network_view=workspace);engagement_tables(c);views=dict(c.execute('SELECT portfolio,COUNT(*) FROM engagement_views GROUP BY portfolio'))
+        data=visible_snapshot(c,True,metadata=meta,supervised_network_view=workspace);engagement_tables(c);views=dict(c.execute('SELECT portfolio,COUNT(*) FROM engagement_views GROUP BY portfolio'))
         for portfolio in data['portfolios']:
             pid=portfolio['id']
             dates=meta.get(pid,{})
@@ -390,9 +375,10 @@ def discovery(workspace=False):
             readers.record_activity(c,readers.signed_in(c))
         public_ids={p['id'] for p in data['portfolios']}
         extra={}
-        if ftc_pilot.enabled():
-            extra['pilot']=True
-            extra['pilotMember']=ftc_pilot.participant(c,actor)
+        if supervised_sharing.enabled():
+            extra['supervisedSharing']=True
+            extra['supervisedMember']=supervised_sharing.participant(c,actor)
+            extra['supervisedGroups']=list(supervised_sharing.scope(c)[0])
         if workspace:
             c.execute('CREATE TABLE IF NOT EXISTS favourites (kid TEXT,pid TEXT,PRIMARY KEY(kid,pid))')
             workspace_roles=portfolio_roles(c,identity) if identity else {}
@@ -401,7 +387,7 @@ def discovery(workspace=False):
             extra['firstPrograms']=first_roles.programs(c,actor,workspace_roles)
             extra['firstBadges']=first_roles.badges(c).get(actor,[])
             extra['firstMember']=account_preset(c,actor)==first_roles.MEMBER
-            extra['ftcTargets']=[] if ftc_pilot.enabled() else list(contacts)
+            extra['ftcTargets']=[] if supervised_sharing.participant(c,actor) else list(contacts)
             extra['favourites']=[pid for pid, in c.execute('SELECT pid FROM favourites WHERE kid=?',(actor,)) if pid in public_ids]
             if actor=='owner':
                 draft=storage_capacity.state_value(c,'draft',{}) or {}
@@ -480,9 +466,9 @@ def visibility():
                     return jsonify(error='Change the résumé audience in Publishing settings.'),409
                 status=focus_status(portfolio,read_preferences(c,stored_owner[0] if stored_owner else 'owner'))
                 if not status['eligible']:return jsonify(error=' '.join(status['issues']),focus=status),409
-            if ftc_pilot.enabled() and pid in ftc_pilot.scope(c)[0]:
-                if mode=='public':return jsonify(error='Submit the team summary through Publishing settings for coach review.'),403
-                ftc_pilot.clear_approval(c,pid)
+            if supervised_sharing.enabled() and pid in supervised_sharing.scope(c)[0]:
+                if mode=='public':return jsonify(error='Submit the group summary through Publishing settings for adult review.'),403
+                supervised_sharing.clear_approval(c,pid)
             previous=c.execute('SELECT mode FROM portfolio_visibility WHERE pid=?',(pid,)).fetchone()
             live=next((p for p in (get('public') or {}).get('portfolios',[]) if p['id']==pid),None)
             if mode in ('public','unlisted'):
@@ -506,7 +492,7 @@ def shared_portfolio():
         visibility_tables(c);row=c.execute('SELECT mode,token FROM portfolio_visibility WHERE pid=?',(pid,)).fetchone()
         if row and row[0] in ('unlisted','public') and token and secrets.compare_digest(token,row[1]):
             grants=session.get('portfolio_grants',{});grants[pid]=token;session['portfolio_grants']=dict(list(grants.items())[-12:])
-        p=next((p for p in visible_snapshot(c,ftc_network_view=True)['portfolios'] if p['id']==pid),None)
+        p=next((p for p in visible_snapshot(c,supervised_network_view=True)['portfolios'] if p['id']==pid),None)
         if not p:abort(404)
         return jsonify(portfolio=p),200,{'Cache-Control':'private, no-store'}
 
@@ -643,7 +629,7 @@ def protected(fn):
     return wrapped
 
 app.config['PRIVATE_PREVIEW']=os.environ.get('NEXOVIA_PRIVATE_PREVIEW','1')!='0'
-app.config['FTC_PILOT']=os.environ.get('NEXOVIA_FTC_PILOT','1')=='1'
+app.config['SUPERVISED_SHARING']=os.environ.get('NEXOVIA_SUPERVISED_SHARING',os.environ.get('NEXOVIA_FTC_PILOT','1'))=='1'
 
 @app.context_processor
 def preview_context():
@@ -705,7 +691,7 @@ def headers(r):
     if request.endpoint=='index':
         r.headers['Content-Security-Policy']=r.headers['Content-Security-Policy'].replace(
             "frame-src 'self' blob:", "frame-src 'self' blob: https://www.youtube-nocookie.com")
-    external_forms={'start_plan_checkout':'https://checkout.stripe.com','membership':'https://checkout.stripe.com','donate':'https://buy.stripe.com','github_repository':'https://api.github.com https://codeload.github.com'}
+    external_forms={'github_repository':'https://api.github.com https://codeload.github.com'}
     if request.endpoint in external_forms:
         r.headers['Content-Security-Policy']=r.headers['Content-Security-Policy'].replace("form-action 'self';","form-action 'self' "+external_forms[request.endpoint]+";")
     r.headers['Cross-Origin-Opener-Policy']='same-origin-allow-popups'
@@ -1156,7 +1142,7 @@ def login(portal):
         if valid:
             g.owner_source_cookie=len(request.cookies.get('nx_owner_source',''))!=43
             remember=request.form.get('remember')=='1'
-            session.clear(); session['owner']=True; session['remember_owner_device']=remember; session.permanent=True; session['sid']=secrets.token_urlsafe(32); session['sales_login_at']=time.time(); put('owner_session',{'sid':session['sid'],'expires':time.time()+28800}); idle_start(session['sid']); csrf()
+            session.clear(); session['owner']=True; session['remember_owner_device']=remember; session.permanent=True; session['sid']=secrets.token_urlsafe(32); put('owner_session',{'sid':session['sid'],'expires':time.time()+28800}); idle_start(session['sid']); csrf()
             response=redirect('/two-factor')
             if remember or not browser_choice():set_browser_choice(response,remember)
             if not remember:
@@ -1250,7 +1236,6 @@ def storage_indicators():
         out={'owner':actor=='owner','manager':manager}
         if r: out['personal']={'used':c.execute("SELECT COALESCE(SUM(size),0) FROM account_media WHERE kid=? AND team=''",(actor,)).fetchone()[0],'limit':account_quota(c,actor)}
         if r:
-            out['plan_attention']=storage_attention(c,actor)
             out['upload_limits']=account_upload_allowance(c,actor)
         pid=request.args.get('portfolio');roles=portfolio_roles(c,r) if pid and r else {};d=(get('draft') or {}) if pid else {}
         pf=next((p for p in d.get('portfolios',[]) if p['id']==pid),None)
@@ -1269,9 +1254,7 @@ def team_limits(c,kid=None):
     row=c.execute("SELECT value FROM state WHERE name='team_limits'").fetchone()
     out={**{'mb':500,'memberships':3,'created':2},**(json.loads(row[0]) if row else {})}
     if kid:
-        plan=active_plan(c,kid)
-        limit=workspace_ceiling(plan) if includes_unlimited_workspaces(c,kid,plan) else 8
-        out.update(created=limit,memberships=limit)
+        out.update(created=8,memberships=8)
         custom=account_overrides(c,kid)
         out.update({k:custom[k] for k in ('memberships','created') if custom.get(k) is not None})
     return out
@@ -1284,8 +1267,8 @@ def verified_pool(c,kid):
     return account_preset(c,kid)==VERIFIED_CREATOR or first_roles.has_pool(c,kid)
 
 
-def combined_storage(c,kid,plan):
-    total=VERIFIED_CREATOR_POOL_BYTES if plan=='free' else plan_catalog(c)[0][plan][3]*storage_capacity.MB
+def combined_storage(c,kid):
+    total=VERIFIED_CREATOR_POOL_BYTES
     personal=c.execute("SELECT COALESCE(SUM(size),0) FROM account_media WHERE kid=? AND team=''",(kid,)).fetchone()[0]
     usage=dict(c.execute("""SELECT o.pid,COALESCE(SUM(m.size),0) FROM portfolio_owners o
         LEFT JOIN account_media m ON m.team=o.pid WHERE o.kid=? GROUP BY o.pid""",(kid,)))
@@ -1318,12 +1301,11 @@ def reserve_team_storage():
         workspace_tables(c)
         actor,_=profile_actor(c)
         if not actor or actor=='owner':abort(403)
-        plan=active_plan(c,actor)
+        if not verified_pool(c,actor):abort(403)
         draft=c.execute("SELECT value FROM state WHERE name='draft'").fetchone()
         personal=pid=='' and data.get('personal') is True
-        if plan not in COMBINED_PLANS and not (plan=='free' and verified_pool(c,actor)):abort(403)
         if not personal and (not draft or pid not in team_ids(json.loads(draft[0]))):abort(403)
-        pool=combined_storage(c,actor,plan)
+        pool=combined_storage(c,actor)
         if not personal and pid not in pool['usage']:abort(403)
         previous=flexible_bytes(pool)
         if personal:
@@ -1348,31 +1330,15 @@ def team_quota_mb(c,pid,pools=None):
     team_quota_tables(c)
     row=c.execute('SELECT mb FROM team_quota_overrides WHERE pid=?',(pid,)).fetchone()
     owner=c.execute('SELECT kid FROM portfolio_owners WHERE pid=?',(pid,)).fetchone()
-    bonus=storage_plan_bonus(c,'team',pid)
-    if not owner:return (row[0] if row else team_limits(c)['mb'])+bonus
+    if not owner:return row[0] if row else team_limits(c)['mb']
     kid=owner[0]
     if account_preset(c,kid)==first_roles.MEMBER:return 0
-    plan=active_plan(c,kid)
-    if plan in COMBINED_PLANS or (plan=='free' and verified_pool(c,kid)):
+    if verified_pool(c,kid):
         if pools is None:pools={}
-        if kid not in pools:pools[kid]=combined_storage(c,kid,plan)
+        if kid not in pools:pools[kid]=combined_storage(c,kid)
         limit=team_pool_limit(pools[kid],pid)/storage_capacity.MB
-        return min(limit,row[0]+bonus) if row else limit
-    if row or bonus:return (row[0] if row else team_limits(c)['mb'])+bonus
-    return plan_catalog(c)[0][plan][4]
-
-
-@app.route('/api/team-storage-requests',methods=['GET','POST'])
-def team_storage_requests():
-    return jsonify(error='Team storage upgrades are available through paid storage plans.'),410
-
-
-def storage_plan_teams(c,actor,identity):
-    roles=portfolio_roles(c,identity) if identity else {}
-    row=c.execute("SELECT value FROM state WHERE name='draft'").fetchone()
-    draft=json.loads(row[0]) if row else {}
-    return {p['id']:p.get('banner',{}).get('title','Team') for p in draft.get('portfolios',[])
-            if p.get('kind')=='group' and (actor=='owner' or roles.get(p['id'])=='Admin')}
+        return min(limit,row[0]) if row else limit
+    return row[0] if row else team_limits(c)['mb']
 
 
 def team_ids(d): return {p['id'] for p in (d or {}).get('portfolios',[]) if p.get('kind')=='group'}
@@ -1402,9 +1368,8 @@ def team_limits_api():
         pools={}
         for t in teams:t['limit']=team_quota_mb(c,t['id'],pools)
         combined=None
-        plan=active_plan(c,actor) if actor!='owner' else None
-        if plan in COMBINED_PLANS or (plan=='free' and verified_pool(c,actor)):
-            pool=pools.get(actor) or combined_storage(c,actor,plan)
+        if actor!='owner' and verified_pool(c,actor):
+            pool=pools.get(actor) or combined_storage(c,actor)
             combined=dict(limit=pool['total'],used=pool['personal']+sum(pool['usage'].values()),
                           personal=pool['personal'],protected=pool['protected'],free=max(0,flexible_bytes(pool)),
                           personal_max=max(0,max(pool['personal'],pool['protected'])+flexible_bytes(pool)))
@@ -1428,35 +1393,16 @@ def account_quota(c,kid):
     if account_preset(c,kid)==first_roles.MEMBER:return 0
     row=c.execute('SELECT bytes FROM account_quotas WHERE kid=?',(kid,)).fetchone()
     bonus=account_overrides(c,kid).get('support_storage_mb') or 0
-    plan=active_plan(c,kid)
-    base=plan_catalog(c)[0][plan][3]*1_000_000
-    if plan in COMBINED_PLANS or (plan=='free' and verified_pool(c,kid)):
-        pool=combined_storage(c,kid,plan)
+    if verified_pool(c,kid):
+        pool=combined_storage(c,kid)
         remaining=max(0,max(pool['personal'],pool['protected'])+flexible_bytes(pool))
         return min(row[0],remaining) if row else remaining
-    if row:
-        base=row[0]
-    return base+(bonus+storage_plan_bonus(c,'personal',kid))*1_000_000
+    return (row[0] if row else DEFAULT_PERSONAL_STORAGE_MB*1_000_000)+bonus*1_000_000
 
 def capacity_snapshot(c):
-    from portfolio_hub.features.finance import active_plan_counts
-    from portfolio_hub.features.membership import PLANS, tables as membership_tables
-    from portfolio_hub.features.railway_costs import billing_snapshot, storage_funding
-    from datetime import datetime, timezone
-    membership_tables(c)
-    now=time.time()
-    media=storage_capacity.summary(c,now)
-    projected=storage_capacity.summary(c,now,extra_world=True)
+    media=storage_capacity.summary(c)
     paused=storage_capacity.state_value(c,'storage_allocation_paused',False)
-    gross=sum(cents*count for (_,cents),count in active_plan_counts(c,now).items())
-    world_price=PLANS['world'][2]
-    snapshot=billing_snapshot(c)
-    as_of=datetime.fromtimestamp(now,timezone.utc)
-    funding=storage_funding(snapshot,gross,media['reserved'],as_of)
-    world=dict(projected=projected['reserved'], gap=projected['over'],
-               ready=media['host_capacity'] is not None and not projected['over'] and not paused,
-               funding=storage_funding(snapshot,gross+world_price,projected['reserved'],as_of))
-    return dict(media=media,world=world,paused=paused,funding=funding)
+    return dict(media=media,paused=paused)
 
 
 @app.route('/api/storage-capacity',methods=['GET','POST'])
@@ -1683,14 +1629,9 @@ def notification_counts():
         own_moderation='inbox' in actor_info(c)[2]
         moderation=moderation_queue.counts(c,actor=='owner',website_manager(c,actor)) if own_moderation else {}
         if actor=='owner':lifecycle+=c.execute("SELECT COUNT(*) FROM ban_appeals WHERE status='pending'").fetchone()[0]
-        commission_ids=commission_scope(c,actor)
-        job_tables(c)
-        new_work=c.execute("SELECT portfolio,position FROM job_applications WHERE status='new'").fetchall()
-        jobs=sum(pid in commission_ids and not position.startswith(client_briefs.POSITION_PREFIX) for pid,position in new_work)
-        briefs=sum(pid in commission_ids and position.startswith(client_briefs.POSITION_PREFIX) for pid,position in new_work)
         support_tables(c)
         bug_tables(c)
-        return jsonify(moderation=moderation,applications=application_counts(c) if actor=='owner' else {},jobs=jobs,briefs=briefs,bugs=new_bug_count(c) if actor=='owner' or staff_access(c,actor) else 0,support=c.execute("SELECT COUNT(*) FROM support_requests WHERE seen=0 AND status='open'").fetchone()[0] if actor=='owner' else 0,commissions=sum(r.get('status')=='new' and commission_allowed(r,actor,commission_ids) for r in commission_rows(c)),rooms={**chats,**dm},announcements=ann,friends=friends,invites=invites,lifecycle=lifecycle,incidents=c.execute('SELECT COUNT(*) FROM auth_incidents WHERE resolved=0').fetchone()[0] if actor=='owner' else 0)
+        return jsonify(moderation=moderation,applications=application_counts(c) if actor=='owner' else {},bugs=new_bug_count(c) if actor=='owner' or staff_access(c,actor) else 0,support=c.execute("SELECT COUNT(*) FROM support_requests WHERE seen=0 AND status='open'").fetchone()[0] if actor=='owner' else 0,rooms={**chats,**dm},announcements=ann,friends=friends,invites=invites,lifecycle=lifecycle,incidents=c.execute('SELECT COUNT(*) FROM auth_incidents WHERE resolved=0').fetchone()[0] if actor=='owner' else 0)
 
 def moderation_chat_tables(c):
     c.execute('CREATE TABLE IF NOT EXISTS staff_chat (id INTEGER PRIMARY KEY AUTOINCREMENT,pid TEXT,kid TEXT,author TEXT,body TEXT,created REAL)')
@@ -1845,7 +1786,7 @@ def team_chat():
         actor,r=profile_actor(c);pid=request.args.get('portfolio');role=portfolio_roles(c,r).get(pid) if r else None
         if not actor or (actor!='owner' and role not in ('Admin','Member','Collaborator')): abort(403)
         if not any(p['id']==pid and p.get('kind')=='group' for p in (get('draft') or {}).get('portfolios',[])): abort(404)
-        supervised=ftc_pilot.enabled() and (pid in ftc_pilot.scope(c)[0] or ftc_pilot.participant(c,actor))
+        supervised=supervised_sharing.enabled() and (pid in supervised_sharing.scope(c)[0] or supervised_sharing.participant(c,actor))
         manage=actor=='owner' or role=='Admin';policy=security_policy(c);delay=0 if actor=='owner' or staff_access(c,actor) else min(1,policy['admin_seconds'] if manage else policy['member_seconds'])
         disabled=bool(c.execute('SELECT 1 FROM chat_disabled WHERE pid=?',(pid,)).fetchone());row=c.execute('SELECT last FROM chat_cooldowns WHERE pid=? AND kid=?',(pid,actor)).fetchone();last=row[0] if row else 0
         remaining,suspended=chat_language.delay_remaining(c,actor,delay,last)
@@ -1876,7 +1817,7 @@ def team_chat():
             if type(q.get('id')) is not int: abort(400)
             c.execute('DELETE FROM team_chat WHERE pid=? AND id=? AND (kid=? OR ?)',(pid,q['id'],actor,manage));access_event(c,actor,'chat deletion '+pid)
         elif action=='post':
-            if supervised and (not ftc_pilot.supervision(c,pid) or guardian_restriction(c,actor,'contact')):
+            if supervised and (not supervised_sharing.supervision(c,pid) or guardian_restriction(c,actor,'contact')):
                 return jsonify(error='Group chat needs an active adult supervisor and contact permission.'),403
             body=q.get('body')
             if disabled: abort(403)
@@ -2009,12 +1950,12 @@ def social():
         def shared_age(t):
             return contact_age(c,t) if policy_accepted(c,t) else 'Age undisclosed'
         def can_request(t):
-            if ftc_pilot.participant(c,actor) or ftc_pilot.participant(c,t):return False
+            if supervised_sharing.participant(c,actor) or supervised_sharing.participant(c,t):return False
             return bool(eligible(t) and not blocked(t) and not friend(t)
                 and mixed_age_minor(c,actor,t)!=actor
                 and not any(guardian_restriction(c,k,'contact') for k in (actor,t)))
         def permitted(t):
-            if ftc_pilot.participant(c,actor) or ftc_pilot.participant(c,t):return False
+            if supervised_sharing.participant(c,actor) or supervised_sharing.participant(c,t):return False
             return bool(profile_name(c,t) and friend(t) and friend(t)[1] and not blocked(t) and private_chat_age_allowed(c,actor,t)
                 and not any(guardian_restriction(c,k,'contact') for k in (actor,t)))
         delay=0 if actor=='owner' or staff_access(c,actor) else min(1,security_policy(c)['member_seconds']);last=c.execute('SELECT MAX(created) FROM direct_messages WHERE sender=?',(actor,)).fetchone()[0] or 0
@@ -2091,7 +2032,7 @@ def social():
         if not isinstance(target,str) or not target or target==actor:abort(400)
         action='request_code' if quick else q.get('action');f=friend(target)
         if action in ('request','request_code','accept','post','edit'):
-            if ftc_pilot.participant(c,actor) or ftc_pilot.participant(c,target):
+            if supervised_sharing.participant(c,actor) or supervised_sharing.participant(c,target):
                 return jsonify(error='Private contact is paused. Use the supervised team chat.'),403
             if guardian_restriction(c,actor,'contact'):return jsonify(error='Parental contact protections are active.'),403
             if guardian_restriction(c,target,'contact'):return jsonify(error='This contact action is unavailable.'),403
@@ -2239,7 +2180,7 @@ def profile_library(c,kid,source):
 
 def profile_visible(c,kid,actor,r):
     if actor in (kid,'owner'): return True
-    if ftc_pilot.participant(c,kid):return False
+    if supervised_sharing.participant(c,kid):return False
     v=profile_data(c,kid).get('visibility','private')
     if v=='public': return True
     if v!='team' or not r: return False
@@ -2253,7 +2194,7 @@ def library_banner(p):
 @app.post('/api/profile/import-discord')
 def import_discord_profile():
     from portfolio_hub.features.identity_connections import discord_profile_snapshot, link_tables
-    from portfolio_hub.features.membership import change_display_name, tables as membership_tables
+    from portfolio_hub.features.account_limits import change_display_name, tables as membership_tables
 
     if not secrets.compare_digest(request.headers.get('X-CSRF-Token',''),csrf()):abort(403)
     q=request.get_json(silent=True)
@@ -2374,13 +2315,13 @@ def team_presentation():
         if role in ('Outside Collaborator','Mentor'):abort(403)
         draft=get('draft') or {};public=visible_snapshot(c,True);source=draft if role else public
         team=next((p for p in source.get('portfolios',[]) if p['id']==pid and p.get('kind')=='group'),None)
-        if not team or (not role and ftc_pilot.enabled() and team.get('template')=='ftc-team'): abort(404)
+        if not team or (not role and pid in supervised_sharing.scope(c)[0]): abort(404)
         members=[]
         for k,n,ids,edit in c.execute('SELECT id,display,portfolios,edit_projects FROM access_keys WHERE status=? AND (expires IS NULL OR expires>?)',('active',time.time())):
             mr=portfolio_roles(c,(k,n,ids,edit)).get(pid)
             if not mr or not n or (not role and profile_data(c,k).get('visibility')!='public'): continue
             row=c.execute('SELECT data FROM team_presentation WHERE pid=? AND kid=?',(pid,k)).fetchone();v=json.loads(row[0]) if row else {}
-            relevant=next((p for p in profile_owned(c,k,public) if p['id']==v.get('portfolio')),None) if role or action_available(team,'references') else None
+            relevant=next((p for p in profile_owned(c,k,public) if p['id']==v.get('portfolio')),None)
             members.append(dict(id=k,name=n,role=team_label(c,pid,k,mr),responsibility=v.get('responsibility',''),reason=v.get('reason','') if role else '',portfolio={'id':relevant['id'],'title':relevant.get('banner',{}).get('title','Portfolio')} if relevant else None,profile=profile_visible(c,k,actor,r)))
         if request.method=='GET': return jsonify(members=members,manage=role in ('Owner','Admin'))
         if role not in ('Owner','Admin') or not secrets.compare_digest(request.headers.get('X-CSRF-Token',''),csrf()): abort(403)
@@ -2601,9 +2542,9 @@ def team_invitations():
         if action=='send':
             pid=q.get('portfolio');target=q.get('target');role=q.get('role');projects=q.get('projects')
             if not isinstance(pid,str) or not manages(pid) or not isinstance(target,str) or target==actor or not known(target) or not profile_name(c,target):abort(403)
-            if ftc_pilot.enabled() and pid in ftc_pilot.scope(c)[0]:
-                if role!='Member' or not ftc_pilot.supervision(c,pid):
-                    return jsonify(error='Only member invitations with coach supervision are available in this pilot.'),403
+            if supervised_sharing.enabled() and pid in supervised_sharing.scope(c)[0]:
+                if role!='Member' or not supervised_sharing.supervision(c,pid):
+                    return jsonify(error='Only group-member invitations with an accepted adult moderator are available.'),403
             if role=='Admin' and account_preset(c,target)=='readonly':abort(403)
             if role=='Mentor':
                 if teams[pid].get('template') not in first_roles.PROGRAMS or q.get('confirmed') is not True:abort(403)
@@ -2629,9 +2570,9 @@ def team_invitations():
         if action=='cancel' and actor==sender:status='cancelled'
         elif action=='decline' and actor==target:status='declined'
         elif action=='accept' and actor==target:
-            if ftc_pilot.enabled() and pid in ftc_pilot.scope(c)[0]:
-                if role!='Member' or i not in ftc_pilot.supervision(c,pid).get('joins',[]):
-                    return jsonify(error='This invitation needs coach approval before you join.'),403
+            if supervised_sharing.enabled() and pid in supervised_sharing.scope(c)[0]:
+                if role!='Member' or i not in supervised_sharing.supervision(c,pid).get('joins',[]):
+                    return jsonify(error='An adult moderator must approve this invitation before you join.'),403
             if pid not in teams:abort(404)
             if role=='Mentor':
                 safety_tables(c)
@@ -2694,8 +2635,6 @@ def own_portfolio():
             project_ids=[project['id'] for project in p.get('projects',[])]
             if len(project_ids)!=len(set(project_ids)):return jsonify(error='Duplicate project ID'),400
         if prev is None:
-            if ftc_pilot.enabled() and (p.get('template')=='ftc-team' or (p.get('kind')=='group' and ftc_pilot.participant(c,actor))):
-                return jsonify(error='FTC testing is limited to the existing team. No new teams are being added.'),403
             preset=account_preset(c,r[0])
             if preset==first_roles.MEMBER:
                 if p.get('kind')=='group':return jsonify(error='FIRST members can create personal portfolios only.'),403
@@ -2889,7 +2828,7 @@ def platform():
             case=c.execute('INSERT INTO moderation_cases(at,reporter,portfolio,reason) VALUES (?,?,?,?)',(time.time(),actor,pid,reason.strip())).lastrowid
             c.execute('INSERT INTO case_categories VALUES (?,?,?)',(case,category,2 if category=='immediate' else int(category in ('privacy','unlabelled'))))
             if category=='immediate' and public_item and creator:
-                from portfolio_hub.features.membership import tables as membership_tables
+                from portfolio_hub.features.account_limits import tables as membership_tables
                 membership_tables(c)
                 consider_safety_hold(c,case,public_item,creator[0],time.time())
             return jsonify(ok=True)
@@ -3139,12 +3078,7 @@ def schedule_account_deletion(c,kid,reason='administrative'):
     c.execute('DELETE FROM profession_consent WHERE kid=?',(kid,))
     c.execute('DELETE FROM professional_profiles WHERE kid=?',(kid,))
     remove_connection(c,kid)
-    storage_plan_tables(c)
     c.execute('DELETE FROM state WHERE name=?',('team-reservations:'+kid,))
-    c.execute("DELETE FROM storage_plan_assignments WHERE kind='personal' AND target=?",(kid,))
-    job_tables(c)
-    c.execute('DELETE FROM job_applications WHERE applicant=?',(kid,))
-    c.execute('DELETE FROM job_applications WHERE portfolio IN (SELECT pid FROM portfolio_owners WHERE kid=?)',(kid,))
     c.execute('DELETE FROM access_keys WHERE id=?',(kid,))
     chat_language.tables(c)
     c.execute('DELETE FROM chat_language_state WHERE kid=?',(kid,))
@@ -3227,9 +3161,7 @@ def purge_planned_accounts(c,due):
             if table in tables:c.execute('DELETE FROM '+table+' WHERE '+where,(kid,kid))
         if 'website_reviews' in tables:c.execute('DELETE FROM website_reviews WHERE kid=?',(kid,))
         delete_age_data(c,kid)
-        if 'sale_listings' in tables:delete_sales_data(c,kid)
         if 'content_preferences' in tables:c.execute('DELETE FROM content_preferences WHERE kid=?',(kid,))
-        if 'sponsors' in tables:c.execute("UPDATE sponsors SET account='' WHERE account=?",(kid,))
         c.execute('DELETE FROM planned_deletions WHERE kid=?',(kid,))
     for k,v in [('draft',d),('public',public)]:c.execute('INSERT OR REPLACE INTO state VALUES (?,?)',(k,json.dumps(v)))
 
@@ -3241,8 +3173,8 @@ def apply_account_erasures(c,records):
             c.execute('DELETE FROM chat_language_state WHERE kid=?',(kid,))
             c.execute('DELETE FROM state WHERE name=?',('chat_send_throttle:'+kid,))
             project_locks.forget(c,actor=kid)
-            website_reviews.tables(c)
-            c.execute('DELETE FROM website_reviews WHERE kid=?',(kid,))
+            if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='website_reviews'").fetchone():
+                c.execute('DELETE FROM website_reviews WHERE kid=?',(kid,))
             c.execute('DELETE FROM state WHERE name=?',('github_sso:'+kid,))
             c.execute('DELETE FROM access_audit WHERE event LIKE ? AND (kid=? OR instr(event,?)=1)',('Manager action %',kid,'Manager action '+kid+' '))
             if c.execute('SELECT 1 FROM access_keys WHERE id=?',(kid,)).fetchone():
@@ -3302,7 +3234,7 @@ def erase_creator_account(c,kid,transfers=None,reason='requested'):
     access_sessions=[row[0] for row in c.execute('SELECT sid FROM access_sessions WHERE kid=?',(kid,))]
     deletion_tables(c)
     visibility_tables(c)
-    ftc_pilot.forget(c,kid=kid)
+    supervised_sharing.forget(c,kid=kid)
     transfers=transfers or {}
     for team in deletion_team_options(c,kid):
         pid=team['id']
@@ -3347,7 +3279,7 @@ def erase_creator_account(c,kid,transfers=None,reason='requested'):
 @app.route('/account-deletion',methods=['GET','POST'])
 def account_deletion():
     from datetime import datetime, timezone
-    from portfolio_hub.features.membership import tables as membership_tables
+    from portfolio_hub.features.account_limits import tables as membership_tables
     def utc_timestamp(value):
         return datetime.fromtimestamp(value,timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
     def page(status=200,**details):
@@ -3483,7 +3415,7 @@ def reject_invalid_json():
         request.max_content_length=16384
     if request.method not in ('POST','PUT','PATCH','DELETE'): return
     # These server-to-server handlers verify signed payloads independently of browser sessions.
-    if request.endpoint in ('stripe_webhook', 'signed_provider_incident'):
+    if request.endpoint=='signed_provider_incident':
         return
     expected_origin = request.host_url.rstrip('/') if LOCAL else public_origin()
     if not trusted_write_source(request.headers, expected_origin):
@@ -3566,11 +3498,8 @@ def check_planned_deletions_unlocked():
         with closing(db()) as c,c:
             deletion_tables(c);platform_tables(c);access_tables(c);c.execute('BEGIN IMMEDIATE');finish_deletions(c)
             purge_reviewed_reports(c)
-            external_sales.cleanup(c,time.time())
             if c.execute("SELECT 1 FROM sqlite_master WHERE name='message_reports'").fetchone():
                 c.execute("UPDATE message_reports SET body='',reason='' WHERE resolved=1 AND (body!='' OR reason!='')")
-            if c.execute("SELECT 1 FROM sqlite_master WHERE name='sale_review_reports'").fetchone():
-                c.execute("UPDATE sale_review_reports SET body='' WHERE resolution!='' AND body!=''")
 
     except Exception:app.logger.exception('Planned deletion check failed')
 
@@ -3590,7 +3519,7 @@ def guard_delegated(c,kid,body):
     if not 0<=time.time()-session.get('mfa_at',0)<300:abort(403,'Verify two-factor authentication again.')
     action=body.get('action')
     if action not in ('create','settings','suspend','ban','revoke','activate','terminate','rotate','reactivate-key','reset-name','allow-edit','read-only','age','team','save'):abort(403)
-    if action!='create' and (not isinstance(kid,str) or kid=='owner' or kid==manager or staff_access(c,kid) or finance_role(c,kid)):abort(403)
+    if action!='create' and (not isinstance(kid,str) or kid=='owner' or kid==manager or staff_access(c,kid)):abort(403)
     if action=='save' and (body.get('staff') or body.get('permissions')):abort(403)
     g.manager_change=(manager,kid,action)
 
@@ -3631,7 +3560,7 @@ def access_list():
         public_keys.extend(dict(id=i[:8],email=e,status='Pending') for i,e in c.execute('SELECT id,email FROM reader_invites WHERE expires>? ORDER BY expires DESC LIMIT 50',(time.time(),)))
         capacity=storage_capacity.summary(c) if admin=='owner' else None
         if admin!='owner':
-            rows=[row for row in rows if not staff_access(c,row['id']) and not finance_role(c,row['id'])]
+            rows=[row for row in rows if not staff_access(c,row['id'])]
             public_keys=[];events=[]
     return jsonify(keys=rows,public_keys=public_keys,public_cap=readers.PUBLIC_ACCOUNT_LIMIT,events=events,
                    active_accounts=active,max_active_accounts=maximum,capacity=capacity)
@@ -3642,7 +3571,7 @@ def join_first_team(c,kid,now):
     row=c.execute("SELECT id,pid,sender FROM team_invites WHERE target=? AND status='pending' AND expires>? AND role='Member'",(kid,now)).fetchone()
     if not row:abort(409,'This team invitation expired or was cancelled.')
     invitation,pid,sender=row
-    if ftc_pilot.enabled() and pid in ftc_pilot.scope(c)[0]:abort(403,'New FTC member accounts are paused for the pilot.')
+    if pid in supervised_sharing.scope(c)[0]:abort(403,'New accounts are paused for this supervised group.')
     team=next((p for p in storage_capacity.state_value(c,'draft',{}).get('portfolios',[]) if p['id']==pid),None)
     if not team or team.get('template') not in first_roles.PROGRAMS:abort(409)
     if sender!='owner':
@@ -3668,8 +3597,8 @@ def team_activation_key():
         team_invite_tables(c)
         seats=team_capacity.capacity(c,pid,time.time())
         if seats['members']+seats['pending']>=seats['limit']:return team_capacity_error(seats)
-        if ftc_pilot.enabled() and (pid in ftc_pilot.scope(c)[0] or ftc_pilot.participant(c,actor)):
-            return jsonify(error='New team accounts are paused. Ask your coach about the pilot.'),403
+        if pid in supervised_sharing.scope(c)[0] or supervised_sharing.participant(c,actor):
+            return jsonify(error='New accounts are paused for this supervised group.'),403
         if c.execute("SELECT COUNT(*) FROM access_audit WHERE kid=? AND event='team key issued' AND at>?",(actor,time.time()-86400)).fetchone()[0]>=5:abort(429)
         before=storage_capacity.summary(c)
         kid=secrets.token_hex(16);key=secrets.token_urlsafe(32)
@@ -3892,14 +3821,14 @@ def creator_signin(sso=None, *, google_sso=None, replace_session=False):
                         creator_applications.tables(c)
                         contact=c.execute('SELECT email FROM creator_application_contacts WHERE invitation=?',(kid,)).fetchone()
                         if contact:
-                            from portfolio_hub.features.membership import tables as membership_tables
+                            from portfolio_hub.features.account_limits import tables as membership_tables
                             membership_tables(c)
                             c.execute('INSERT INTO account_email(kid,address) VALUES (?,?) ON CONFLICT(kid) DO NOTHING',(kid,contact[0]))
 
 
                         write_preferences(c,kid,choices)
                         access_event(c,kid,'account activated with key'); policy_record(c,kid)
-                    login_conflict_tables(c);c.execute('UPDATE login_conflicts SET attempts=0,sid=? WHERE kid=?',('',kid));sid=secrets.token_urlsafe(32);c.execute('INSERT INTO access_sessions VALUES (?,?,?)',(sid,kid,min(now+hours*3600,expiry or float('inf'))));c.execute('UPDATE access_keys SET display=?,used=used+1,last_login=? WHERE id=?',(display or name,now,kid));access_event(c,kid,'login');c.execute('DELETE FROM state WHERE name=?',(dormancy.PREFIX+kid,));session.clear();session['access_sid']=sid;session['sales_login_at']=now
+                    login_conflict_tables(c);c.execute('UPDATE login_conflicts SET attempts=0,sid=? WHERE kid=?',('',kid));sid=secrets.token_urlsafe(32);c.execute('INSERT INTO access_sessions VALUES (?,?,?)',(sid,kid,min(now+hours*3600,expiry or float('inf'))));c.execute('UPDATE access_keys SET display=?,used=used+1,last_login=? WHERE id=?',(display or name,now,kid));access_event(c,kid,'login');c.execute('DELETE FROM state WHERE name=?',(dormancy.PREFIX+kid,));session.clear();session['access_sid']=sid
                     if activating and r[3]==0:session['creator_welcome']=True
                     c.execute('INSERT OR REPLACE INTO login_devices VALUES (?,?,?)',(kid,sid,device_digest));c.execute('INSERT INTO session_activity VALUES (?,?,0)',(sid,now));csrf()
                     response=redirect('/?portfolio='+request.args['portfolio']) if re.fullmatch(r'[A-Za-z0-9_-]{1,100}',request.args.get('portfolio','')) else redirect('/collaborator')
@@ -4199,7 +4128,7 @@ def state():
             platform_tables(c);roles=portfolio_roles(c,r);row=c.execute("SELECT value FROM state WHERE name='draft'").fetchone();raw=json.loads(row[0]) if row else {};data={k:raw[k] for k in ('title','subtitle','dark') if k in raw};data['portfolios']=scoped_portfolios(c,r,raw)
             revision=draft_digest(data)
             parental_restricted=guardian_restriction(c,r[0],'contact') or guardian_restriction(c,r[0],'publish')
-            return jsonify(can_create_examples=website_manager(c,r[0]) and account_preset(c,r[0]) in CREATOR_PRESETS,parental_restricted=parental_restricted,roles=roles,editable={p['id']:[j['id'] for j in p.get('projects',[]) if project_allowed(c,r,p['id'],j['id'])] for p in data['portfolios']},portfolio_revisions={p['id']:project_revision(p) for p in data['portfolios']},manager=staff_access(c,r[0]),finance=finance_role(c,r[0]),staff_role=account_overrides(c,r[0]).get('staff','manager' if website_manager(c,r[0]) else ''),streaming=account_preset(c,r[0])==VERIFIED_CREATOR,verified_creator=account_preset(c,r[0])==VERIFIED_CREATOR,owner=False,collaborator=True,display=r[1],edit=bool(r[3]),csrf=csrf(),data=data if request.args.get('metadata')!='1' and request.args.get('revision')!=revision else None,revision=revision,projects={p['id']:{j['id']:project_revision(j) for j in p.get('projects',[])} for p in data['portfolios']})
+            return jsonify(can_create_examples=website_manager(c,r[0]) and account_preset(c,r[0]) in CREATOR_PRESETS,parental_restricted=parental_restricted,roles=roles,editable={p['id']:[j['id'] for j in p.get('projects',[]) if project_allowed(c,r,p['id'],j['id'])] for p in data['portfolios']},portfolio_revisions={p['id']:project_revision(p) for p in data['portfolios']},manager=staff_access(c,r[0]),staff_role=account_overrides(c,r[0]).get('staff','manager' if website_manager(c,r[0]) else ''),streaming=account_preset(c,r[0])==VERIFIED_CREATOR,verified_creator=account_preset(c,r[0])==VERIFIED_CREATOR,owner=False,collaborator=True,display=r[1],edit=bool(r[3]),csrf=csrf(),data=data if request.args.get('metadata')!='1' and request.args.get('revision')!=revision else None,revision=revision,projects={p['id']:{j['id']:project_revision(j) for j in p.get('projects',[])} for p in data['portfolios']})
     data=get('draft') if owner else visible_snapshot(discovery=True); return jsonify(owner=owner,csrf=csrf(),data=data,revision=draft_digest(data) or 'empty')
 
 def scoped_portfolios(c,r,d):
@@ -4225,11 +4154,44 @@ def validate_tree(v, depth=0):
     if isinstance(v,str): return len(v)<=200000 and safe_text(v)
     return v is None or isinstance(v,(bool,int)) or (isinstance(v,float) and math.isfinite(v))
 
+def remove_unsupported_portfolio_features(p):
+    for key in ('commissions','jobs','finance','financePrivate','privateActions'):
+        p.pop(key,None)
+    modules=p.get('modules')
+    if isinstance(modules,dict):
+        for key in ('commissions','jobs','finance'):
+            modules.pop(key,None)
+    sections=p.get('customSections')
+    if isinstance(sections,list):
+        p['customSections']=[
+            section for section in sections
+            if not (
+                isinstance(section,dict)
+                and (
+                    'saleListingId' in section
+                    or 'commissionSet' in section
+                    or (isinstance(section.get('creativeWork'),dict)
+                        and section['creativeWork'].get('kind')=='client-brief')
+                )
+            )
+        ]
+    courses=p.get('courses')
+    if isinstance(courses,list):
+        for course in courses:
+            if isinstance(course,dict):
+                course.pop('checkout',None)
+    layout=p.get('sectionLayout')
+    if isinstance(layout,dict) and isinstance(layout.get('sections'),dict):
+        for key in ('commissions','jobs','finance'):
+            layout['sections'].pop(key,None)
+
+
 def valid_draft(data):
     if not validate_tree(data) or not isinstance(data,dict) or not isinstance(data.get('portfolios'),list): return False
     ids=set()
     for p in data['portfolios']:
         if not isinstance(p,dict) or not isinstance(p.get('id'),str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,100}',p['id']) or p['id'] in ids or p['id'].startswith('reader_portfolio_'): return False
+        remove_unsupported_portfolio_features(p)
         ids.add(p['id'])
         if 'resumeAudience' in p and (p.get('template')!='resume' or p['resumeAudience'] not in ('public','unlisted')):
             return False
@@ -4237,7 +4199,7 @@ def valid_draft(data):
             try:normalize_preferences(p['discoverySections'])
             except ValueError:return False
         if 'contentFocus' in p and (not isinstance(p['contentFocus'],str) or p['contentFocus'] not in FOCUS):return False
-        for k in ('banner','settings','modules','commissions','todoSettings'):
+        for k in ('banner','settings','modules','todoSettings'):
             if k in p and not isinstance(p[k],dict): return False
         for k in ('projects','profiles','artworks','musicTracks','certs','todos'):
             if k in p and (not isinstance(p[k],list) or any(not isinstance(x,dict) for x in p[k])): return False
@@ -4248,21 +4210,14 @@ def valid_draft(data):
             return False
         background=p.get('settings',{}).get('backgroundImage','')
         if not isinstance(background,str) or (background and not re.fullmatch(r'/media/image/[a-f0-9]{40}\.(?:jpg|jpeg|png|gif|webp)',background)):return False
-        if not valid_section_layout(p) or not valid_job_settings(p) or not valid_courses(p): return False
+        if not valid_section_layout(p) or not valid_courses(p): return False
         hidden=p.get('hiddenSections',[]); custom=p.get('customSections',[])
         if not isinstance(hidden,list) or len(hidden)>100 or any(not isinstance(k,str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,100}',k) for k in hidden): return False
         if not isinstance(custom,list) or len(custom)>30 or any(not isinstance(sec,dict) for sec in custom): return False
-        if not valid_commission_sets(p):return False
         seen=set()
         for sec in custom:
             if not isinstance(sec,dict) or not isinstance(sec.get('id'),str) or not re.fullmatch(r'custom_[A-Za-z0-9_-]{1,90}',sec['id']) or sec['id'] in seen: return False
             seen.add(sec['id'])
-            if 'saleListingId' in sec:
-                listing_id = sec['saleListingId']
-                if (p.get('template') not in CATALOGUE_TEMPLATES or type(listing_id) is not int
-                        or not 1 <= listing_id <= 2**53-1 or sec.get('items') != []
-                        or any(key in sec for key in ('engineering', 'spreadsheet', 'format'))):
-                    return False
             if not isinstance(sec.get('title'),str) or not 1<=len(sec['title'])<=100 or type(sec.get('private')) is not bool: return False
             if 'creativeWork' in sec and not creative_library.valid_module(sec): return False
             if 'photoGallery' in sec and not valid_photo_gallery(sec): return False
@@ -4299,26 +4254,18 @@ def valid_draft(data):
                         u=urlsplit(it['url'])
                         if u.scheme!='https' or not u.hostname or u.username or u.password: return False
                     except ValueError: return False
-        for key in ('finance','resources'):
+        for key in ('resources',):
             if key+'Private' in p and not isinstance(p[key+'Private'],bool): return False
             items=p.get(key,[])
             if not isinstance(items,list) or len(items)>100: return False
             for item in items:
                 if not isinstance(item,dict) or not isinstance(item.get('title'),str) or not 1<=len(item['title'])<=120: return False
-                if key=='finance':
-                    if item.get('type') not in ('bar','line') or not isinstance(item.get('unit'),str) or len(item['unit'])>20 or not isinstance(item.get('color'),str) or not re.fullmatch(r'#[0-9a-fA-F]{6}',item['color']): return False
-                    rows=item.get('rows')
-                    if not isinstance(rows,list) or not 1<=len(rows)<=50: return False
-                    for row in rows:
-                        if not isinstance(row,dict) or not isinstance(row.get('label'),str) or not 1<=len(row['label'])<=120 or type(row.get('value')) not in (int,float) or not -1e12<=row['value']<=1e12: return False
-                        if 'color' in row and (not isinstance(row['color'],str) or not re.fullmatch(r'#[0-9a-fA-F]{6}',row['color'])): return False
-                else:
-                    url=item.get('url')
-                    if not isinstance(url,str) or len(url)>2048: return False
-                    try:
-                        parsed=urlsplit(url)
-                        if parsed.scheme!='https' or not parsed.hostname or parsed.username or parsed.password: return False
-                    except ValueError: return False
+                url=item.get('url')
+                if not isinstance(url,str) or len(url)>2048: return False
+                try:
+                    parsed=urlsplit(url)
+                    if parsed.scheme!='https' or not parsed.hostname or parsed.username or parsed.password: return False
+                except ValueError: return False
         for j in p.get('projects',[]):
             blocks=j.get('blocks',[])
             if not isinstance(blocks,list) or len(blocks)>60: return False
@@ -4465,21 +4412,20 @@ def shareable():
         public=get('public') or {};p=next((x for x in public.get('portfolios',[]) if x['id']==pid),None)
         if not p or not dropped_portfolios.is_live(p):return jsonify(available=False)
         access_tables(c);platform_tables(c);actor,r=profile_actor(c)
-        if ftc_pilot.enabled():
+        if supervised_sharing.enabled():
             maker=c.execute('SELECT kid FROM portfolio_owners WHERE pid=?',(pid,)).fetchone()
-            if not jid and p.get('template')=='ftc-team':
-                record=ftc_pilot.supervision(c,pid)
-                if record and actor in (record['maker'],record['coach']) and record.get('read_version')==ftc_pilot.stamp(ftc_pilot.summary(p)):
-                    return jsonify(available=True,readLink=ftc_pilot.reader_url(record))
-            checked=ftc_pilot.public_view(c,p,maker[0] if maker else None)
+            if not jid and pid in supervised_sharing.scope(c)[0]:
+                record=supervised_sharing.supervision(c,pid)
+                if record and actor in (record['maker'],supervised_sharing.moderator_id(record)) and record.get('read_version')==supervised_sharing.stamp(supervised_sharing.summary(p)):
+                    return jsonify(available=True,readLink=supervised_sharing.reader_url(record))
+            checked=supervised_sharing.public_view(c,p,maker[0] if maker else None)
             if not checked:return jsonify(available=False)
-            if checked.get('template')=='ftc-team':
+            if pid in supervised_sharing.scope(c)[0]:
                 return jsonify(available=not jid and any(x['id']==pid for x in visible_snapshot(c)['portfolios']),key='')
         public_language.tables(c)
         owns=actor and pid in {x['id'] for x in profile_owned(c,actor,get('draft') or {})}
         violation=public_language.check(c,p,public_language.rules(c),actor if owns else None)
         if violation:return publication_error(pid,violation) if owns else jsonify(available=False)
-        if not action_available(p,'projectShare' if jid else 'share') and pid not in commission_scope(c,actor):return jsonify(available=False)
         if row and row[0]=='public':return jsonify(available=not jid or any(x['id']==jid for x in p.get('projects',[])),key='')
         if p.get('kind')=='group':
             return jsonify(available=bool((not row or row[0]!='private') and (actor=='owner' or (r and pid in portfolio_roles(c,r))) and (not jid or any(x['id']==jid for x in p.get('projects',[])))),key='')
@@ -4506,7 +4452,6 @@ def engagement_get():
         liked={pid for pid, in c.execute('SELECT portfolio FROM engagement_likes WHERE visitor=?',(visitor,))}
         result={}
         for p in data.get('portfolios',[]):
-            if not private and not action_available(p,'reactions'):continue
             pid=p['id']
             result[pid]={'liked':pid in liked}
             for setting,key,counts in [('showLikes','likes',likes),('showViews','views',views)]:
@@ -4522,8 +4467,6 @@ def engagement_post():
     p=next((p for p in visible_snapshot()['portfolios'] if p['id']==q['portfolio']),None)
     if not p: return jsonify(error='Portfolio unavailable'),404
     pid=p['id']; action=q['action']
-    reactions=action_available(p,'reactions')
-    if action!='view' and not reactions: return jsonify(error='Reactions are private'),404
     with closing(db()) as c,c:
         engagement_tables(c)
         c.execute('BEGIN IMMEDIATE')
@@ -4552,7 +4495,7 @@ def engagement_post():
             if not last or now-last[0]>=86400:
                 c.execute('INSERT OR REPLACE INTO view_clock VALUES (?,?,?)',(pid,visitor,now))
                 c.execute('INSERT OR IGNORE INTO engagement_views VALUES (?,?,?)',(pid,visitor,day))
-        return jsonify(engagement_stats(c,p,visitor) if reactions else {})
+        return jsonify(engagement_stats(c,p,visitor))
 
 @app.put('/api/draft')
 @protected
@@ -4581,7 +4524,6 @@ def draft():
         if any(p['id'] not in old and c.execute('SELECT 1 FROM state WHERE name=?',('quarantine_'+p['id'],)).fetchone() for p in data['portfolios']):return jsonify(error='Removed portfolio cannot be recreated from a stale draft'),409
         incoming={p['id']:p for p in data['portfolios']}
         new_ftc=[p for pid,p in incoming.items() if pid not in old and p.get('template')=='ftc-team']
-        if new_ftc and ftc_pilot.enabled():return jsonify(error='New FTC teams are paused during the closed pilot.'),403
         if new_ftc:
             owner_map=dict(c.execute('SELECT pid,kid FROM portfolio_owners'))
             if sum(p.get('template')=='ftc-team' and owner_map.get(p['id'],'owner')=='owner' for p in incoming.values())>1:
@@ -4627,17 +4569,17 @@ def publishable_link(value):
 
 def sanitize_public(pfs,ids):
     for p in pfs:
+        remove_unsupported_portfolio_features(p)
         p.pop('offlineAt',None)
         hidden=set(p.get('hiddenSections',[]))
         p['projects']=[j for j in p.get('projects',[]) if j.get('onlinePublic')
                        and ('archive' if j.get('status') in ('completed','archived') else 'projects') not in hidden]
         projects={j['id'] for j in p['projects']}
-        for key in ('goals','upcoming','interests','todos','finance','resources','music'):
+        for key in ('goals','upcoming','interests','todos','resources','music'):
             if key in hidden:
                 p.pop('musicTracks' if key=='music' else key,None)
         for j in p['projects']: j['blocks']=[b for b in j.get('blocks',[]) if b.get('private') is False]
         p['memberPortfolioIds']=[i for i in p.get('memberPortfolioIds',[]) if i in ids]
-        sanitize_job_settings(p)
         sanitize_courses(p)
         p['customSections']=[sec for sec in p.get('customSections',[]) if not sec.get('private',True) and sec['id'] not in hidden]
         for sec in p['customSections']:
@@ -4652,11 +4594,11 @@ def sanitize_public(pfs,ids):
         p['sectionOrder']=[k for k in p.get('sectionOrder',[]) if not k.startswith('custom_') or k in allowed]
         p['customTitles']={k:v for k,v in p.get('customTitles',{}).items() if not k.startswith('custom_') or k in allowed}
         mods=p.get('modules',{})
-        for key in ('finance','resources'):
+        for key in ('resources',):
             if not mods.get(key) or p.get(key+'Private',True) is not False: p.pop(key,None)
         if 'resources' in p:
             p['resources']=[item for item in p['resources'] if publishable_link(item.get('url'))]
-        for mod,key in [('art','artworks'),('music','musicTracks'),('certs','certs'),('commissions','commissions')]:
+        for mod,key in [('art','artworks'),('music','musicTracks'),('certs','certs')]:
             if not mods.get(mod) or key in hidden: p.pop(key,None)
         if not mods.get('todos') or p.get('todoSettings',{}).get('private',True): p['todos']=[]
         else: p['todos']=[t for t in p.get('todos',[]) if not t.get('projectId') or t['projectId'] in projects]
@@ -4738,19 +4680,14 @@ def my_publication():
             report_protection_tables(c);review_tables(c)
             protected={pid for pid, in c.execute('SELECT pid FROM portfolio_protection')}
             held={pid for pid, in c.execute('SELECT pid FROM public_review_holds')}
-            required=offer_review.settings(c)['commission']
-            decisions=offer_review.decisions(c,'commission') if required else {}
-            def commission_state(pid):
-                stamp=offer_review.commission_version(live.get(pid,{})) if required else ''
-                return offer_review.status(decisions,pid,stamp) if stamp else ''
-            return jsonify(focus=FOCUS,interest_groups=INTEREST_GROUPS,portfolios=[dict(template=p.get('template'),resume_audience=p.get('resumeAudience',''),commission_review=commission_state(p['id']),recent_opt_in=recency.get(p['id'],{}).get('recent_opt_in') is True,sections=p.get('discoverySections',[]),protected=p['id'] in protected,safety_review=p['id'] in held,id=p['id'],title=p.get('banner',{}).get('title','Portfolio'),kind=p.get('kind'),visibility=modes.get(p['id']),published=p['id'] in live and dropped_portfolios.is_live(live[p['id']]),offline_at=dropped_portfolios.deadline(live.get(p['id'],{})),revision=project_revision(p),focus=focus_status(p,preferences),projects=[dict(id=j['id'],title=j.get('title','Project'),published=dropped_portfolios.is_live(live.get(p['id'],{})) and any(x['id']==j['id'] for x in live.get(p['id'],{}).get('projects',[]))) for j in p.get('projects',[])]) for p in mine])
+            return jsonify(focus=FOCUS,interest_groups=INTEREST_GROUPS,portfolios=[dict(template=p.get('template'),resume_audience=p.get('resumeAudience',''),recent_opt_in=recency.get(p['id'],{}).get('recent_opt_in') is True,sections=p.get('discoverySections',[]),protected=p['id'] in protected,safety_review=p['id'] in held,id=p['id'],title=p.get('banner',{}).get('title','Portfolio'),kind=p.get('kind'),visibility=modes.get(p['id']),published=p['id'] in live and dropped_portfolios.is_live(live[p['id']]),offline_at=dropped_portfolios.deadline(live.get(p['id'],{})),revision=project_revision(p),focus=focus_status(p,preferences),projects=[dict(id=j['id'],title=j.get('title','Project'),published=dropped_portfolios.is_live(live.get(p['id'],{})) and any(x['id']==j['id'] for x in live.get(p['id'],{}).get('projects',[]))) for j in p.get('projects',[])]) for p in mine])
         if not secrets.compare_digest(request.headers.get('X-CSRF-Token',''),csrf()): abort(403)
         q=request.get_json(silent=True)
         if not isinstance(q,dict): abort(400)
         if q.get('action')=='unpublish_all':
             ids={p['id'] for p in mine}
-            if ftc_pilot.enabled():
-                for team_id in ids & ftc_pilot.scope(c)[0].keys():ftc_pilot.clear_approval(c,team_id)
+            if supervised_sharing.enabled():
+                for team_id in ids & supervised_sharing.scope(c)[0].keys():supervised_sharing.clear_approval(c,team_id)
             remember_discovery_dates(c,existing=[pid for pid in ids if pid in live and modes.get(pid)=='public'])
             for p in mine:
                 p['onlinePublic']=False
@@ -4803,12 +4740,9 @@ def my_publication():
             action='publish'
         if action not in ('publish','unpublish') or not isinstance(selected,list) or any(not isinstance(x,str) or x not in {j['id'] for j in p.get('projects',[])} for x in selected): abort(400)
         if action=='publish':
-            if ftc_pilot.enabled():
-                if p.get('template')=='ftc-team':
-                    if not ftc_pilot.supervision(c,pid):return jsonify(error='A confirmed coach is required before submitting a team summary.'),403
-                    if not ftc_pilot.summary(p):return jsonify(error='Make the team summary visible and remove contact details.'),400
-                elif p.get('template')=='ftc-archive':
-                    return jsonify(error='FTC archives stay private during the pilot.'),403
+            if supervised_sharing.enabled() and pid in supervised_sharing.scope(c)[0]:
+                if not supervised_sharing.supervision(c,pid):return jsonify(error='An accepted adult moderator is required before sharing this group summary.'),403
+                if not supervised_sharing.summary(p):return jsonify(error='Use a group title and summary without contact details.'),400
             if p.get('template')=='resume' and (requested_mode is None or requested_mode not in ('public','unlisted','private')):
                 return jsonify(error='Choose Public or Invite only before sharing this résumé.'),400
             if p.get('template')=='resume' and requested_mode in ('public','unlisted'):
@@ -4825,8 +4759,8 @@ def my_publication():
             if 'sections' in q:snapshot['discoverySections']=sections
             snapshot['projects']=[j for j in snapshot.get('projects',[]) if j['id'] in selected]
             for j in snapshot['projects']: j['onlinePublic']=True
-            if ftc_pilot.enabled() and p.get('template')=='ftc-team':
-                snapshot=ftc_pilot.summary(snapshot)
+            if supervised_sharing.enabled() and pid in supervised_sharing.scope(c)[0]:
+                snapshot=supervised_sharing.summary(snapshot)
                 snapshot['onlinePublic']=True
             sanitize_public([snapshot],set(live)|{pid})
             violation=screen_publication(c,snapshot,actor,True,check_language=(requested_mode or mode)!='private')
@@ -4842,8 +4776,8 @@ def my_publication():
                 mode=requested_mode
             if mode in ('public','unlisted'):mark_public_polls(c,pid,snapshot)
         else: live.pop(pid,None)
-        if ftc_pilot.enabled() and p.get('template')=='ftc-team':
-            ftc_pilot.clear_approval(c,pid)
+        if supervised_sharing.enabled() and pid in supervised_sharing.scope(c)[0]:
+            supervised_sharing.clear_approval(c,pid)
         if was_discoverable:remember_discovery_dates(c,existing=(pid,))
         elif action=='publish' and mode=='public':remember_discovery_dates(c,newly_public=(pid,))
         if 'recent_opt_in' in q:set_recent_discovery(c,pid,recent_requested)
@@ -4858,10 +4792,8 @@ def my_publication():
         for k,v in [('draft',d),('public',public),('publication_meta',meta)]: c.execute('INSERT OR REPLACE INTO state VALUES (?,?)',(k,json.dumps(v)))
         access_event(c,actor,'personal publication '+action+' '+pid)
         SYNC_CACHE.clear()
-        stamp=offer_review.commission_version(live[pid]) if action=='publish' and offer_review.settings(c)['commission'] else ''
-        commission_review=offer_review.status(offer_review.decisions(c,'commission'),pid,stamp) if stamp else ''
         return jsonify(ok=True,revision=project_revision(p),draft_revision=draft_digest(d),visibility=mode,
-                       sections=p.get('discoverySections',[]),commission_review=commission_review)
+                       sections=p.get('discoverySections',[]))
 
 def recycle_tables(c):
     c.execute('CREATE TABLE IF NOT EXISTS portfolio_recycle (pid TEXT PRIMARY KEY,kid TEXT,deleted REAL,data TEXT)')
@@ -4937,7 +4869,7 @@ def recycle_bin():
         if actor!='owner':
             owned=profile_owned(c,actor,old)+[p]
             if len(json.dumps(owned).encode())>1000000:abort(413)
-        if ftc_pilot.enabled() and p.get('template')=='ftc-team':abort(403,'Team restoration requires a pilot review.')
+        if pid in supervised_sharing.scope(c)[0]:abort(403,'Group restoration requires an active adult moderator.')
         original_owner=row[1] or (actor if actor!='owner' else None)
         conflict=ftc_challenges.team_error(c,original_owner or 'owner',p,old)
         if conflict:return conflict
@@ -4973,7 +4905,7 @@ def delete_portfolio():
             if state.get('activeId')==pid:state['activeId']=state['portfolios'][0]['id'] if state['portfolios'] else ''
         record_projects(c,old,d,actor,'Owner' if actor=='owner' else r[1])
         tables={n for n, in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        ftc_pilot.forget(c,pid=pid)
+        supervised_sharing.forget(c,pid=pid)
         if 'ftc_awards' in tables:
             c.execute("DELETE FROM ftc_awards WHERE pid=? AND status='pending' AND number LIKE 'maker:%'",(pid,))
         for table in ('team_invites','portfolio_owners','portfolio_members','team_presentation','team_chat','team_announcements','team_reads','chat_cooldowns','chat_disabled','portfolio_visibility','favourites'):
@@ -5384,13 +5316,13 @@ def upload_gate(c,actor,team,size,kind):
         if team not in team_ids(storage_capacity.state_value(c,'draft',{})) or (actor!='owner' and portfolio_roles(c,identity[1]).get(team)!='Admin'): return jsonify(error='Team upload not authorized'),403
         host=c.execute('SELECT kid FROM portfolio_owners WHERE pid=?',(team,)).fetchone()
         used=c.execute('SELECT COALESCE(SUM(size),0) FROM account_media WHERE team=?',(team,)).fetchone()[0]
-        if host and not storage_plan_bonus(c,'team',team) and not c.execute('SELECT 1 FROM team_quota_overrides WHERE pid=?',(team,)).fetchone():
-            plan=active_plan(c,host[0])
+        if host and not c.execute('SELECT 1 FROM team_quota_overrides WHERE pid=?',(team,)).fetchone():
             pool,hosting=pooled_usage(c,host[0])
-            if not includes_unlimited_workspaces(c,host[0],plan) and not used and hosting>=2:return jsonify(error='Free plans can host storage for two teams.'),413
-            if plan not in COMBINED_PLANS and not (plan=='free' and verified_pool(c,host[0])):used=pool
+            if not verified_pool(c,host[0]) and not used and hosting>=2:
+                return jsonify(error='This account can allocate shared storage to two teams.'),413
+            if not verified_pool(c,host[0]):used=pool
         available=max(0,team_quota_mb(c,team)*1_000_000-used)
-        if host and active_plan(c,host[0])=='free' and verified_pool(c,host[0]):
+        if host and verified_pool(c,host[0]):
             personal=c.execute("SELECT COALESCE(SUM(size),0) FROM account_media WHERE kid=? AND team=''",host).fetchone()[0]
             total=personal+pooled_usage(c,host[0])[0]
             available=min(available,max(0,VERIFIED_CREATOR_POOL_BYTES-total))
@@ -5674,10 +5606,7 @@ def maintenance_pass():
 from portfolio_hub.features import dormancy
 
 def dormant_creator_eligible(c,kid):
-    from portfolio_hub.features.membership import active_plan, scheduled_plan
-    now=time.time()
-    return (not account_overrides(c,kid).get('staff') and active_plan(c,kid,now)=='free'
-            and not scheduled_plan(c,kid,now))
+    return not account_overrides(c,kid).get('staff')
 
 def maintenance_pass_unlocked():
     with STORAGE_LOCK, closing(db()) as c,c:
@@ -5689,7 +5618,7 @@ def maintenance_pass_unlocked():
         chat_language.tables(c)
         chat_language.restore_expired(c,time.time())
         finish_deletions(c)
-        from portfolio_hub.features.membership import tables as membership_tables
+        from portfolio_hub.features.account_limits import tables as membership_tables
         membership_tables(c)
         with app.app_context():
             for kid in dormancy.due(c,time.time(),dormant_creator_eligible):
@@ -5782,12 +5711,6 @@ def maintenance_loop():
             try:
                 maintenance_pass()
                 if reset_state()['phase']!='locked':
-                    try:
-                        from portfolio_hub.features.live_costs import checkpoint
-                        checkpoint(db,monitor)
-                    except Exception:
-                        app.logger.warning('Hosting estimate checkpoint skipped')
-                if reset_state()['phase']!='locked':
                     data_export.deliver_due(db,app.secret_key,mail_send)
                 refresh_language_documents()
                 if reset_state()['phase']!='locked':
@@ -5833,7 +5756,7 @@ def management_dashboard():
             if request.method=='GET' and website_manager(c,actor):
                 support_tables(c)
                 school_count=application_counts(c)['school']
-                return jsonify(owner=False,hosting_usage=True,school_approval=True,school_only=True,security_review=account_overrides(c,actor).get('staff')=='manager',counts={},moderation={'school-approval':school_count})
+                return jsonify(owner=False,school_approval=True,school_only=True,security_review=account_overrides(c,actor).get('staff')=='manager',counts={},moderation={'school-approval':school_count})
             abort(403)
         if request.method=='POST':
             if actor!='owner' or not secrets.compare_digest(request.headers.get('X-CSRF-Token',''),csrf()):abort(403)
@@ -5846,7 +5769,7 @@ def management_dashboard():
         show_manager=preview_role=='manager' or (not preview and website_manager(c,actor))
         security_review=show_owner or preview_role=='manager' or (show_manager and account_overrides(c,actor).get('staff')=='manager')
         out={'owner':show_owner,'security_review':security_review,
-             'school_approval':show_owner or show_manager,'hosting_usage':show_manager,'preview':preview,'counts':counts}
+             'school_approval':show_owner or show_manager,'preview':preview,'counts':counts}
         if preview:out['preview_role']=preview_role
         out['moderation']=moderation_queue.counts(c,show_owner,show_manager)
         if show_owner:
@@ -5882,10 +5805,9 @@ def staff_access(c,kid):
 
 def account_upload_allowance(c,actor):
     base=upload_limits()
-    plan=active_plan(c,actor) if actor!='owner' else 'free'
     custom=account_overrides(c,actor).get('upload')
-    result=file_allowance(base,plan,custom)
-    result.update(plan=plan,override_mb=custom)
+    result=file_allowance(base,custom)
+    result.update(override_mb=custom)
     return result
 
 
@@ -5903,7 +5825,7 @@ def discoverable_people(c):
             AND NOT EXISTS (SELECT 1 FROM auth_incidents i WHERE i.kid=k.id AND i.restriction!='none')
             ORDER BY k.display COLLATE NOCASE,k.id""",(time.time(),)):
         d=json.loads(raw)
-        if d.get('visibility')=='public' and not ftc_pilot.participant(c,kid):yield kid,name,d
+        if d.get('visibility')=='public' and not supervised_sharing.participant(c,kid):yield kid,name,d
 
 @app.get('/api/people-search')
 def people_search():
@@ -6130,7 +6052,7 @@ def mfa_tables(c):
 def mfa_cipher():
     return Fernet(base64.urlsafe_b64encode(hmac.new(app.secret_key.encode(),b'portfolio-mfa-encryption-v1',hashlib.sha256).digest()))
 
-from portfolio_hub.features.finance import finance_role
+
 from portfolio_hub.features.account_directory import search_accounts
 from portfolio_hub.features.text_search import Search
 from portfolio_hub.features.server_management import SERVER_FIELDS, server_form_values
@@ -6140,7 +6062,7 @@ from portfolio_hub.features.age_safety import age_access, contact_age, first_bir
 def ordinary_passkey_allowed(c,kid):
     return (kid!='owner' and not kid.startswith('reader_') and
             not c.execute('SELECT 1 FROM mfa_accounts WHERE kid=?',(kid,)).fetchone()
-            and not staff_access(c,kid) and not finance_role(c,kid) and not guardian_2fa_required(c,kid))
+            and not staff_access(c,kid) and not guardian_2fa_required(c,kid))
 
 
 def mfa_actor(c):
@@ -6150,7 +6072,7 @@ def mfa_actor(c):
         return reader,session['reader_session'],False
     if owner_password_session(c): return 'owner',session.get('sid'),True
     access_tables(c);r=access_identity(c)
-    if r:return r[0],session.get('access_sid'),staff_access(c,r[0]) or finance_role(c,r[0]) or guardian_2fa_required(c,r[0])
+    if r:return r[0],session.get('access_sid'),staff_access(c,r[0]) or guardian_2fa_required(c,r[0])
     return None,None,False
 
 def mfa_step(secret,code,last):
@@ -6171,7 +6093,7 @@ def owner_sensitive_actions():
     if request.method not in ('POST','PUT','PATCH','DELETE') or not session.get('owner'): return
     rules={'owner_accounts':None,'delete_portfolio':None,'moderation_portfolios':None,
            'planned_deletions':{'force','transfer'},'access_manage':{'delete','rotate','ban','revoke','suspend'},
-           'storage_action':{'remove_local'},'auth_incidents':None,'storage_plans':None,'creator_verification':None}
+           'storage_action':{'remove_local'},'auth_incidents':None,'creator_verification':None}
     if request.endpoint not in rules or not is_owner(): return
     actions=rules[request.endpoint]
     q=request.get_json(silent=True) or {}
@@ -6198,7 +6120,7 @@ def check_session_mfa(connect,identify):
             and request.view_args['name'] in AUTH_PAGE_ASSETS):
         return
     if 'reader_session' in session:
-        if request.method not in ('GET','HEAD','OPTIONS') and request.endpoint not in ('reader_account','reader_portfolio','illegal_content_notice','professional_profile','two_factor','reader_authenticator_reset','sales_catalogue','sales_inquiries','offer_payment','age_safety','platform_policies.platform_policy_page') and request.path!='/api/platform-policy':
+        if request.method not in ('GET','HEAD','OPTIONS') and request.endpoint not in ('reader_account','reader_portfolio','illegal_content_notice','professional_profile','two_factor','reader_authenticator_reset','age_safety','platform_policies.platform_policy_page') and request.path!='/api/platform-policy':
             return jsonify(error='This action is unavailable to browsing accounts.'),403
         if request.endpoint=='reader_account' and request.form.get('action')=='logout':return
     if request.endpoint in ('login','email_entry','reader_authenticator_reset') or request.path in ('/access-login','/sign-in','/create-account','/create-account/invite','/logout','/access-logout','/two-factor','/api/logout'):return
@@ -6261,7 +6183,7 @@ def authentication_activity():
         return jsonify(events=[dict(zip(('id','at','kid','name','context','result','method'),r)) for r in rows[:50]],more=len(rows)>50,page=page)
 
 DASHBOARD_TABS=('Overview','Accounts','Activity','Storage','Server','Settings')
-DASHBOARD_PANELS=('account-keys','owner-email','provider-security','checkout-settings','chat-word-filter','storage-capacity')
+DASHBOARD_PANELS=('account-keys','owner-email','provider-security','chat-word-filter','storage-capacity')
 
 
 def dashboard_tab(value):
@@ -6587,7 +6509,7 @@ def auth_incidents():
                     c.execute('INSERT OR REPLACE INTO portfolio_visibility VALUES (?,?,?)',(pid,'private',secrets.token_urlsafe(32)))
                 SYNC_CACHE.clear()
                 c.execute('DELETE FROM state WHERE name=?',('compromise_recovery:'+kid,))
-                from portfolio_hub.features.membership import tables as membership_tables
+                from portfolio_hub.features.account_limits import tables as membership_tables
                 membership_tables(c)
                 address=c.execute('SELECT address FROM account_email WHERE kid=?',(kid,)).fetchone()
                 if address and address[0]:g.compromise_notice=address[0]
@@ -6627,7 +6549,7 @@ def platform_policy_gate():
         return
     if path in ('/platform-policy','/api/platform-policy','/login','/access-login','/sign-in','/create-account','/create-account/invite','/logout','/access-logout','/two-factor','/owner-authenticator-reset','/api/logout','/api/session-activity','/ban-appeal','/api/server-maintenance'):return
     write=request.method in ('POST','PUT','PATCH','DELETE') and path.startswith('/api/')
-    feature_write=request.method=='POST' and (path in ('/membership','/account-settings','/showcase','/staff-contact','/publishing-network','/age-safety','/sensitive-posts') or path.startswith('/classroom/'))
+    feature_write=request.method=='POST' and (path in ('/showcase','/staff-contact','/publishing-network','/age-safety','/sensitive-posts') or path.startswith('/classroom/'))
     if not write and not feature_write:
         if path=='/':
             session['policy_start_query']={k:v for k,v in request.args.items() if k in ('portfolio','project','key') and re.fullmatch(r'[A-Za-z0-9_-]{1,128}',v)}
@@ -6940,8 +6862,6 @@ def maintenance_transition(action):
             d={'phase':'locked','deadline':0,'locked':now,'reason':'manual_maintenance'}
         elif action=='security_lock' and d['phase']!='locked':
             d={'phase':'locked','deadline':0,'locked':now,'reason':'owner_security'}
-        elif action=='funding_pause' and d['phase']!='locked':
-            d={'phase':'locked','deadline':0,'locked':now,'reason':'funding'}
         elif action=='announce' and d['phase']=='normal':
             d={'phase':'announced','deadline':now+86400,'announced':now}
         elif action=='lock' and d['phase']=='announced' and now>=d['deadline']:
@@ -6975,7 +6895,6 @@ def maintenance_rejection(state,read):
         return outage_response(outage_reason(state))
     if request.endpoint in ('login','email_entry') or request.path in ('/api/server-maintenance','/api/database-backup','/api/database-backup-inspect','/login','/two-factor','/logout','/api/logout','/access-login','/sign-in','/create-account','/create-account/invite','/access-logout','/api/session-activity','/owner-authenticator-reset','/platform-policy','/api/platform-policy'):return
     if read and request.endpoint in ('frontend_asset','service_status'):return
-    if state.get('reason')=='funding' and request.endpoint in ('donate','stripe_webhook'):return
     if read and is_owner():return
     return outage_response(outage_reason(state))
 
@@ -6997,7 +6916,6 @@ OUTAGE_DETAILS={
     'restart_review':'Public activity remains paused after a restart during severe traffic. An administrator will check the service before reopening.',
     'owner_security':'Public access is paused while we investigate a possible security breach.',
     'decoy_recovery':'Public access is paused while we investigate a possible security breach.',
-    'funding':'Nexovia Hub has paused public access because funding for hosting ran out.',
     'mandatory_update':'Public access is paused while we apply mandatory updates.',
     'unexpected':'Nexovia Hub is experiencing an unexpected server issue.',
 }
@@ -7013,7 +6931,7 @@ def outage_response(reason, detail=None, retry=300):
     headers={'Retry-After':str(retry),'Cache-Control':'no-store'}
     if request.path.startswith('/api/'):
         return jsonify(error=message,reason=reason,status_url='/status'),503,headers
-    return render_template('accounts/security_lock.html',message=message,funding=reason=='funding',
+    return render_template('accounts/security_lock.html',message=message,
                            traffic_pause=reason in ('traffic','suspected_flood','restart_review'),
                            traffic_retry=reason in ('traffic','suspected_flood','restart_review') and request.method=='GET'),503,headers
 
@@ -7038,8 +6956,7 @@ def service_error(error):
 
 SECURITY_REVIEW_DESTINATIONS=frozenset((
     '/management/security-overview','/schools/provision','/management/professions',
-    '/management/payment-links','/sales/review-queue','/showcase','/management/ftc-awards',
-    '/management/sales-counts','/management/creator-verification'
+    '/showcase','/management/ftc-awards','/management/creator-verification'
 ))
 
 
@@ -7094,12 +7011,9 @@ def management_security():
             ('Account reports','account_reports','SELECT COUNT(*) FROM account_reports'),
             ('Appeals','ban_appeals',"SELECT COUNT(*) FROM ban_appeals WHERE status='pending'"),
             ('Bug reports','bug_reports',"SELECT COUNT(*) FROM bug_reports WHERE status='new'"),
-            ('Payment links','seller_checkouts',"SELECT COUNT(*) FROM seller_checkouts WHERE state='pending'"),
-            ('Customer review reports','sale_review_reports',"SELECT COUNT(*) FROM sale_review_reports WHERE resolution=''"),
             ('Showcase requests','showcase',"SELECT COUNT(*) FROM showcase WHERE status='pending'"),
             ('FIRST awards','ftc_awards',"SELECT COUNT(*) FROM ftc_awards WHERE status='pending'"),
             ('Creator verification','creator_qualification',"SELECT COUNT(*) FROM creator_qualification WHERE state='pending'"),
-            ('External sales proof','external_sales_claims',"SELECT COUNT(*) FROM external_sales_claims WHERE status='pending'"),
         )
         for label,table,query in queues:
             counts[label]=c.execute(query).fetchone()[0] if table in tables else 0
@@ -7223,7 +7137,7 @@ def server_management():
             actions.append(('manual_pause','Keep public activity paused for manual review'))
         message=OUTAGE_DETAILS.get(outage_reason(state),'') if state['phase']=='locked' else OUTAGE_DETAILS[stats['reason'] or 'traffic']
     else:
-        actions=[('manual_pause','Pause all public activity'),('security_lock','Pause for security review'),('funding_pause','Pause for funding')]
+        actions=[('manual_pause','Pause all public activity'),('security_lock','Pause for security review')]
         if state['phase']=='announced':
             message='Mandatory update announced for '+datetime.fromtimestamp(state['deadline'],timezone.utc).strftime('%d %b %Y %H:%M UTC')+'.'
             actions.append(('cancel','Cancel announcement'))
@@ -7281,12 +7195,6 @@ from portfolio_hub.features.repositories import register_repositories,valid_repo
 register_repositories(app,csrf)
 from portfolio_hub.features.provider_security import register_provider_security
 register_provider_security(app,db,is_owner,owner_recent)
-from portfolio_hub.features.costs import register_owner_costs
-def can_read_hosting_usage(c):
-    actor,_=profile_actor(c)
-    return bool(actor and website_manager(c,actor))
-
-register_owner_costs(app,db,is_owner,csrf,can_read_hosting_usage,monitor)
 register_age_safety(app,db,profile_actor,owner_recent,csrf,staff_access,account_status,access_event)
 from portfolio_hub.features import guardian_portal
 
@@ -7379,20 +7287,105 @@ def confidential_vault():
 
 app.extensions['confidential_vault']=confidential
 register_schools(app,db,csrf,profile_actor,website_manager,lambda *args: mail_send(*args))
-@app.get('/api/world-growth')
-def world_growth():
-    with closing(db()) as c,c:
-        plan_catalog(c)
-        row=c.execute('SELECT unlocked FROM plan_growth WHERE id=1').fetchone()
-    stamp=row[0] if row else 0
-    return jsonify(announcement=stamp if 0<=time.time()-stamp<7*86400 else None)
-
 professions.register_professions(app,db,profile_actor,actor_info,owner_recent,csrf,access_event)
 browsing_profiles.register_reader_management(app,db,is_owner,owner_recent,csrf,access_event)
 reader_portfolios.register(app,db,csrf,actor_info,access_event,credential_location)
 readers.register_readers(app,db,csrf,lambda *args: mail_send(*args),mfa_tables)
 register_reader_authenticator(app,db,csrf,lambda *args: mail_send(*args),mfa_tables,mfa_cipher,
                               mfa_step,mfa_recovery_hash,mfa_event,incident_restricted)
+@app.route('/account-settings',methods=['GET','POST'])
+def account_settings():
+    from portfolio_hub.features import account_limits
+
+    now=time.time()
+    with closing(db()) as c,c:
+        if request.method=='POST':
+            c.execute('BEGIN IMMEDIATE')
+        actor,identity=profile_actor(c)
+        if not actor:
+            abort(403)
+        account_limits.tables(c)
+        email_path='/account-settings?section=email'
+        action=request.form.get('action') if request.method=='POST' else None
+        if request.args.get('section')=='email' or action in ('email','confirm'):
+            if not identity:
+                abort(403)
+            error=''
+            status=200
+            if request.method=='POST':
+                if not secrets.compare_digest(request.form.get('csrf','').encode(),csrf().encode()):
+                    abort(403)
+                if action=='email':
+                    address=request.form.get('email','').strip()
+                    last=c.execute('SELECT sent FROM account_email WHERE kid=?',(actor,)).fetchone()
+                    if len(address)>254 or not re.fullmatch(r'[^@\s<>]+@[^@\s<>]+\.[A-Za-z]{2,63}',address):
+                        error,status='Enter a valid email address.',400
+                    elif last and last[0] is not None and now-last[0]<300:
+                        error,status='Wait five minutes before requesting another code.',429
+                    else:
+                        code=secrets.token_urlsafe(12)
+                        digest=hmac.new(app.secret_key.encode(),code.encode(),hashlib.sha256).hexdigest()
+                        try:
+                            mail_send(address,'Verify your Nexovia Hub email',
+                                      'Enter this code in your account settings within 10 minutes: '+code)
+                        except (OSError,RuntimeError) as failure:
+                            app.logger.warning('Account email verification delivery failed: %s',
+                                               type(failure).__name__)
+                            error,status='We could not send the verification email. Try again later.',503
+                        else:
+                            c.execute("""INSERT INTO account_email(kid,proposed,digest,sent,attempts)
+                                VALUES (?,?,?,?,0) ON CONFLICT(kid) DO UPDATE SET proposed=excluded.proposed,
+                                digest=excluded.digest,sent=excluded.sent,attempts=0""",
+                                (actor,address,digest,now))
+                            return redirect(email_path,303)
+                elif action=='confirm':
+                    row=c.execute('SELECT digest,sent,attempts FROM account_email WHERE kid=?',(actor,)).fetchone()
+                    code=request.form.get('code','').strip()
+                    if not row or not row[0] or row[1] is None or now-row[1]>600 or (row[2] or 0)>=5:
+                        error,status='Request a new verification code.',400
+                    elif (not 1<=len(code)<=128 or not hmac.compare_digest(
+                            row[0],hmac.new(app.secret_key.encode(),code.encode(),hashlib.sha256).hexdigest())):
+                        c.execute('UPDATE account_email SET attempts=attempts+1 WHERE kid=?',(actor,))
+                        error,status='Incorrect verification code.',400
+                    else:
+                        c.execute('UPDATE account_email SET address=proposed,proposed=NULL,digest=NULL WHERE kid=?',(actor,))
+                        session['account_email_verified']=True
+                        return redirect(email_path,303)
+                else:
+                    abort(400)
+            email=c.execute('SELECT address,proposed,sent,attempts FROM account_email WHERE kid=?',(actor,)).fetchone()
+            pending=bool(email and email[1] and email[2] is not None and now-email[2]<=600
+                         and (email[3] or 0)<5)
+            has_email=bool(email and email[0])
+            show_email=(has_email and request.method=='GET' and request.args.get('reveal')=='1'
+                        and email_reveal.consume(c,actor))
+            return render_template('accounts/email_settings.html',title='Account email',csrf=csrf(),
+                                   has_email=has_email,current_email=email[0] if show_email else None,
+                                   pending=pending,error=error,
+                                   verified=session.pop('account_email_verified',False)),status,{'Cache-Control':'private, no-store'}
+        error=''
+        if request.method=='POST':
+            if not secrets.compare_digest(request.form.get('csrf','').encode(),csrf().encode()):
+                abort(403)
+            if request.form.get('action')!='rename' or not identity:
+                abort(400)
+            error=account_limits.change_display_name(c,actor,identity[1],
+                                                     request.form.get('name','').strip(),now) or ''
+            if not error:
+                return redirect('/account-settings',303)
+        changes=[row[0] for row in c.execute(
+            'SELECT at FROM display_changes WHERE kid=? AND at>?',
+            (actor,now-account_limits.NAME_WINDOW))]
+        email=c.execute('SELECT address FROM account_email WHERE kid=?',(actor,)).fetchone()
+        cooldown=(datetime.fromtimestamp(changes[0]+account_limits.NAME_WINDOW,timezone.utc)
+                  .strftime('%d %b %Y %H:%M UTC') if len(changes)>=2 else '')
+        return render_template('accounts/settings.html',title='Account settings',actor=actor,
+                               identity=identity,name=identity[1] if identity else 'Owner',
+                               email_verified=bool(email and email[0]),google_signin_enabled=bool(identity and google_signin.config()),
+                               csrf=csrf(),error=error,cooldown=cooldown,
+                               remaining=max(0,2-len(changes))),200,{'Cache-Control':'private, no-store'}
+
+
 def homepage_account():
     if session.get('owner'):
         return is_owner(),False
@@ -7406,30 +7399,7 @@ def homepage_account():
     return False,False
 
 
-def public_website_review_badges(connection, kid):
-    preset = account_preset(connection, kid)
-    label = {first_roles.MEMBER:'FIRST member', VERIFIED_CREATOR: 'Verified Creator', 'collaborator': 'Collaborator',
-             'readonly': 'Read-only member'}.get(preset, 'Creator')
-    labels = [label]
-    if staff_access(connection, kid):
-        labels.append('Nexovia Hub staff')
-    if profile_review.trusted(connection, kid):
-        labels.append('Special Trusted User')
-    labels.extend(
-        f"{'Certified' if badge['certified'] else 'Verified'} {badge['name']}"
-        for badge in professions.badges(connection, kid) if badge['verified']
-    )
-    return labels
-
-
-def homepage_review_count():
-    with closing(db()) as connection:
-        return website_reviews.published_count(connection)
-
-register_public_routes(app,ROOT,csrf,homepage_account,homepage_review_count,get)
-website_reviews.register(app,db,profile_actor,profile_name,profile_data,managed_age_status,
-                         public_website_review_badges,lambda c: 'inbox' in actor_info(c)[2],
-                         csrf,policy_accepted,public_home,access_event)
+register_public_routes(app,ROOT,csrf,homepage_account,get)
 
 
 
@@ -7443,7 +7413,7 @@ def private_preview_gate():
     if request.endpoint=='two_factor' and session.get('reader_session'):
         abort(404)
     if owner_recovery_request() or request.endpoint in (
-        'frontend_asset','service_status','stripe_webhook','signed_provider_incident',
+        'frontend_asset','service_status','signed_provider_incident',
         'access_login','create_account','creator_invitation','creator_providers','creator_invite_check','creator_application','school_application','two_factor','ban_appeal','robots_file','illegal_content_notice',
         'account_deletion','compromise_recovery','guardian_signin','guardian_portal','sso_gate','sso_finish','github_return','google_signin_start','google_signin_callback','google_signin_finish',
         'schools.login','schools.setup','schools.verify','schools.join',
@@ -7462,9 +7432,9 @@ def private_preview_gate():
         'client_brief','account_data_open',
         'index','about_page','template_guide','security_blog','retention_page','intro_page','intro_video','intro_captions','intro_updates','sitemap_file','llms_file',
         'platform_policies.integration_policy_page',
-        'discovery','state','creation_dates','live_sync','shared_portfolio','ftc_read',
+        'discovery','state','creation_dates','live_sync','shared_portfolio','supervised_read',
         'engagement_get','people_search','public_person','scout_page','media','release_notes','updates_page',
-        'website_review_page','write_website_review','age_safety',
+        'age_safety',
     ):
         return
     if request.path.startswith('/api/'):
@@ -7478,19 +7448,18 @@ public_language.register(app,db,profile_actor,lambda c: is_owner() or 'inbox' in
 profile_review.register(app,db,actor_info,website_manager,csrf,access_event)
 from portfolio_hub.features import moderation_history
 moderation_history.register(app,db,management_actor,access_tables)
-def pilot_tables(c):
+def supervised_sharing_tables(c):
     access_tables(c);platform_tables(c);team_invite_tables(c);notification_tables(c)
 
-ftc_pilot.register(app,db,profile_actor,owner_recent,csrf,account_status,guardian_restriction,access_event,pilot_tables,portfolio_roles,visible_snapshot)
+supervised_sharing.register(app,db,profile_actor,owner_recent,csrf,account_status,guardian_restriction,access_event,supervised_sharing_tables,portfolio_roles,visible_snapshot)
 
 @app.before_request
-def pilot_gate():
-    if not ftc_pilot.enabled():return
-    if request.endpoint=='ftc_contact':abort(403)
-    if request.path.startswith(('/api/requests','/api/contact-code')):
+def supervised_sharing_gate():
+    if not supervised_sharing.enabled():return
+    if request.endpoint=='ftc_contact' or request.path.startswith(('/api/requests','/api/contact-code')):
         with closing(db()) as c,c:
             actor,_=profile_actor(c)
-            if actor and ftc_pilot.participant(c,actor):abort(403)
+            if actor and supervised_sharing.participant(c,actor):abort(403)
 
 ftc_challenges.register(app,db,profile_actor,portfolio_roles,actor_info,csrf,access_event,
                         account_status,lambda c,kid:account_preset(c,kid)=='readonly')

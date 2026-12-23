@@ -10,12 +10,13 @@ from ..web.origin import public_origin
 MANUAL_REASONS = {
     'administrative': 'An administrator closed your account.',
     'requested': 'Your account was closed following an account-closure request.',
-    'sales': 'Moderation closed your account for a confirmed violation of our sales or scam rules.',
+    'scam': 'Moderation closed your account for confirmed scam or harmful activity.',
     'conduct': 'Moderation closed your account for a confirmed violation of our content or conduct rules.',
     'privacy': 'Moderation closed your account for a confirmed violation of our privacy or credential-sharing rules.',
 }
 REASONS = {
     **MANUAL_REASONS,
+    'sales': 'Moderation closed your account for confirmed scam or harmful activity.',
     'appeal': 'Your account was closed after moderation rejected the appeal of a policy ban.',
     'inactive': 'Your account was closed after three years of inactivity and two reminders.',
     'recovery': 'Your account was closed when its security recovery period expired.',

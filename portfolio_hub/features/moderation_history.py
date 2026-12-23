@@ -20,14 +20,6 @@ RECORDS = (
     ('Sign-in incidents', 'auth_incidents', 'kid', "CASE WHEN resolved=1 THEN 'Closed' ELSE 'Open' END", 'kid=?'),
     ('Professional verification', 'professional_profiles', 'profession', 'status', 'kid=?'),
     ('Creator verification', 'creator_qualification', 'kid', 'state', 'kid=?'),
-    ('Sale listings', 'sale_listings', 'id', "CASE WHEN active=1 THEN 'Active' ELSE 'Inactive' END", 'seller=?'),
-    ('Offer publication reviews', 'offer_publication_reviews', "kind||' / '||item", 'status',
-     "(kind='listing' AND item IN (SELECT CAST(id AS TEXT) FROM sale_listings WHERE seller=?)) OR "
-     "(kind='commission' AND item IN (SELECT pid FROM portfolio_owners WHERE kid=?))"),
-    ('External sales proof', 'external_sales_claims', 'id', 'status', 'seller=?'),
-    ('Payment link reviews', 'seller_checkouts', 'kind', 'state', 'seller=?'),
-    ('Customer review reports', 'sale_review_reports', 'id', "CASE WHEN resolution='' THEN 'Open' ELSE 'Closed' END",
-     'enquiry IN (SELECT id FROM sale_enquiries WHERE seller=? OR buyer=?)'),
     ('Showcase requests', 'showcase', 'pid', 'status', 'pid IN (SELECT pid FROM portfolio_owners WHERE kid=?)'),
     ('FTC awards', 'ftc_awards', 'id', 'status', 'pid IN (SELECT pid FROM portfolio_owners WHERE kid=?)'),
     ('Publication language reviews', 'language_requests', 'pid', 'status', 'actor=?'),
@@ -48,11 +40,6 @@ LOOKUP_FIELDS = {
     'website_reviews': ('kid',),
     'professional_profiles': ('kid', 'profession'),
     'creator_qualification': ('kid',),
-    'sale_listings': ('id', 'seller'),
-    'offer_publication_reviews': ('item', 'kind'),
-    'external_sales_claims': ('id', 'seller'),
-    'seller_checkouts': ('kind', 'seller'),
-    'sale_review_reports': ('id', 'enquiry'),
     'showcase': ('pid',),
     'ftc_awards': ('id', 'pid'),
     'school_applications': ('school', 'person'),
@@ -96,7 +83,7 @@ def register(app, db, management_actor, access_tables):
                     abort(403)
             if account or query:
                 available = {name for name, in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-                dependencies = {'support_requests': 'creator_application_contacts', 'sale_review_reports': 'sale_enquiries'}
+                dependencies = {'support_requests': 'creator_application_contacts'}
                 for label, table, ref, status, where in RECORDS:
                     if table not in available or (not account and actor != 'owner' and table in OWNER_ONLY):
                         continue

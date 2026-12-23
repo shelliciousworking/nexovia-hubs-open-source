@@ -1,0 +1,26 @@
+{% extends "feature_page.html" %}
+{% block content %}
+<p>Manage your account's display name and sign-in options for this instance.</p>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if identity %}
+<section class="card">
+  <h2>Display name</h2>
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="action" value="rename">
+    <label>Display name<input name="name" value="{{ name }}" maxlength="32" required></label>
+    {% if cooldown %}<p>Your next display-name change is available after {{ cooldown }}.</p>
+    {% else %}<p>{{ remaining }} of 2 changes remain in the current 14-day period.</p>{% endif %}
+    <button class="btn btn-primary">Save display name</button>
+  </form>
+</section>
+<section class="card">
+  <h2>Sign-in and recovery</h2>
+  <p>{{ 'Verified email on file.' if email_verified else 'Add a private recovery email to help protect your account.' }}</p>
+  <p><a class="btn btn-surface" href="/account-settings?section=email">Add or change email</a></p>
+  {% if google_signin_enabled %}<p><a class="btn btn-surface" href="/account/google-sign-in">Google sign-in</a></p>{% endif %}
+</section>
+{% else %}
+<section class="card"><h2>Owner account</h2><p>Owner sign-in and recovery are managed through the instance's owner security settings.</p></section>
+{% endif %}
+{% endblock %}

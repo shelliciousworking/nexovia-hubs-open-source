@@ -44,11 +44,11 @@
 <p>Choose + Shape for a blank box or + Text box to start writing. Press Edit, select words and choose Bold, Italic or Underline. Pick horizontal and vertical alignment. Text only hides the background. The same content rules apply to styled text.</p>
 <p>Choose Import module and click or drag a visible custom module into the frame. Turn on Combine to add a second one. Leave a frame empty to fill it later with Insert. Empty frames stay in the editor. Private modules stay out of public views. Preview the layout on smaller screens before sharing.</p></details><p>To simplify your layout, choose Edit in the sidebar, open a section’s options and select Remove module. Add module restores built-in sections with their contents. Removing a custom module deletes its contents. About can be renamed and moved, but always stays in the portfolio.</p>
 <h2>Explore the templates</h2>
-<p>Pick a template that fits the work you want to share. Open its guide to see how to get started and three examples. You can rename sections, remove the ones you do not need, and keep a draft private until you choose to share it.</p>
+<p>Pick a template that fits the work you want to share. Open its guide to see how to get started and three examples. You can rename sections, remove the ones you do not need, and keep a draft private until you choose to share it. Group portfolios may also use optional adult-supervised sharing if the instance operator enables it.</p>
 <ol>
   <li>Sign in and choose <strong>New Creation</strong>.</li>
   <li>Pick a template and add your first project, sample or resource.</li>
-  <li>Use <strong>Add module</strong> to restore a built-in section or add a book library, showreel, case study, client brief or separate set of commission packages.</li>
+  <li>Use <strong>Add module</strong> to restore a built-in section or add a book library, showreel, case study or other creative-work section.</li>
   <li>Open <strong>Preview</strong> to check what visitors will see. Set who can see the work before you publish.</li>
 </ol>
 <nav class="tour-choices" aria-label="Guide categories">
@@ -61,11 +61,6 @@
   {% set program={'FIRST Tech Challenge':'FTC','FIRST Robotics Competition':'FRC','FIRST LEGO League':'FLL'}.get(name) %}
   <details class="card template-guide-entry"{% if program %} id="guide-{{ program }}"{% endif %}>
     <summary>{{ name }}{% if program in ('FRC','FLL') %} (experimental){% endif %}</summary>
-    {% set supervised=config.FTC_PILOT and (program=='FTC' or name=='FTC season archive') %}
-    {% if supervised %}
-    <p>The existing FTC team is testing privately. We are not accepting new teams. The maker can submit a short robot summary for coach approval. Only approved FTC teams and verified sponsors and scouts can see it by default after approval. Public sharing requires a separate maker request and coach approval. Anyone can copy a public summary. To share without listing publicly, request a read-only link in FTC pilot. After separate coach approval, anyone with the link can read the summary. Disable it there at any time. FTC archives stay private. Ordinary portfolios use their own visibility settings. Group messages are available to the designated adult after they accept. Avoid sharing names, locations or personal contact information.</p>
-    <p>The maker can submit the team title, number, season and summary. Only a coach-approved summary with public visibility can appear online. A changed summary needs another review. Report concerns to a trusted adult and <a href="/?support=general">contact support</a>.</p>
-    {% else %}
     {% if program %}
     <ol>
       <li>Choose <strong>New Creation &rarr; Challenges &rarr; {{ name }}</strong>. Check your team name and number before saving. The program and number stay fixed. If another portfolio uses your number in this program, ask the team admin for an invitation or contact support.</li>
@@ -108,8 +103,7 @@
       {% elif name=='Job Application' %}<p>Check that the projects, experience and contact details you want to share are visible to the intended audience.</p>
       {% endif %}
     </details>
-    {% endif %}
-    {% if can_create and not supervised %}
+    {% if can_create %}
     <form class="guide-start" method="get" action="/">
       <input type="hidden" name="build" value="{{ name }}">
       <label>Example to follow<select class="select" name="example">{% for example in examples %}<option value="{{ loop.index0 }}">{{ example }}</option>{% endfor %}</select></label>

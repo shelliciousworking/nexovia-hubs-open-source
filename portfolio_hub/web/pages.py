@@ -17,7 +17,6 @@ INDEXABLE_PUBLIC_PAGES = {
     '/updates': 'Project release notes',
     '/security': 'Security and moderation',
     '/data-retention': 'Data retention',
-    '/reviews': 'Nexovia Hub reviews',
 }
 
 
@@ -26,7 +25,6 @@ AUTH_PAGE_ASSETS=frozenset(('passkeys.js','site.css','features.css','theme-contr
 
 ASSETS={
     'passkeys.js':'scripts/passkeys.js',
-    'review-grade.js':'scripts/review-grade.js',
     'guide.js':'scripts/guide.js',
     'security-review.js':'scripts/security-review.js',
     'traffic-pause.js':'scripts/traffic-pause.js',
@@ -64,7 +62,7 @@ ASSETS={
     'walkthrough.js':'scripts/walkthrough.js',
     'creative-library.js':'scripts/creative-library.js',
     'app.js':'scripts/workspace.js',
-    'ftc-read.js':'scripts/ftc-read.js',
+    'supervised-read.js':'scripts/supervised-read.js',
 }
 
 
@@ -80,18 +78,7 @@ def compressed_asset(path,mtime_ns):
     return gzip.compress(path.read_bytes(),compresslevel=6,mtime=0)
 
 
-@lru_cache(maxsize=12)
-def preview_script(path,mtime_ns,compressed):
-    # Omit dormant checkout UI from both encodings. The server independently blocks its routes.
-    prefix,begin,rest=path.read_bytes().partition(b'/* billing:start */')
-    _,end,suffix=rest.partition(b'/* billing:end */')
-    if not begin or not end:
-        raise ValueError('Missing billing section in '+path.name)
-    content=prefix+suffix
-    return gzip.compress(content,compresslevel=6,mtime=0) if compressed else content
-
-
-def register_public_routes(app, root, csrf, homepage_account, homepage_review_count, read_setting):
+def register_public_routes(app, root, csrf, homepage_account, read_setting):
     # Read once so public pages show the current project release.
     latest=public_releases(root)[0]['version']
     date=re.search(r'\d{4}-\d{2}-\d{2}$',latest)
@@ -105,7 +92,7 @@ def register_public_routes(app, root, csrf, homepage_account, homepage_review_co
         walkthroughs={name:(description,examples) for _,entries in GUIDE for name,description,examples in entries} if signed_in else {}
         return render_template('workspace.html', home=public_home(), walkthroughs=walkthroughs, youtube_enabled=youtube_enabled(),
                                reader_csrf=csrf() if session.get('reader_session') else None,
-                               signed_in=signed_in,new_member=new_member,review_count=homepage_review_count(),
+                               signed_in=signed_in,new_member=new_member,
                                first_sign_in=session.pop('creator_welcome',False))
 
     @app.get('/updates')
@@ -145,14 +132,7 @@ def register_public_routes(app, root, csrf, homepage_account, homepage_review_co
         directory=(root/'static').resolve()
         path=(directory/relative).resolve()
         if path.suffix not in {'.css','.js','.png','.zip','.vtt'} or not path.is_relative_to(directory) or not path.is_file():abort(404)
-        if app.config['PRIVATE_PREVIEW'] and name in ('app.js','helpdesk.js','workspace_tools.js'):
-            compressed=request.accept_encodings['gzip']>0
-            stamp=path.stat().st_mtime_ns
-            content=preview_script(path,stamp,compressed)
-            response=send_file(BytesIO(content),download_name=name,conditional=True,
-                               etag=f'preview-{stamp:x}-{len(content):x}-{int(compressed)}')
-            if compressed:response.headers['Content-Encoding']='gzip'
-        elif request.accept_encodings['gzip']>0:
+        if request.accept_encodings['gzip']>0:
             stamp=path.stat().st_mtime_ns
             content=compressed_asset(path,stamp)
             response=send_file(BytesIO(content),download_name=name,conditional=True,

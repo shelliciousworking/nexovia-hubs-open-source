@@ -64,7 +64,7 @@ class PrivacyCases:
     def export_actor(self,kid):
         m=self.m
         client=self.make_creator_session(kid)
-        from portfolio_hub.features.membership import tables
+        from portfolio_hub.features.account_limits import tables
         with m.closing(m.db()) as c,c:
             tables(c)
             m.mfa_tables(c)
@@ -140,21 +140,6 @@ class PrivacyCases:
                 self.assertNotIn(b'password_hash',archive.read('account.json'))
                 self.assertIn(kid+'@example.invalid',archive.read('account.json').decode())
             self.assertEqual(submit('download',code=code,confirm='yes').status_code,403)
-
-    def test_privacy_business_and_deletion_block_export(self):
-        m=self.m
-        kid='businesscopy'
-        client=self.export_actor(kid)
-        with m.closing(m.db()) as c,c:
-            c.execute('INSERT INTO personal_profiles VALUES (?,?)',(kid,json.dumps(dict(business=True))))
-        self.assertIn(b'Business and school',client.get('/account-data').data)
-        self.assertEqual(client.post('/account-data',data={'csrf':kid+'-csrf','action':'request'}).status_code,403)
-        with m.closing(m.db()) as c,c:
-            c.execute('DELETE FROM personal_profiles WHERE kid=?',(kid,))
-            m.deletion_tables(c)
-            c.execute('INSERT INTO creator_deletion_requests VALUES (?,?,?,?)',(kid,time.time()+86400,'none','{}'))
-            self.assertIsNone(m.data_export.eligibility(c,kid))
-            c.execute('DELETE FROM creator_deletion_requests WHERE kid=?',(kid,))
 
     def test_privacy_school_boundary(self):
         sid,cid=self.school_fixture()

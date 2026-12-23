@@ -2,7 +2,7 @@
 import re
 
 BUILTINS = {'about', 'projects', 'archive', 'goals', 'upcoming', 'interests', 'todos',
-            'certs', 'artworks', 'music', 'commissions', 'jobs', 'courses', 'finance', 'resources'}
+            'certs', 'artworks', 'music', 'courses', 'resources'}
 TOKEN = re.compile(r'[A-Za-z0-9_-]{1,100}')
 
 
@@ -157,12 +157,10 @@ def sanitize_section_layout(portfolio):
         return
     modules = portfolio.get('modules', {})
     allowed = {'about', 'projects', 'archive', 'goals', 'upcoming', 'interests'}
-    for module, key in [('certs','certs'), ('art','artworks'), ('music','music'), ('commissions','commissions')]:
+    for module, key in [('certs','certs'), ('art','artworks'), ('music','music')]:
         if modules.get(module):
             allowed.add(key)
-    if modules.get('jobs') or portfolio.get('template') == 'job-application' or portfolio.get('jobs'):
-        allowed.add('jobs')
-    for key in ('courses', 'resources', 'finance'):
+    for key in ('courses', 'resources'):
         if modules.get(key) and portfolio.get(key+'Private', True) is False:
             allowed.add(key)
     if modules.get('todos') and portfolio.get('todoSettings', {}).get('private', True) is False:

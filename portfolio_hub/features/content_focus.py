@@ -10,7 +10,7 @@ FOCUS = {
     'music': 'Music & Audio',
     'general': 'General',
     'education': 'Education',
-    'professional': 'Business & Professional',
+    'professional': 'Professional Portfolios',
 }
 TEMPLATES = {
     'art': ('art', 'writer', 'creator', 'creator-team', 'photography', 'designer', 'videographer', 'journalist', 'animator', 'mangaka'),
@@ -18,8 +18,7 @@ TEMPLATES = {
     'engineering': ('engineering', 'craftsman', 'ftc-team', 'ftc-archive', 'frc-team', 'fll-team'),
     'music': ('music',),
     'education': ('education', 'student', 'researcher'),
-    'professional': ('professional', 'professional-team', 'job-application', 'freelancer', 'resume', 'architect',
-                     'consultant', 'product-designer', 'nonprofit', 'publisher', 'sales', 'business'),
+    'professional': ('professional', 'professional-team', 'resume', 'architect', 'product-designer', 'publisher'),
     'general': ('blank', 'hobbyist'),
 }
 TEMPLATE_FOCUS = {template: key for key, templates in TEMPLATES.items() for template in templates}
@@ -61,10 +60,6 @@ SUBFOCUS = {
         'research': ('Research', ('researcher',), r'research|publications?|laboratory'),
     },
     'professional': {
-        'business': ('Businesses & teams', ('business','professional','professional-team','nonprofit'), r'business|nonprofit|professional team'),
-        'jobs': ('Jobs & résumés', ('resume','job-application'), r'hiring|jobs?|career|r[eé]sum[eé]'),
-        'services': ('Freelance & consulting', ('freelancer','consultant'), r'freelanc(?:e|er)|consulting'),
-        'products': ('Sales & product design', ('sales','product-designer'), r'sales|product design|catalogue'),
         'architecture': ('Architecture', ('architect',), r'architect(?:ure)?'),
         'publishing': ('Publishing', ('publisher',), r'publishing|publisher'),
     },
@@ -85,7 +80,7 @@ TOPICS = {
     'engineering': r'robotics?|engineering|workshop|mechanical|3d.printing|electronics',
     'music': r'music(?:ian)?|audio|albums?|soundtracks?|podcasts?|recording studio',
     'education': r'coursework|classroom|lesson plans?|students?|teaching|researcher',
-    'professional': r'consultancy|r[eé]sum[eé]|job applications?|hiring|job openings?|business services',
+    'professional': r'professional portfolio|career portfolio|architecture|publishing',
 }
 TOPIC_RE = {key: re.compile(r'\b(?:'+words+r')\b', re.I) for key, words in TOPICS.items()}
 

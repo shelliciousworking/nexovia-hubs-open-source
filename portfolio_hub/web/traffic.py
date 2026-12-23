@@ -30,7 +30,7 @@ class ApiBudget:
         self.lock = Lock()
 
     def check(self, limits):
-        managed_form=request.endpoint in ('guardian_signin','guardian_portal','guardian_settings','compromise_recovery','sso_settings','sso_gate','sso_finish','google_signin_start','google_signin_settings','google_signin_callback','google_signin_finish','access_login','create_account','creator_invitation','scout_page','professional_profile','profession_reviews','browsing_management','reader_account','offer_payment','payment_link_reviews','sales_catalogue','sales_inquiries')
+        managed_form=request.endpoint in ('guardian_signin','guardian_portal','guardian_settings','compromise_recovery','sso_settings','sso_gate','sso_finish','google_signin_start','google_signin_settings','google_signin_callback','google_signin_finish','access_login','create_account','creator_invitation','scout_page','professional_profile','profession_reviews','browsing_management','reader_account')
         if not managed_form and not request.path.startswith("/api/"):
             return
         if session.get("owner") and request.endpoint in ("reset_action", "reset_status", "server_monitor"):

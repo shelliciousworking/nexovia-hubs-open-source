@@ -10,7 +10,7 @@ from cryptography.fernet import InvalidToken
 from flask import abort, jsonify, redirect, render_template, request
 
 from .creator_applications import valid_media_link
-from . import outreach, first_roles, storage_capacity, ftc_pilot
+from . import outreach, first_roles, storage_capacity, supervised_sharing
 
 
 PROGRAMS=first_roles.PROGRAMS
@@ -245,9 +245,9 @@ def register(app,db,profile_actor,portfolio_roles,actor_info,csrf,access_event,a
                     "SELECT name,amount,status FROM ftc_awards WHERE pid=? AND number=? AND status!='superseded' ORDER BY name",
                     (pid,number_key))]
                 return jsonify(original=original,maker_status=maker_row[0] if maker_row else '',program=program(portfolio),captain=captain[0] if captain and any(x['id']==captain[0] for x in admins) else '',
-                               admins=admins, can_appoint=can_appoint,awards=pending,contact_state=state[0] if state else '',contact_owner=bool(contact and owner[0]==actor and not ftc_pilot.enabled()))
+                               admins=admins, can_appoint=can_appoint,awards=pending,contact_state=state[0] if state else '',contact_owner=bool(contact and owner[0]==actor and not supervised_sharing.participant(connection,actor)))
             action=payload.get('action')
-            if ftc_pilot.enabled() and action=='contact':abort(403)
+            if supervised_sharing.participant(connection,actor) and action=='contact':abort(403)
             if action=='maker':
                 if not original or not info['number'] or account_status(connection,actor)!='Active':abort(403)
                 evidence=payload.get('evidence')

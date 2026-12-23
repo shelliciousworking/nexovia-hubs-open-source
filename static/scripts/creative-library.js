@@ -14,7 +14,7 @@
     const IMAGE = /^\/media\/image\/[a-f0-9]{40}\.(?:jpg|jpeg|png|gif|webp)$/;
     const VIDEO = /^\/media\/video\/[a-f0-9]{40}\.(?:mp4|mov|webm)$/;
     const audienceNames = {private:'Samples only', account:'Full book for signed-in accounts', public:'Public book'};
-    const empty = kind => kind === 'client-brief' ? {kind,prompt:''} : {kind,entries:[]};
+    const empty = kind => ({kind,entries:[]});
     const newChapter = () => ({title:'Chapter 1',pages:[]});
     const newPage = index => ({title:'Page '+(index+1),text:'',image:'',sample:false});
 
@@ -269,19 +269,7 @@
 
     function render(root, section, ctx) {
         const {kind}=section.creativeWork, {esc}=ctx;
-        if(kind==='client-brief'){
-            root.innerHTML='<div class="section-head">'+ctx.heading()+'</div><div class="card"><p class="creative-copy">'+esc(section.creativeWork.prompt||'Describe what you need, your expected timeline and budget range.')+'</p>'
-                +(ctx.editable?'<button type="button" class="btn btn-surface" data-edit-brief>Edit brief instructions</button> ':'')
-                +'<a class="btn btn-primary" href="/client-brief/'+encodeURIComponent(ctx.portfolio)+'/'+encodeURIComponent(section.id)+'">'+(ctx.editable?'Manage enquiries':'Open client brief')+'</a></div>';
-            root.querySelector('[data-edit-brief]')?.addEventListener('click',()=>{
-                const dialog=ctx.openModal({title:'Edit brief instructions',bodyHTML:field(esc,'What should clients include?','prompt',section.creativeWork.prompt,1500,true),saveLabel:'Save brief',onSave:()=>{
-                    if(!ctx.canSave())return false;
-                    section.creativeWork.prompt=dialog.querySelector('[data-field]').value.trim();
-                    ctx.save();
-                }});
-            });
-            return;
-        }
+        if (!Object.hasOwn(labels,kind)) { root.replaceChildren(); return; }
         const entries=section.creativeWork.entries;
         root.innerHTML='<div class="section-head">'+ctx.heading()+(ctx.editable?'<button type="button" class="btn btn-primary" data-new-entry>'+ (kind==='book'?'Add book':'Add work')+'</button>':'')+'</div>'
             +(entries.length?'<div class="creative-grid">'+entries.map((entry,index)=>{

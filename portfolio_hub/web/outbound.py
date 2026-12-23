@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 from urllib.request import build_opener, HTTPSHandler, HTTPRedirectHandler, ProxyHandler, Request
 
 HOSTS = frozenset({
-    'api.resend.com', 'api.stripe.com', 'github.com', 'api.github.com',
+    'api.resend.com', 'github.com', 'api.github.com',
     'oauth2.googleapis.com', 'www.googleapis.com', 'youtubeanalytics.googleapis.com',
     'developers.google.com', 'www.ecb.europa.eu', 'id.twitch.tv', 'api.twitch.tv',
     'discord.com', 'www.linkedin.com', 'api.linkedin.com',

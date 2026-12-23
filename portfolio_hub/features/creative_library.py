@@ -4,17 +4,16 @@ import re
 from urllib.parse import urlsplit
 
 from .photo_gallery import IMAGE_PATH
-from .seller_checkout import MISPLACED
 
 
 VIDEO_PATH = re.compile(r'/media/video/[a-f0-9]{40}\.(?:mp4|mov|webm)')
-KINDS = ('book', 'showreel', 'animation', 'visual-design', 'product-design', 'client-brief')
+KINDS = ('book', 'showreel', 'animation', 'visual-design', 'product-design')
 DESIGN_FIELDS = {
     'visual-design': ('context', 'print', 'web', 'packaging', 'outcome'),
     'product-design': ('context', 'research', 'prototype', 'testing', 'outcome'),
 }
-COMPETING_FIELDS = ('saleListingId', 'engineering', 'revisionKind', 'spreadsheet', 'format',
-                    'photoGallery', 'document', 'ftcTeam', 'commissionSet')
+COMPETING_FIELDS = ('engineering', 'revisionKind', 'spreadsheet', 'format',
+                    'photoGallery', 'document', 'ftcTeam')
 
 
 def text(value, limit, required=False):
@@ -26,7 +25,7 @@ def media(value, pattern):
 
 
 def website(value):
-    if not text(value, 512) or any(c.isspace() or c in '\\<>"' for c in value) or MISPLACED.search(value):
+    if not text(value, 512) or any(c.isspace() or c in '\\<>"' for c in value):
         return False
     if not value:
         return True
@@ -92,8 +91,6 @@ def valid_module(section):
             or not isinstance(work, dict) or work.get('kind') not in KINDS):
         return False
     kind = work['kind']
-    if kind == 'client-brief':
-        return record(work, ('kind', 'prompt')) and text(work['prompt'], 1500)
     if not record(work, ('kind', 'entries')) or not rows(work['entries'], 20):
         return False
     if kind == 'book':

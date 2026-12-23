@@ -44,7 +44,7 @@ def revoke(c,kid):
 
 def register_guardian_portal(app,db,profile_actor,csrf,account_status,access_event,send,hide_portfolio,portfolio_titles):
     from .age_safety import private_birthday,safety_tables,under_eighteen
-    from .membership import tables as membership_tables
+    from .account_limits import tables as membership_tables
 
     @app.post('/account/guardian')
     def guardian_settings():

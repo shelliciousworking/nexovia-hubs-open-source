@@ -35,17 +35,12 @@ COLUMNS = {
     'social_safety': ('kid','policy,accepted'),
     'social_blocks': ('kid','target'),
     'community_votes': ('kid','pid,poll,choice'),
-    'job_applications': ('applicant','position_title,portfolio_title,message,status,created'),
     'team_storage_requests': ('kid','mb,reason,created,status,approved_mb,decided'),
     'portfolio_members': ('kid','pid,role,projects'),
     'team_chat': ('kid','body,created'),
     'team_announcements': ('kid','body,created'),
     'staff_contact_messages': ('sender','body,created'),
     'direct_messages': ('sender','body,created'),
-    'sale_messages': ('author','body,created'),
-    'sale_listings': ('seller','title,description,cents,kind,items,active'),
-    'sale_buy_requests': ('buyer','created,status'),
-    'sale_terms_acceptance': ('seller','version,accepted'),
     'favourites': ('kid','pid'),
     'engagement_likes': ('visitor','portfolio'),
     'engagement_views': ('visitor','portfolio,day'),
@@ -83,15 +78,6 @@ def eligibility(c, kid):
         return None
     if 'auth_incidents' in names and c.execute("SELECT 1 FROM auth_incidents WHERE kid=? AND restriction!='none'",(kid,)).fetchone():
         return None
-    if 'subscription_payments' in names and c.execute("""SELECT 1 FROM subscription_payments
-            WHERE kid=? AND plan='business' AND paid<=? AND expires>? AND refund!='refunded'""",
-            (kid,time.time(),time.time())).fetchone():return None
-    if 'verified_companies' in names and c.execute('SELECT 1 FROM verified_companies WHERE kid=?',(kid,)).fetchone():
-        return None
-    if 'personal_profiles' in names:
-        row=c.execute('SELECT data FROM personal_profiles WHERE kid=?',(kid,)).fetchone()
-        if row and json.loads(row[0]).get('business'):
-            return None
     if 'creator_deletion_requests' in names and c.execute('SELECT 1 FROM creator_deletion_requests WHERE kid=?',(kid,)).fetchone():
         return None
     if not {'account_credentials','account_email','mfa_accounts'} <= names:
